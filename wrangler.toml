@@ -15,7 +15,7 @@ name = "rehmanimotors-website"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "."
 
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "rehmanimotors-leads"
-# database_id = "REPLACE_WITH_D1_ID"
+[[d1_databases]]
+binding = "DB"
+database_name = "rehmanimotors-leads"
+database_id = "c56c2239-cda4-4692-916e-43a8ec427793"
