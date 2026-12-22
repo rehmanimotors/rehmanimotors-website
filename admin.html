@@ -12,18 +12,24 @@
   .admin-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
   .admin-head h1{font-size:24px;font-weight:850}
   .key-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
-  .key-row input{flex:1;min-width:220px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
-  .lead-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .key-row input{flex:1;min-width:220px;padding:13px 14px;border:1px solid var(--line-soft);border-radius:12px;font-size:16px;background:var(--surface);color:var(--ink)}
+  .lead-card{background:linear-gradient(180deg,var(--surface-2),var(--surface));border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
   .lead-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .lead-name{font-weight:850;font-size:17px}
   .lead-time{color:var(--muted);font-size:13px}
-  .lead-details{color:#3c3f45;font-size:14.5px;margin-top:8px;line-height:1.65}
+  .lead-details{color:#d8d3c8;font-size:14.5px;margin-top:8px;line-height:1.65}
   .lead-details b{color:var(--ink)}
   .lead-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
   .lead-actions .btn{padding:11px 18px;font-size:15px;border-radius:12px}
   h2.group{font-size:19px;font-weight:850;margin:24px 0 12px}
   .msg{color:var(--muted);padding:16px 0}
-  .msg.error{color:#b3261e;font-weight:600}
+  .views-table{width:100%;border-collapse:collapse;background:linear-gradient(180deg,var(--surface-2),var(--surface));border:1px solid var(--line-soft);border-radius:16px;overflow:hidden}
+  .views-table th,.views-table td{padding:12px 16px;text-align:left;font-size:15px;border-bottom:1px solid var(--line-soft)}
+  .views-table th{color:var(--gold);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .views-table td.count{text-align:right;font-weight:900;color:var(--gold-2)}
+  .views-table th.count{text-align:right}
+  .views-table tr:last-child td{border-bottom:0}
+  .msg.error{color:#ff9aa8;font-weight:600}
 </style>
 </head>
 <body>
@@ -37,9 +43,11 @@
     <button class="btn btn-dark" type="submit">Show Leads</button>
   </form>
   <p class="msg" id="msg">Enter your admin key to see Buy and Sell leads from rehmanimotors.com.</p>
+  <div id="car-views"></div>
   <div id="leads"></div>
 </div>
 
+<script src="cars.js"></script>
 <script>
 (function () {
   var keyInput = document.getElementById("admin-key");
@@ -105,10 +113,32 @@
       (buy.length ? buy.map(leadCard).join("") : '<p class="msg">No buy leads yet.</p>');
   }
 
+  function loadViews() {
+    fetch("/api/views")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (!body || !body.views) return;
+        var rows = (window.CARS || []).map(function (car) {
+          return { name: (car.year ? car.year + " " : "") + car.name, views: body.views[car.id] || 0 };
+        }).sort(function (a, b) { return b.views - a.views; });
+        var total = rows.reduce(function (sum, r) { return sum + r.views; }, 0);
+        document.getElementById("car-views").innerHTML =
+          '<h2 class="group">Car Views (' + total.toLocaleString("en-IN") + ' total)</h2>' +
+          '<table class="views-table"><thead><tr><th>Car</th><th class="count">Views</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return "<tr><td>" + esc(r.name) + '</td><td class="count">' + r.views.toLocaleString("en-IN") + "</td></tr>";
+          }).join("") +
+          "</tbody></table>" +
+          '<p class="msg">A view is counted when a visitor taps a car to open its details (once per visitor per car per day).</p>';
+      })
+      .catch(function () { /* views section simply stays empty */ });
+  }
+
   function load() {
     var key = keyInput.value.trim();
     if (!key) { msg.textContent = "Please enter the admin key."; msg.className = "msg error"; return; }
     sessionStorage.setItem("rm_admin_key", key);
+    loadViews();
     msg.textContent = "Loading leads…";
     msg.className = "msg";
     fetch("/api/leads", { headers: { "x-admin-key": key } })

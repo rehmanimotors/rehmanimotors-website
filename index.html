@@ -9,7 +9,10 @@
 <meta property="og:description" content="Buy • Sell • Exchange quality pre-owned cars in Mumbai. Call / WhatsApp 9833464845.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://rehmanimotors.com/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23fff' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4af37'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23141005' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -31,11 +34,11 @@
 
   <!-- HERO -->
   <section class="hero">
-    <p class="hero-eyebrow">Pre-Owned Cars &nbsp;•&nbsp; Buy &nbsp;•&nbsp; Sell &nbsp;•&nbsp; Exchange</p>
-    <h1>Clean cars. Genuine kilometres.<br>Service history upfront.</h1>
-    <p class="hero-sub">Rehmani Motors, BKC Mumbai — hand-picked pre-owned cars with honest details, easy loan assistance and same-day delivery options.</p>
+    <p class="hero-eyebrow">Rehmani Motors &nbsp;•&nbsp; BKC, Mumbai</p>
+    <h1>Drive home a car<br>you will <em>love.</em></h1>
+    <p class="hero-sub">Hand-picked pre-owned cars with genuine kilometres, service history shown upfront, easy loan assistance and same-day delivery options.</p>
     <div class="hero-actions">
-      <a class="btn btn-dark" href="#cars">View Available Cars</a>
+      <a class="btn btn-gold" href="#cars">Explore the Collection</a>
       <a class="btn btn-wa" href="https://wa.me/919833464845?text=Hello%20Rehmani%20Motors%2C%20I%20want%20details%20of%20available%20cars." target="_blank" rel="noopener">WhatsApp Us</a>
     </div>
     <div class="hero-stats">
@@ -48,9 +51,11 @@
 
   <!-- CARS -->
   <section id="cars" class="section">
-    <div class="section-head">
+    <div class="section-head reveal">
+      <p class="kicker">The Collection</p>
       <h2>Available Cars</h2>
-      <p>Tap any car to enquire on WhatsApp, or call us for a test drive at BKC.</p>
+      <div class="section-rule"></div>
+      <p>Tap any car to see full details. The eye count shows how many people have viewed each car.</p>
     </div>
 
     <div class="filters" role="group" aria-label="Filter cars">
@@ -80,6 +85,7 @@
           <option value="featured">Featured</option>
           <option value="low">Price: Low to High</option>
           <option value="high">Price: High to Low</option>
+          <option value="views">Most Viewed</option>
         </select>
       </label>
     </div>
@@ -91,8 +97,10 @@
 
   <!-- BUY / REQUIREMENT -->
   <section id="buy" class="section section-alt">
-    <div class="section-head">
+    <div class="section-head reveal">
+      <p class="kicker">Buy</p>
       <h2>Tell Us Your Requirement</h2>
+      <div class="section-rule"></div>
       <p>Looking for a specific car or budget? Fill this short form — your details are saved safely with us and we will call you back with matching cars.</p>
     </div>
     <ol class="steps">
@@ -156,7 +164,7 @@
         </div>
         <p class="form-error" role="alert" hidden></p>
         <p class="form-success" role="status" hidden>Thank you! We will call you back shortly.</p>
-        <button class="btn btn-dark btn-wide" type="submit">Submit Requirement</button>
+        <button class="btn btn-gold btn-wide" type="submit">Submit Requirement</button>
         <p class="form-note">Your details are saved securely with Rehmani Motors. We only use them to call you about matching cars.</p>
       </form>
     </div>
@@ -164,8 +172,10 @@
 
   <!-- SELL -->
   <section id="sell" class="section">
-    <div class="section-head">
+    <div class="section-head reveal">
+      <p class="kicker">Sell</p>
       <h2>Sell Your Car</h2>
+      <div class="section-rule"></div>
       <p>Want to sell your car? Get a fair price with free inspection at BKC and same-day payment on deal closure.</p>
     </div>
     <ol class="steps">
@@ -244,7 +254,7 @@
         </div>
         <p class="form-error" role="alert" hidden></p>
         <p class="form-success" role="status" hidden>Thank you! We will call you back shortly.</p>
-        <button class="btn btn-dark btn-wide" type="submit">Submit — Sell My Car</button>
+        <button class="btn btn-gold btn-wide" type="submit">Submit — Sell My Car</button>
         <p class="form-note">Exchange also available — sell your current car and drive home your next one. Your details are saved securely with Rehmani Motors.</p>
       </form>
     </div>
@@ -252,8 +262,10 @@
 
   <!-- WHY US -->
   <section class="section section-alt">
-    <div class="section-head">
+    <div class="section-head reveal">
+      <p class="kicker">The Rehmani Promise</p>
       <h2>Why Rehmani Motors?</h2>
+      <div class="section-rule"></div>
     </div>
     <div class="why-grid">
       <div class="why-card"><h3>Service history upfront</h3><p>Full, partial or no history — we tell you clearly before you visit.</p></div>
@@ -277,6 +289,15 @@
   </p>
   <p class="footer-small">Prices and availability can change. Please confirm on call/WhatsApp before visiting.</p>
 </footer>
+
+<!-- Car detail modal -->
+<div class="modal" id="car-modal" hidden role="dialog" aria-modal="true" aria-label="Car details">
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-sheet">
+    <button type="button" class="modal-close" data-close-modal aria-label="Close car details">✕</button>
+    <div id="car-modal-body"></div>
+  </div>
+</div>
 
 <!-- Mobile bottom tab bar -->
 <nav class="tabbar" aria-label="Quick actions">

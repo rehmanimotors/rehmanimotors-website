@@ -1,0 +1,113 @@
+// Cloudflare Pages Function: /api/views
+// GET  -> { views: { carId: count, ... } }  real stored counts from D1 (binding: DB)
+// POST { carId } -> increment that car's view count by 1, once per visitor per car per day
+//                   (guarded by a cookie set here), returns { carId, views, counted }
+//
+// View rule: a view is counted when a visitor taps a car card/photo on the
+// website to open that car's detail view. Counts start at 0 and are never
+// seeded or faked.
+
+const CAR_IDS = new Set([
+  "fortuner-4x4",
+  "bmw-320d",
+  "kwid-climber",
+  "elite-i20-sportz",
+  "skoda-octavia-dsg",
+  "vitara-brezza-zdi-plus",
+  "ecosport-trend-plus-tdi",
+  "ertiga-vxi-cng",
+  "thar-lx-4x4",
+  "mercedes-c220d",
+  "baleno-zeta",
+]);
+
+function json(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...extraHeaders,
+    },
+  });
+}
+
+async function ensureTable(db) {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS car_views (
+        car_id TEXT PRIMARY KEY,
+        views INTEGER NOT NULL DEFAULT 0
+      )`
+    )
+    .run();
+}
+
+function viewedToday(request, carId) {
+  const cookie = request.headers.get("Cookie") || "";
+  const today = new Date().toISOString().slice(0, 10); // UTC date
+  const name = `rm_view_${carId}=${today}`;
+  return cookie.split(";").some((part) => part.trim() === name);
+}
+
+export async function onRequestGet({ env }) {
+  if (!env.DB) return json({ error: "View storage is not set up yet.", views: {} }, 503);
+  await ensureTable(env.DB);
+  const { results } = await env.DB
+    .prepare("SELECT car_id, views FROM car_views")
+    .all();
+  const views = {};
+  for (const id of CAR_IDS) views[id] = 0;
+  for (const row of results || []) {
+    if (CAR_IDS.has(row.car_id)) views[row.car_id] = row.views;
+  }
+  return json({ views });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!env.DB) return json({ error: "View storage is not set up yet." }, 503);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid request." }, 400);
+  }
+
+  const carId = String(body.carId || "");
+  if (!CAR_IDS.has(carId)) return json({ error: "Unknown car." }, 400);
+
+  await ensureTable(env.DB);
+
+  if (viewedToday(request, carId)) {
+    const row = await env.DB
+      .prepare("SELECT views FROM car_views WHERE car_id = ?")
+      .bind(carId)
+      .first();
+    return json({ carId, views: row ? row.views : 0, counted: false });
+  }
+
+  await env.DB
+    .prepare(
+      `INSERT INTO car_views (car_id, views) VALUES (?, 1)
+       ON CONFLICT(car_id) DO UPDATE SET views = views + 1`
+    )
+    .bind(carId)
+    .run();
+
+  const row = await env.DB
+    .prepare("SELECT views FROM car_views WHERE car_id = ?")
+    .bind(carId)
+    .first();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const secondsLeftToday = 86400 - Math.floor((Date.now() / 1000) % 86400);
+  return json(
+    { carId, views: row ? row.views : 1, counted: true },
+    200,
+    {
+      "Set-Cookie":
+        `rm_view_${carId}=${today}; Path=/; Max-Age=${secondsLeftToday}; SameSite=Lax; Secure`,
+    }
+  );
+}

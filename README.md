@@ -15,13 +15,14 @@ Call / WhatsApp: **9833464845**
 | File | Purpose |
 | --- | --- |
 | `index.html` | Page structure: hero, available cars, Buy (requirement) form, Sell Your Car form |
-| `styles.css` | Grey/white app-like design, mobile bottom tab bar |
+| `styles.css` | Dark luxury design (gold accent, Playfair Display + Inter), glass header/tab bar |
 | `cars.js` | **Available car inventory** — edit this to add/remove/update cars |
 | `photos.js` | Compressed car photos (base64). Add entries here or use image URLs in `cars.js` |
-| `app.js` | Renders car cards, budget/fuel filters, sorting |
+| `app.js` | Renders car cards, filters, sorting, detail modal, real view counts |
 | `forms.js` | Native Buy/Sell lead forms — validates and posts to `/api/leads` |
 | `functions/api/leads.js` | Cloudflare Pages Function — saves leads to D1, serves them to admin |
-| `admin.html` | Private leads page (not linked publicly) — open `/admin.html`, enter admin key |
+| `functions/api/views.js` | Cloudflare Pages Function — real per-car view counts in D1 |
+| `admin.html` | Private page (not linked publicly) — car views ranking + leads, enter admin key |
 | `wrangler.toml` | Cloudflare Pages config + D1 binding notes |
 
 ## Updating cars
@@ -63,6 +64,23 @@ with tap-to-WhatsApp / tap-to-call buttons.
 Until steps 1–4 are done, form submissions show a friendly error asking the
 customer to call 9833464845 — no lead is silently lost without the customer
 knowing.
+
+## Car view counts (real, stored on Cloudflare)
+
+Every car card shows an eye icon with its view count, and visitors can sort
+by **Most Viewed**. Counts are real numbers stored in the same Cloudflare D1
+database (`car_views` table) through `functions/api/views.js` — they start
+at 0 and are never seeded or faked.
+
+**What counts as a view:** a visitor tapping a car card/photo (or "View
+Details") to open that car's detail view. Each visitor counts at most once
+per car per day (enforced by a cookie set by the function, plus a
+localStorage guard in the browser), so refreshing or re-opening the same
+car does not inflate the number.
+
+**Seeing the ranking:** open <https://rehmanimotors.com/admin.html>, enter
+the admin key, and the "Car Views" table shows every car ranked most
+viewed first, above the Buy/Sell leads.
 
 ## Deployment (Cloudflare Pages)
 
