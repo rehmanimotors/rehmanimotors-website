@@ -1,0 +1,21 @@
+# Rehmani Motors website — Cloudflare Pages configuration.
+# Live site: https://rehmanimotors.com (auto-deploys from GitHub main)
+#
+# Lead storage (Buy/Sell forms) uses a Cloudflare D1 database bound as "DB".
+# Preferred setup: create the D1 database in the Cloudflare dashboard and add
+# the binding in the Pages project (Settings -> Functions -> D1 database
+# bindings, variable name DB), plus an ADMIN_KEY environment variable.
+# See README.md "One-time Cloudflare setup".
+#
+# If you prefer managing the binding from this file instead, uncomment the
+# block below and replace REPLACE_WITH_D1_ID with the real database ID.
+# Do NOT deploy with the placeholder ID active — deployment will fail.
+
+name = "rehmanimotors-website"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "."
+
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "rehmanimotors-leads"
+# database_id = "REPLACE_WITH_D1_ID"

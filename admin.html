@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Rehmani Motors — Leads (Admin)</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body{padding-bottom:30px}
+  .admin-wrap{max-width:900px;margin:0 auto;padding:24px 16px}
+  .admin-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  .admin-head h1{font-size:24px;font-weight:850}
+  .key-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .key-row input{flex:1;min-width:220px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+  .lead-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .lead-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .lead-name{font-weight:850;font-size:17px}
+  .lead-time{color:var(--muted);font-size:13px}
+  .lead-details{color:#3c3f45;font-size:14.5px;margin-top:8px;line-height:1.65}
+  .lead-details b{color:var(--ink)}
+  .lead-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .lead-actions .btn{padding:11px 18px;font-size:15px;border-radius:12px}
+  h2.group{font-size:19px;font-weight:850;margin:24px 0 12px}
+  .msg{color:var(--muted);padding:16px 0}
+  .msg.error{color:#b3261e;font-weight:600}
+</style>
+</head>
+<body>
+<div class="admin-wrap">
+  <div class="admin-head">
+    <h1>Rehmani Motors — Leads</h1>
+    <a class="btn btn-dark" href="/" style="padding:11px 18px;font-size:15px">View Website</a>
+  </div>
+  <form class="key-row" id="key-form">
+    <input id="admin-key" type="password" placeholder="Enter admin key" autocomplete="current-password">
+    <button class="btn btn-dark" type="submit">Show Leads</button>
+  </form>
+  <p class="msg" id="msg">Enter your admin key to see Buy and Sell leads from rehmanimotors.com.</p>
+  <div id="leads"></div>
+</div>
+
+<script>
+(function () {
+  var keyInput = document.getElementById("admin-key");
+  var msg = document.getElementById("msg");
+  var container = document.getElementById("leads");
+  keyInput.value = sessionStorage.getItem("rm_admin_key") || "";
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function detail(label, value) {
+    return value ? "<b>" + esc(label) + ":</b> " + esc(value) + "<br>" : "";
+  }
+
+  function leadCard(lead) {
+    var d = lead.data || {};
+    var details = "";
+    if (lead.type === "buy") {
+      details =
+        detail("Car wanted", d.carWanted) +
+        detail("Budget", d.budget) +
+        detail("Fuel", d.fuel) +
+        detail("Loan needed", d.loan) +
+        detail("Exchange / sell current car", d.exchange) +
+        detail("Notes", d.notes);
+    } else {
+      details =
+        detail("Car", d.car) +
+        detail("Year", d.year) +
+        detail("Fuel / Transmission", [d.fuel, d.transmission].filter(Boolean).join(" / ")) +
+        detail("Kilometres", d.km) +
+        detail("Owner", d.owner) +
+        detail("Expected price", d.expectedPrice) +
+        detail("Loan running", d.loanRunning) +
+        detail("Inspection", d.inspection) +
+        detail("Notes", d.notes);
+    }
+    var when = lead.created_at ? new Date(lead.created_at.replace(" ", "T") + "Z").toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "";
+    return '<article class="lead-card">' +
+      '<div class="lead-top"><span class="lead-name">' + esc(lead.name) + '</span>' +
+      '<span class="lead-time">' + esc(when) + "</span></div>" +
+      '<div class="lead-details">' +
+        detail("WhatsApp", lead.whatsapp) +
+        detail("Location", lead.location) +
+        details +
+      "</div>" +
+      '<div class="lead-actions">' +
+        '<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/91' + esc(lead.whatsapp) + '">WhatsApp</a>' +
+        '<a class="btn btn-call" href="tel:+91' + esc(lead.whatsapp) + '">Call</a>' +
+      "</div></article>";
+  }
+
+  function render(leads) {
+    var buy = leads.filter(function (l) { return l.type === "buy"; });
+    var sell = leads.filter(function (l) { return l.type === "sell"; });
+    container.innerHTML =
+      '<h2 class="group">Sell Leads (' + sell.length + ")</h2>" +
+      (sell.length ? sell.map(leadCard).join("") : '<p class="msg">No sell leads yet.</p>') +
+      '<h2 class="group">Buy Leads (' + buy.length + ")</h2>" +
+      (buy.length ? buy.map(leadCard).join("") : '<p class="msg">No buy leads yet.</p>');
+  }
+
+  function load() {
+    var key = keyInput.value.trim();
+    if (!key) { msg.textContent = "Please enter the admin key."; msg.className = "msg error"; return; }
+    sessionStorage.setItem("rm_admin_key", key);
+    msg.textContent = "Loading leads…";
+    msg.className = "msg";
+    fetch("/api/leads", { headers: { "x-admin-key": key } })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (res.status === 401) throw new Error("Wrong admin key. Please try again.");
+          if (!res.ok) throw new Error(body.error || "Could not load leads.");
+          return body;
+        });
+      })
+      .then(function (body) {
+        msg.textContent = "";
+        render(body.leads || []);
+      })
+      .catch(function (err) {
+        msg.textContent = err.message;
+        msg.className = "msg error";
+        container.innerHTML = "";
+      });
+  }
+
+  document.getElementById("key-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    load();
+  });
+  if (keyInput.value) load();
+})();
+</script>
+</body>
+</html>

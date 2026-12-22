@@ -205,3 +205,34 @@ img{max-width:100%;display:block}
   .why-grid{grid-template-columns:repeat(4,1fr)}
   .section{padding:60px 24px}
 }
+
+/* Native lead forms */
+.lead-form .form-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.lead-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700;color:#3c3f45}
+.lead-form input,.lead-form select,.lead-form textarea{
+  width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;
+  background:#fff;font-size:16px;font-weight:500;color:var(--ink);font-family:inherit;
+}
+.lead-form select{
+  appearance:none;-webkit-appearance:none;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b6f76' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;
+  padding-right:40px;
+}
+.lead-form textarea{resize:vertical}
+.lead-form input:focus,.lead-form select:focus,.lead-form textarea:focus{
+  outline:2px solid var(--dark);outline-offset:1px;border-color:var(--dark);
+}
+.lead-form .btn{margin-top:16px;font-family:inherit}
+.lead-form .btn:disabled{opacity:.55;cursor:wait}
+.form-error{
+  margin-top:14px;background:#fdecea;color:#b3261e;border:1px solid #f5c6c2;
+  border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:600;
+}
+.form-success{
+  margin-top:14px;background:#e7f6ee;color:#116b36;border:1px solid #b9e4cb;
+  border-radius:12px;padding:14px;font-size:15.5px;font-weight:700;text-align:center;
+}
+@media (min-width:640px){
+  .lead-form .form-grid{grid-template-columns:1fr 1fr}
+  .lead-form .form-wide{grid-column:1 / -1}
+}
