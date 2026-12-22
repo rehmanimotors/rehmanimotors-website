@@ -82,6 +82,26 @@ car does not inflate the number.
 the admin key, and the "Car Views" table shows every car ranked most
 viewed first, above the Buy/Sell leads.
 
+## Dealer Cars (partner dealers)
+
+The homepage has a **Dealer Cars** section for cars from partner dealers
+across Mumbai/Maharashtra. While it is empty it shows a recruitment panel
+inviting dealers to list their cars on WhatsApp.
+
+**Adding a dealer car:** the dealer WhatsApps Zeb photos/video, full
+details, and RC book + insurance copies. Zeb forwards them to Muse, who
+checks the RC/insurance match the car, then adds one entry to the
+`DEALER_CARS` array in `cars.js` (fields are documented there; ids are
+`dealer-` prefixed slugs, `verified: true` only after documents are
+checked, `serviceHistory` is `full`/`partial`/`none`). Push to GitHub and
+the site redeploys. Dealer cards reuse the normal card/modal/view-count
+system, show dealer name + area, a service-history badge, and a
+"Verified Dealer" badge when verified. Enquiries always route to Rehmani
+Motors WhatsApp (9833464845) first.
+
+**Privacy:** RC book, insurance, dealer phone numbers and owner documents
+must never be put in this repo or shown publicly — verification only.
+
 ## Deployment (Cloudflare Pages)
 
 1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → select this repo.

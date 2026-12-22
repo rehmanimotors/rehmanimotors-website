@@ -22,7 +22,7 @@
 
   function photoSrc(car) {
     if (!car.photo) return "";
-    if (/^https?:\/\//.test(car.photo)) return car.photo;
+    if (/^(https?:\/\/|data:image\/)/.test(car.photo)) return car.photo;
     return (window.CAR_PHOTOS && window.CAR_PHOTOS[car.photo]) || "";
   }
 
@@ -38,6 +38,69 @@
 
   function title(car) {
     return (car.year ? car.year + " " : "") + car.name;
+  }
+
+  // Partner-dealer cars (window.DEALER_CARS in cars.js) are normalised into
+  // the same shape as Rehmani cars so cards/modal/views are shared.
+  function dealerCar(d) {
+    var owner = d.ownerCount
+      ? d.ownerCount + (d.ownerCount === 1 ? "st" : d.ownerCount === 2 ? "nd" : "rd+") + " Owner"
+      : "";
+    return {
+      id: d.id,
+      name: [d.title, d.variant].filter(Boolean).join(" "),
+      year: d.year || "",
+      price: d.priceRupees,
+      priceNote: "",
+      fuel: d.fuel || "",
+      transmission: d.transmission || "",
+      km: d.km ? Number(d.km).toLocaleString("en-IN") + " km" : "",
+      owner: owner,
+      color: "",
+      location: d.location || d.dealerArea || "",
+      photo: d.photo || "",
+      highlights: [],
+      description: d.description || "",
+      dealerName: d.dealerName || "",
+      dealerArea: d.dealerArea || "",
+      serviceHistory: d.serviceHistory || "",
+      verified: d.verified === true,
+      isDealer: true,
+    };
+  }
+
+  function dealerCars() {
+    return (window.DEALER_CARS || [])
+      .filter(function (d) { return d && d.id && d.status !== "sold"; })
+      .map(dealerCar);
+  }
+
+  function allCars() {
+    return (window.CARS || []).concat(dealerCars());
+  }
+
+  function serviceBadge(car) {
+    if (!car.isDealer || !car.serviceHistory) return "";
+    var labels = {
+      full: "Full Service History",
+      partial: "Partial Service History",
+      none: "No Service History",
+    };
+    var label = labels[car.serviceHistory];
+    if (!label) return "";
+    return '<span class="service-badge ' + esc(car.serviceHistory) + '">' + label + "</span>";
+  }
+
+  function dealerLine(car) {
+    if (!car.isDealer) return "";
+    return '<p class="dealer-line">' + esc(car.dealerName) +
+      (car.dealerArea ? " <span>• " + esc(car.dealerArea) + "</span>" : "") + "</p>";
+  }
+
+  function verifiedBadge(car) {
+    return car.isDealer && car.verified
+      ? '<span class="car-badge-verified">✓ Verified Dealer</span>'
+      : "";
   }
 
   function viewLabel(carId) {
@@ -67,7 +130,9 @@
   function waLink(car) {
     var text = encodeURIComponent(
       "Hello Rehmani Motors, I am interested in the " + title(car) +
-      " (" + formatPrice(car.price) + "). Please share more details."
+      " (" + formatPrice(car.price) + ")" +
+      (car.isDealer && car.dealerName ? " listed by " + car.dealerName : "") +
+      ". Please share more details."
     );
     return "https://wa.me/" + WHATSAPP + "?text=" + text;
   }
@@ -82,7 +147,7 @@
       '<button type="button" class="car-photo" data-open-car="' + esc(car.id) +
         '" aria-label="View details of ' + esc(title(car)) + '">' +
         photoHtml(car, "") +
-        '<span class="car-badge">Available</span>' +
+        '<span class="car-badge">Available</span>' + verifiedBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</button>" +
       '<div class="car-body">' +
@@ -90,7 +155,9 @@
           esc(car.id) + '">' + esc(title(car)) + "</button></h3>" +
         '<p class="car-price">' + formatPrice(car.price) +
           (car.priceNote ? "<small>" + esc(car.priceNote) + "</small>" : "") + "</p>" +
+        dealerLine(car) + serviceBadge(car) +
         (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
+        (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
         '<p class="car-location">' + esc(car.location) + "</p>" +
         '<div class="car-actions">' +
@@ -130,6 +197,16 @@
     countEl.textContent = cars.length === (window.CARS || []).length
       ? "Showing all " + cars.length + " available cars"
       : "Showing " + cars.length + " of " + (window.CARS || []).length + " cars";
+    observeReveals();
+  }
+
+  function renderDealer() {
+    var dealerGrid = document.getElementById("dealer-car-grid");
+    var dealerEmpty = document.getElementById("dealer-empty");
+    if (!dealerGrid) return;
+    var cars = dealerCars();
+    dealerGrid.innerHTML = cars.map(carCard).join("");
+    if (dealerEmpty) dealerEmpty.hidden = cars.length > 0;
     observeReveals();
   }
 
@@ -181,7 +258,7 @@
   var lastFocus = null;
 
   function openCar(carId) {
-    var car = (window.CARS || []).find(function (c) { return c.id === carId; });
+    var car = allCars().find(function (c) { return c.id === carId; });
     if (!car || !modal) return;
     countView(carId);
     var highlights = (car.highlights || [])
@@ -190,17 +267,21 @@
     var specs = specsHtml(car);
     modalBody.innerHTML =
       '<div class="modal-photo">' + photoHtml(car, "") +
-        '<span class="car-badge">Available</span>' +
+        '<span class="car-badge">Available</span>' + verifiedBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</div>" +
       '<div class="modal-body">' +
         '<h3 class="car-name">' + esc(title(car)) + "</h3>" +
         '<p class="car-price">' + formatPrice(car.price) +
           (car.priceNote ? "<small>" + esc(car.priceNote) + "</small>" : "") + "</p>" +
+        dealerLine(car) + serviceBadge(car) +
         (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
+        (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
         '<p class="car-location">' + esc(car.location) +
-          " — visit us for inspection and a test drive.</p>" +
+          (car.isDealer
+            ? " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer."
+            : " — visit us for inspection and a test drive.") + "</p>" +
         '<div class="car-actions">' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp Enquiry</a>' +
           '<a class="btn btn-call" href="tel:+919833464845">Call Now</a>' +
@@ -258,6 +339,7 @@
   if (statCars) statCars.textContent = (window.CARS || []).length;
 
   render();
+  renderDealer();
   loadViews();
   observeReveals();
 

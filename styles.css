@@ -382,3 +382,45 @@ img{max-width:100%;display:block}
   .section{padding:68px 24px}
   .hero{padding:96px 20px 68px}
 }
+
+/* Dealer Cars */
+.car-badge-verified{
+  position:absolute;top:14px;right:14px;z-index:2;
+  background:linear-gradient(145deg,#2cc96c,var(--wa-dark));color:#fff;
+  font-size:11.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;
+  padding:6px 12px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.4);
+}
+.dealer-line{font-size:13.5px;font-weight:700;color:var(--gold-2)}
+.dealer-line span{color:var(--muted);font-weight:600}
+.service-badge{
+  display:inline-flex;align-self:flex-start;
+  font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  padding:5px 12px;border-radius:999px;border:1px solid var(--line);
+  color:var(--gold-2);background:rgba(212,175,55,.08);
+}
+.service-badge.partial{color:#f0c47a;border-color:rgba(240,196,122,.35);background:rgba(240,196,122,.07)}
+.service-badge.none{color:#ff9aa8;border-color:rgba(224,30,55,.4);background:rgba(224,30,55,.08)}
+.car-desc{color:var(--muted);font-size:14px}
+.dealer-empty{
+  max-width:780px;margin:0 auto;text-align:center;
+  background:
+    radial-gradient(520px 240px at 50% -40px,rgba(212,175,55,.16),transparent 65%),
+    linear-gradient(180deg,var(--surface-2),var(--surface));
+  border:1px solid var(--line);border-radius:24px;padding:40px 26px;
+  box-shadow:var(--shadow);
+}
+.dealer-empty[hidden]{display:none}
+.dealer-empty-kicker{font-size:11.5px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+.dealer-empty h3{font-family:var(--serif);font-size:clamp(26px,5vw,36px);font-weight:800;margin:10px 0 8px}
+.dealer-empty>p{color:var(--muted);max-width:560px;margin:0 auto}
+.dealer-benefits{
+  list-style:none;display:grid;grid-template-columns:1fr;gap:10px;
+  max-width:640px;margin:26px auto 28px;text-align:left;
+}
+.dealer-benefits li{
+  background:rgba(255,255,255,.04);border:1px solid var(--line-soft);
+  border-radius:14px;padding:14px 16px 14px 44px;position:relative;font-weight:600;font-size:15px;
+}
+.dealer-benefits li::before{content:"✓";position:absolute;left:16px;color:var(--gold);font-weight:900}
+.dealer-empty-note{font-size:13px;margin-top:18px !important}
+@media (min-width:640px){.dealer-benefits{grid-template-columns:repeat(3,1fr)}}

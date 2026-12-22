@@ -7,19 +7,14 @@
 // website to open that car's detail view. Counts start at 0 and are never
 // seeded or faked.
 
-const CAR_IDS = new Set([
-  "fortuner-4x4",
-  "bmw-320d",
-  "kwid-climber",
-  "elite-i20-sportz",
-  "skoda-octavia-dsg",
-  "vitara-brezza-zdi-plus",
-  "ecosport-trend-plus-tdi",
-  "ertiga-vxi-cng",
-  "thar-lx-4x4",
-  "mercedes-c220d",
-  "baleno-zeta",
-]);
+// Rehmani cars use plain slugs; partner-dealer cars use "dealer-" prefixed
+// slugs and the list grows over time, so ids are validated by pattern
+// instead of a fixed list. The pattern is deliberately strict (lowercase
+// slug, 3-64 chars, no leading/trailing/double hyphens) to reject abuse.
+const CAR_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+function isValidCarId(id) {
+  return typeof id === "string" && id.length >= 3 && id.length <= 64 && CAR_ID_PATTERN.test(id);
+}
 
 function json(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -57,9 +52,8 @@ export async function onRequestGet({ env }) {
     .prepare("SELECT car_id, views FROM car_views")
     .all();
   const views = {};
-  for (const id of CAR_IDS) views[id] = 0;
   for (const row of results || []) {
-    if (CAR_IDS.has(row.car_id)) views[row.car_id] = row.views;
+    if (isValidCarId(row.car_id)) views[row.car_id] = row.views;
   }
   return json({ views });
 }
@@ -75,7 +69,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const carId = String(body.carId || "");
-  if (!CAR_IDS.has(carId)) return json({ error: "Unknown car." }, 400);
+  if (!isValidCarId(carId)) return json({ error: "Unknown car." }, 400);
 
   await ensureTable(env.DB);
 

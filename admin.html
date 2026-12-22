@@ -118,9 +118,20 @@
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (body) {
         if (!body || !body.views) return;
-        var rows = (window.CARS || []).map(function (car) {
+        var rehmaniRows = (window.CARS || []).map(function (car) {
           return { name: (car.year ? car.year + " " : "") + car.name, views: body.views[car.id] || 0 };
-        }).sort(function (a, b) { return b.views - a.views; });
+        });
+        var dealerRows = (window.DEALER_CARS || [])
+          .filter(function (d) { return d && d.id && d.status !== "sold"; })
+          .map(function (d) {
+            return {
+              name: ((d.year ? d.year + " " : "") + [d.title, d.variant].filter(Boolean).join(" ") +
+                (d.dealerName ? " (" + d.dealerName + ")" : "")),
+              views: body.views[d.id] || 0,
+            };
+          });
+        var rows = rehmaniRows.concat(dealerRows)
+          .sort(function (a, b) { return b.views - a.views; });
         var total = rows.reduce(function (sum, r) { return sum + r.views; }, 0);
         document.getElementById("car-views").innerHTML =
           '<h2 class="group">Car Views (' + total.toLocaleString("en-IN") + ' total)</h2>' +

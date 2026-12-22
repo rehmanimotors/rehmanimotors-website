@@ -169,3 +169,39 @@ window.CARS = [
     highlights: ["Complete service record", "Full insurance"]
   }
 ];
+
+// ---------------------------------------------------------------------------
+// DEALER CARS — cars from partner dealers across Mumbai / Maharashtra.
+//
+// How a dealer car gets added:
+//   1. The dealer WhatsApps Zeb the car photos/video, full details, and
+//      RC book + insurance copies.
+//   2. Zeb forwards them to Muse. Muse checks the RC/insurance match the
+//      car details (verification only) and adds ONE entry below.
+//   3. Push to GitHub; the website redeploys automatically.
+//
+// PRIVACY RULE: RC book, insurance, dealer phone number and any owner
+// documents must NEVER be added to this file or shown on the public site.
+// Only the dealer name + area are shown publicly. All enquiries route to
+// Rehmani Motors WhatsApp (9833464845) first.
+//
+// Fields for each dealer car:
+//   id             slug prefixed "dealer-" (e.g. "dealer-creta-sx-andheri")
+//   dealerName     public dealer/shop name
+//   dealerArea     public area (e.g. "Andheri West, Mumbai")
+//   title          make + model (e.g. "Hyundai Creta")
+//   year           registration year (e.g. "2020")
+//   variant        variant/trim (e.g. "SX(O) Turbo")
+//   fuel           "Petrol" / "Diesel" / "CNG" / "Electric"
+//   transmission   "Manual" / "Automatic" / "AMT" / "CVT"
+//   km             kilometres driven as a number (e.g. 45000), or "" if unknown
+//   ownerCount     1, 2, 3... or "" if unknown
+//   priceRupees    asking price in rupees as a number (e.g. 1150000)
+//   location       where the car can be seen
+//   serviceHistory "full" / "partial" / "none"
+//   verified       true ONLY after RC + insurance have been checked;
+//                  shows the "Verified Dealer" badge. Otherwise false.
+//   photo          image URL or data URI, or null for a placeholder
+//   description    short public description (no phone numbers/documents)
+//   status         "available" or "sold" (sold cars are hidden)
+window.DEALER_CARS = [];
