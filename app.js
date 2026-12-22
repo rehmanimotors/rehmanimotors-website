@@ -149,6 +149,47 @@
       '<span class="ph-note">Photos on WhatsApp</span></div>';
   }
 
+  // Photo gallery: extra photos live in gallery/<car-id>.js and are
+  // lazy-loaded only when that car's detail view opens (keeps homepage fast).
+  var galleryLoading = {};
+  function loadGallery(car, done) {
+    if (window.CAR_GALLERY && window.CAR_GALLERY[car.id]) { done(window.CAR_GALLERY[car.id]); return; }
+    if (galleryLoading[car.id]) { galleryLoading[car.id].push(done); return; }
+    galleryLoading[car.id] = [done];
+    var script = document.createElement("script");
+    script.src = "gallery/" + car.id + ".js";
+    script.onload = script.onerror = function () {
+      var cbs = galleryLoading[car.id] || [];
+      delete galleryLoading[car.id];
+      var imgs = (window.CAR_GALLERY && window.CAR_GALLERY[car.id]) || [];
+      cbs.forEach(function (cb) { cb(imgs); });
+    };
+    document.head.appendChild(script);
+  }
+
+  function galleryHtml(car) {
+    if (car.isDealer) return "";
+    return '<div class="modal-gallery" data-gallery-for="' + esc(car.id) + '">' +
+      '<span class="gallery-loading">Loading more photos…</span></div>';
+  }
+
+  function fillGallery(car) {
+    if (car.isDealer) return;
+    loadGallery(car, function (imgs) {
+      var strip = modalBody.querySelector('[data-gallery-for="' + car.id + '"]');
+      if (!strip) return;
+      if (!imgs.length) { strip.remove(); return; }
+      var hero = photoSrc(car);
+      var all = (hero ? [hero] : []).concat(imgs);
+      strip.innerHTML = all.map(function (src, i) {
+        return '<button type="button" class="gallery-thumb' + (i === 0 ? " active" : "") +
+          '" data-gallery-src="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' +
+          esc(title(car)) + '"><img src="' + src + '" alt="" loading="lazy"></button>';
+      }).join("");
+      strip._imgs = all;
+    });
+  }
+
   function specsHtml(car) {
     return [car.fuel, car.transmission, car.km, car.owner, car.color]
       .filter(Boolean)
@@ -319,6 +360,7 @@
         '<span class="car-badge">Available</span>' + verifiedBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</div>" +
+      galleryHtml(car) +
       '<div class="modal-body">' +
         '<h3 class="car-name">' + esc(title(car)) + "</h3>" +
         '<p class="car-price">' + formatPrice(car.price) +
@@ -339,6 +381,7 @@
     lastFocus = document.activeElement;
     modal.hidden = false;
     document.body.classList.add("modal-open");
+    fillGallery(car);
     var closeBtn = modal.querySelector(".modal-close");
     if (closeBtn) closeBtn.focus();
   }
@@ -351,6 +394,18 @@
   }
 
   document.addEventListener("click", function (e) {
+    var thumb = e.target.closest("[data-gallery-src]");
+    if (thumb) {
+      var strip = thumb.closest(".modal-gallery");
+      var main = modalBody.querySelector(".modal-photo img");
+      if (strip && strip._imgs && main) {
+        main.src = strip._imgs[Number(thumb.getAttribute("data-gallery-src"))];
+        strip.querySelectorAll(".gallery-thumb").forEach(function (t) {
+          t.classList.toggle("active", t === thumb);
+        });
+      }
+      return;
+    }
     var opener = e.target.closest("[data-open-car]");
     if (opener) { openCar(opener.getAttribute("data-open-car")); return; }
     if (e.target.closest("[data-close-modal]")) closeCar();

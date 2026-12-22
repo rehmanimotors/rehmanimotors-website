@@ -124,7 +124,7 @@ window.CARS = [
     owner: "1st Owner",
     color: "White",
     location: "BKC, Mumbai",
-    photo: "",
+    photo: "ecosport",
     videoUrl: "",
     serviceHistory: "",
     highlights: ["Brand-new tyres"]
@@ -141,7 +141,7 @@ window.CARS = [
     owner: "1st Owner",
     color: "Prime Blue",
     location: "BKC, Mumbai",
-    photo: "",
+    photo: "ertiga",
     videoUrl: "",
     serviceHistory: "",
     highlights: ["Company-fitted CNG", "7-seater", "Comprehensive insurance till Jun 2027"]
@@ -158,7 +158,7 @@ window.CARS = [
     owner: "1st Owner",
     color: "Black",
     location: "Vidyavihar, Mumbai",
-    photo: "",
+    photo: "thar",
     videoUrl: "",
     serviceHistory: "",
     highlights: ["Top variant LX 4x4", "Both keys available"]
@@ -175,7 +175,7 @@ window.CARS = [
     owner: "2nd Owner",
     color: "White",
     location: "BKC, Mumbai",
-    photo: "",
+    photo: "mercedes",
     videoUrl: "",
     serviceHistory: "",
     highlights: ["Full insurance", "Luxury sedan"]
@@ -192,7 +192,7 @@ window.CARS = [
     owner: "2nd Owner",
     color: "Blue",
     location: "BKC, Mumbai",
-    photo: "",
+    photo: "baleno",
     videoUrl: "",
     serviceHistory: "full",
     highlights: ["Complete service record", "Full insurance"]
