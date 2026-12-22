@@ -1,6 +1,13 @@
 // Rehmani Motors — available cars.
 // To update stock: edit this list, then push to GitHub; the website redeploys automatically.
 // "photo" can be a key from photos.js (e.g. "brezza") or a full image URL. Leave "" for a placeholder.
+// "videoUrl" (optional): YouTube Shorts/watch URL, Instagram reel URL, or direct
+// .mp4 URL of that car's walkaround video. When Zeb forwards a video file on
+// WhatsApp, Muse posts it (YouTube Short / Instagram reel) or hosts the MP4 and
+// puts the resulting URL here — the site then shows a play badge on the card, an
+// embedded player in the detail view, and the car in the Watch section.
+// "serviceHistory": "full" / "partial" / "none" only when actually known;
+// leave "" and the site honestly shows "Service history: ask us".
 // Only fill fields you are sure about — empty fields are simply not shown on the website.
 window.CARS = [
   {
@@ -16,6 +23,8 @@ window.CARS = [
     color: "White",
     location: "BKC, Mumbai",
     photo: "fortuner",
+    videoUrl: "https://www.instagram.com/reel/DgH-DFCStqk/",
+    serviceHistory: "full",
     highlights: ["Full service history", "4x4"]
   },
   {
@@ -31,6 +40,8 @@ window.CARS = [
     color: "Midnight Purple",
     location: "BKC, Mumbai",
     photo: "bmw",
+    videoUrl: "https://www.instagram.com/reel/DgVMvJ-R-7Y/",
+    serviceHistory: "",
     highlights: ["M3 body kit", "Sunroof", "Re-passing till 2031"]
   },
   {
@@ -46,6 +57,8 @@ window.CARS = [
     color: "Orange",
     location: "BKC, Mumbai",
     photo: "kwid",
+    videoUrl: "https://www.instagram.com/reel/Dgrqp45xREU/",
+    serviceHistory: "",
     highlights: ["Automatic (AMT)", "Perfect first car"]
   },
   {
@@ -61,6 +74,8 @@ window.CARS = [
     color: "Red",
     location: "BKC, Mumbai",
     photo: "i20",
+    videoUrl: "",
+    serviceHistory: "full",
     highlights: ["Complete service history", "Full insurance"]
   },
   {
@@ -76,6 +91,8 @@ window.CARS = [
     color: "Matte Black Wrap",
     location: "BKC, Mumbai",
     photo: "octavia",
+    videoUrl: "https://www.instagram.com/reel/Dgz1wm7tGAh/",
+    serviceHistory: "",
     highlights: ["Beige leather interior", "Alloy wheels"]
   },
   {
@@ -91,6 +108,8 @@ window.CARS = [
     color: "Black",
     location: "BKC, Mumbai",
     photo: "brezza",
+    videoUrl: "https://www.instagram.com/reel/DhDheDJRReW/",
+    serviceHistory: "",
     highlights: ["Top variant ZDi+"]
   },
   {
@@ -106,6 +125,8 @@ window.CARS = [
     color: "White",
     location: "BKC, Mumbai",
     photo: "",
+    videoUrl: "",
+    serviceHistory: "",
     highlights: ["Brand-new tyres"]
   },
   {
@@ -121,6 +142,8 @@ window.CARS = [
     color: "Prime Blue",
     location: "BKC, Mumbai",
     photo: "",
+    videoUrl: "",
+    serviceHistory: "",
     highlights: ["Company-fitted CNG", "7-seater", "Comprehensive insurance till Jun 2027"]
   },
   {
@@ -136,6 +159,8 @@ window.CARS = [
     color: "Black",
     location: "Vidyavihar, Mumbai",
     photo: "",
+    videoUrl: "",
+    serviceHistory: "",
     highlights: ["Top variant LX 4x4", "Both keys available"]
   },
   {
@@ -151,6 +176,8 @@ window.CARS = [
     color: "White",
     location: "BKC, Mumbai",
     photo: "",
+    videoUrl: "",
+    serviceHistory: "",
     highlights: ["Full insurance", "Luxury sedan"]
   },
   {
@@ -166,6 +193,8 @@ window.CARS = [
     color: "Blue",
     location: "BKC, Mumbai",
     photo: "",
+    videoUrl: "",
+    serviceHistory: "full",
     highlights: ["Complete service record", "Full insurance"]
   }
 ];
@@ -202,6 +231,8 @@ window.CARS = [
 //   verified       true ONLY after RC + insurance have been checked;
 //                  shows the "Verified Dealer" badge. Otherwise false.
 //   photo          image URL or data URI, or null for a placeholder
+//   videoUrl       walkaround video URL (YouTube/Instagram/MP4), or "" —
+//                  dealer sends the video file to Zeb, Muse links it here
 //   description    short public description (no phone numbers/documents)
 //   status         "available" or "sold" (sold cars are hidden)
 window.DEALER_CARS = [];

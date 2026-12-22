@@ -102,6 +102,25 @@ Motors WhatsApp (9833464845) first.
 **Privacy:** RC book, insurance, dealer phone numbers and owner documents
 must never be put in this repo or shown publicly — verification only.
 
+## Videos, location and service history
+
+Every car (Rehmani and dealer) can carry a walkaround video via the
+optional `videoUrl` field in `cars.js`: a YouTube Shorts/watch URL, an
+Instagram reel URL, or a direct `.mp4` URL. Cards then show a "▶ Video"
+badge, the detail view embeds the player (YouTube/MP4) or a Watch button
+(Instagram), and the car appears in the homepage **Watch** section.
+Location (with pin) and a service-history badge — Full / Partial / No
+History, or honestly "Service history: ask us" when unknown — are shown on
+every card and detail view. Never invent service history.
+
+**Full intake format** (what Zeb forwards to Muse for any car, his own or
+a dealer's): photos, walkaround video file, make/model/variant, year,
+fuel, transmission, kilometres, owner count, asking price, location where
+the car can be seen, service history (full/partial/none), insurance status,
+and — for dealer cars — dealer name + area plus RC book and insurance
+copies for private verification only. Muse posts/hosts the video, links it
+in `videoUrl`, and uploads the car; documents never go on the public site.
+
 ## Deployment (Cloudflare Pages)
 
 1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → select this repo.

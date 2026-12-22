@@ -65,6 +65,7 @@
       dealerArea: d.dealerArea || "",
       serviceHistory: d.serviceHistory || "",
       verified: d.verified === true,
+      videoUrl: d.videoUrl || "",
       isDealer: true,
     };
   }
@@ -80,15 +81,43 @@
   }
 
   function serviceBadge(car) {
-    if (!car.isDealer || !car.serviceHistory) return "";
     var labels = {
       full: "Full Service History",
       partial: "Partial Service History",
       none: "No Service History",
     };
     var label = labels[car.serviceHistory];
-    if (!label) return "";
+    if (!label) return '<span class="service-badge ask">Service history: ask us</span>';
     return '<span class="service-badge ' + esc(car.serviceHistory) + '">' + label + "</span>";
+  }
+
+  var PIN =
+    '<svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+
+  function locationHtml(car, suffix) {
+    return '<p class="car-location">' + PIN + "<span>" + esc(car.location) +
+      (suffix || "") + "</span></p>";
+  }
+
+  function playBadge(car) {
+    return car.videoUrl ? '<span class="play-badge" aria-label="Video available">▶ Video</span>' : "";
+  }
+
+  function videoHtml(car) {
+    var url = car.videoUrl || "";
+    if (!url) return "";
+    var yt = url.match(/(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+    if (yt) {
+      return '<div class="video-embed"><iframe src="https://www.youtube-nocookie.com/embed/' +
+        esc(yt[1]) + '" title="Walkaround video of ' + esc(title(car)) +
+        '" loading="lazy" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>';
+    }
+    if (/\.mp4(\?|$)/i.test(url)) {
+      return '<div class="video-embed"><video controls playsinline preload="metadata" src="' + esc(url) + '"></video></div>';
+    }
+    return '<a class="btn btn-gold btn-wide video-link" target="_blank" rel="noopener" href="' +
+      esc(url) + '">▶ Watch Walkaround Video</a>';
   }
 
   function dealerLine(car) {
@@ -147,7 +176,7 @@
       '<button type="button" class="car-photo" data-open-car="' + esc(car.id) +
         '" aria-label="View details of ' + esc(title(car)) + '">' +
         photoHtml(car, "") +
-        '<span class="car-badge">Available</span>' + verifiedBadge(car) +
+        '<span class="car-badge">Available</span>' + verifiedBadge(car) + playBadge(car) + playBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</button>" +
       '<div class="car-body">' +
@@ -159,7 +188,7 @@
         (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
         (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
-        '<p class="car-location">' + esc(car.location) + "</p>" +
+        locationHtml(car) +
         '<div class="car-actions">' +
           '<button type="button" class="btn btn-gold" data-open-car="' + esc(car.id) + '">View Details</button>' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp</a>' +
@@ -207,6 +236,26 @@
     var cars = dealerCars();
     dealerGrid.innerHTML = cars.map(carCard).join("");
     if (dealerEmpty) dealerEmpty.hidden = cars.length > 0;
+    observeReveals();
+  }
+
+  function renderWatch() {
+    var row = document.getElementById("video-row");
+    var empty = document.getElementById("video-empty");
+    if (!row) return;
+    var cars = allCars().filter(function (c) { return c.videoUrl; });
+    row.innerHTML = cars.map(function (car) {
+      return '<button type="button" class="video-card reveal" data-open-car="' + esc(car.id) +
+        '" aria-label="Watch video of ' + esc(title(car)) + '">' +
+        '<span class="video-thumb">' + photoHtml(car, "") +
+          '<span class="video-play">▶</span>' +
+          '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
+        "</span>" +
+        '<span class="video-meta"><strong>' + esc(title(car)) + "</strong>" +
+        "<span>" + formatPrice(car.price) + " • " + esc(car.location) + "</span></span>" +
+        "</button>";
+    }).join("");
+    if (empty) empty.hidden = cars.length > 0;
     observeReveals();
   }
 
@@ -278,10 +327,10 @@
         (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
         (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
-        '<p class="car-location">' + esc(car.location) +
-          (car.isDealer
-            ? " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer."
-            : " — visit us for inspection and a test drive.") + "</p>" +
+        videoHtml(car) +
+        locationHtml(car, car.isDealer
+          ? " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer."
+          : " — visit us for inspection and a test drive.") +
         '<div class="car-actions">' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp Enquiry</a>' +
           '<a class="btn btn-call" href="tel:+919833464845">Call Now</a>' +
@@ -340,6 +389,7 @@
 
   render();
   renderDealer();
+  renderWatch();
   loadViews();
   observeReveals();
 
