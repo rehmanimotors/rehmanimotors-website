@@ -217,6 +217,24 @@ window.CARS = [
     serviceHistory: "full",
     highlights: ["Complete service record", "Full insurance"],
     seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
+  },
+  {
+    id: "tata-nano",
+    name: "Tata Nano XTA",
+    year: "2015",
+    price: 149000,
+    priceNote: "Almost final, slightly negotiable",
+    fuel: "Petrol",
+    transmission: "Automatic",
+    km: "20,000 km",
+    owner: "1st Owner",
+    color: "White",
+    location: "BKC, Mumbai",
+    photo: "nano",
+    videoUrl: "https://www.instagram.com/reel/Dc0gO78tRPh/",
+    serviceHistory: "full",
+    highlights: ["Complete service record", "Full insurance", "Super tight car", "Mint condition"],
+    seats: 4, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   }
 ];
 
@@ -338,6 +356,16 @@ window.DRIVES = [
     videoUrl: "https://youtube.com/shorts/5Q9LDBflQI4",
     poster: "brezza",
     priceLabel: "₹6,48,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-tata-nano",
+    title: "2015 Tata Nano XTA Automatic",
+    carId: "tata-nano",
+    videoUrl: "https://www.instagram.com/reel/Dc0gO78tRPh/",
+    poster: "nano",
+    priceLabel: "₹1,49,000",
     location: "BKC, Mumbai",
     sold: false
   }
