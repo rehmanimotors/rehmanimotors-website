@@ -765,3 +765,11 @@ body.lightbox-open{overflow:hidden}
   .car-actions .btn{padding:10px 6px;font-size:13px;border-radius:11px}
   .car-badge,.car-views{font-size:11px;padding:4px 8px}
 }
+
+/* Header search + cars first (Zeb, 23 Dec 2026) */
+.topbar{flex-wrap:wrap}
+.topbar .search-wrap{flex:1 1 100%;order:3;margin:2px 0 4px}
+.topbar .search-hint{font-size:12px}
+.topbar .search-chips{margin-top:7px}
+.topbar .search-chip{padding:7px 13px;min-height:36px;font-size:.8rem}
+#cars{padding-top:18px}
