@@ -1515,6 +1515,7 @@
         '<span class="video-thumb">' + photoHtml(posterCar, "") +
           '<span class="video-play">▶</span>' +
           '<span class="car-views" data-views-for="' + esc(d.id) + '">' + viewLabel(d.id) + "</span>" +
+          '<span class="video-comments" data-comment-count-for="' + esc(d.id) + '" hidden></span>' +
         "</span>" +
         '<span class="video-meta"><strong>' + esc(d.title) + "</strong>" +
         "<span>" + esc(d.priceLabel || "") + " • " + esc(d.location || "") + "</span></span>" +
@@ -1522,6 +1523,28 @@
     }).join("");
     if (empty) empty.hidden = drives.length > 0;
     observeReveals();
+    loadCommentCounts();
+  }
+
+  function paintCommentCounts() {
+    document.querySelectorAll("[data-comment-count-for]").forEach(function (el) {
+      var n = commentCounts[el.getAttribute("data-comment-count-for")];
+      if (typeof n === "number" && n > 0) {
+        el.textContent = "💬 " + n;
+        el.hidden = false;
+      } else {
+        el.hidden = true;
+      }
+    });
+  }
+  var commentCounts = {};
+  function loadCommentCounts() {
+    fetch("/api/comments?counts=1")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (body && body.counts) { commentCounts = body.counts; paintCommentCounts(); }
+      })
+      .catch(function () { /* badges stay hidden if offline */ });
   }
 
   // ---- Real view counts ----

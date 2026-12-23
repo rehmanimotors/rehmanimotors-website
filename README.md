@@ -212,3 +212,23 @@ in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents neve
   Andheri, Thane, Pune, Nashik, Nagpur, etc.).
 - Map tiles are network-only in the service worker (never cached);
   cache version `rm-v6`.
+
+## Drives comments + description sheet (23 Dec 2026)
+
+- Every Drives video has a **Comment** button in the right rail (with a
+  count badge; the homepage Drives row shows 💬 counts too). Tapping it
+  opens a bottom sheet (side panel on desktop) listing comments and a
+  post box. Guests post with an optional name (remembered on the phone);
+  a logged-in customer's account name is used automatically.
+- Comments live in the same D1 database (`drive_comments` table) via
+  `functions/api/comments.js`: `GET ?drive=<id>` (latest 100),
+  `GET ?counts=1`, `POST {driveId, carId, name, comment}`. Spam guards:
+  links and phone numbers blocked, repeated-character floods blocked,
+  max 5 comments per 10 minutes per visitor (IP stored only as a hash).
+- **Moderation:** `DELETE /api/comments?id=<id>` with header
+  `x-admin-key` matching the `ADMIN_KEY` secret soft-hides a comment
+  (same key as admin/dealer-admin). There is no admin UI for comments yet.
+- Tapping a video's description overlay opens a card-like sheet with the
+  car's photo, price + EMI-from, specs, location, dealer/service badges,
+  highlights and WhatsApp / Call / View Full Car buttons. The video
+  pauses while a sheet is open (Instagram embeds cannot be paused).
