@@ -46,20 +46,20 @@ window.CARS = [
   },
   {
     id: "kwid-climber",
-    name: "Renault Kwid Climber Easy-R",
+    name: "Renault Kwid Climber RXT",
     year: "2019",
     price: 285000,
-    priceNote: "",
+    priceNote: "Slightly negotiable at table",
     fuel: "Petrol",
-    transmission: "AMT",
-    km: "",
-    owner: "",
+    transmission: "Automatic",
+    km: "31,000 km",
+    owner: "1st Owner",
     color: "Orange",
     location: "BKC, Mumbai",
     photo: "kwid",
     videoUrl: "https://www.instagram.com/reel/Dgrqp45xREU/",
-    serviceHistory: "",
-    highlights: ["Automatic (AMT)", "Perfect first car"]
+    serviceHistory: "full",
+    highlights: ["Complete service history", "Double keys available", "Perfect first car"]
   },
   {
     id: "elite-i20-sportz",
