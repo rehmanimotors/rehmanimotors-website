@@ -1406,3 +1406,5 @@ body.drive-sheet-open{overflow:hidden}
 .emi-years-row{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;font-weight:700}
 .emi-years-row .emi-chips{display:flex;gap:6px;flex-wrap:nowrap}
 .emi-years-row .emi-chip{flex:1;padding:7px 14px}
+
+.emi-years-row .emi-chip{padding:7px 10px}

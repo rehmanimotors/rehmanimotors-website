@@ -156,7 +156,7 @@
   }
   function emiHtml(car) {
     if (!(car.price > 0)) return "";
-    var chips = [3, 4, 5].map(function (y) {
+    var chips = [1, 2, 3, 4, 5, 6].map(function (y) {
       return '<button type="button" class="emi-chip' + (y === 5 ? " active" : "") +
         '" data-emi-years="' + y + '" aria-pressed="' + (y === 5) + '">' + y + " yrs</button>";
     }).join("");
