@@ -163,31 +163,45 @@
     return '<section class="emi-calc emi-simple" aria-label="EMI calculator">' +
       '<div class="emi-simple-head"><h4 class="emi-title">EMI Calculator</h4>' +
       '<strong id="emi-monthly"></strong></div>' +
-      '<label class="emi-label" for="emi-down">Down payment ' +
-        '<strong id="emi-down-amt"></strong> <span class="emi-pct" id="emi-down-pct"></span></label>' +
+      '<div class="emi-edit-row">' +
+        '<label>Down payment ₹<input type="number" id="emi-down-amt" inputmode="numeric" min="0" step="1000" aria-label="Down payment amount"></label>' +
+        '<label>Interest %<input type="number" id="emi-rate" inputmode="decimal" min="0" max="30" step="0.1" value="14" aria-label="Interest rate"></label>' +
+      "</div>" +
       '<input type="range" id="emi-down" class="emi-range" min="10" max="80" step="5" value="30" ' +
         'aria-label="Down payment percentage">' +
-      '<div class="emi-simple-row"><span>Loan <strong id="emi-loan"></strong> · 14% interest</span>' +
+      '<div class="emi-simple-row"><span>Loan <strong id="emi-loan"></strong></span>' +
       '<span class="emi-chips" role="group" aria-label="Loan tenure in years">' + chips + "</span></div>" +
-      '<p class="emi-note">Estimate only. Loan assistance available — WhatsApp us.</p>' +
+      '<p class="emi-note">Numbers par tap karke badal sakte ho. Estimate only — loan assistance available, WhatsApp us.</p>' +
     "</section>";
   }
   function setupEmi(car) {
     var box = modalBody.querySelector(".emi-calc");
     if (!box) return;
     var down = box.querySelector("#emi-down");
+    var downAmtInput = box.querySelector("#emi-down-amt");
+    var rateInput = box.querySelector("#emi-rate");
     var years = 5;
-    function update() {
-      var downPct = Number(down.value);
-      var downAmt = car.price * downPct / 100;
+    function render(downAmt) {
+      downAmt = Math.max(0, Math.min(car.price, Number(downAmt) || 0));
       var loan = car.price - downAmt;
-      var emi = calcEmi(loan, 14, years * 12);
-      box.querySelector("#emi-down-amt").textContent = formatPrice(downAmt);
-      box.querySelector("#emi-down-pct").textContent = "(" + downPct + "%)";
+      var rate = Math.max(0, Math.min(30, Number(rateInput.value) || 0));
+      var emi = calcEmi(loan, rate, years * 12);
       box.querySelector("#emi-loan").textContent = formatPrice(loan);
       box.querySelector("#emi-monthly").textContent = formatPrice(emi) + "/month";
+      return downAmt;
     }
-    down.addEventListener("input", update);
+    function fromSlider() {
+      var downAmt = car.price * Number(down.value) / 100;
+      downAmtInput.value = Math.round(downAmt);
+      render(downAmt);
+    }
+    function fromInput() {
+      var downAmt = render(downAmtInput.value);
+      down.value = Math.max(10, Math.min(80, Math.round(downAmt / car.price * 100)));
+    }
+    down.addEventListener("input", fromSlider);
+    downAmtInput.addEventListener("input", fromInput);
+    rateInput.addEventListener("input", function () { render(downAmtInput.value); });
     box.querySelectorAll("[data-emi-years]").forEach(function (chip) {
       chip.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -197,13 +211,13 @@
           c.classList.toggle("active", on);
           c.setAttribute("aria-pressed", String(on));
         });
-        update();
+        render(downAmtInput.value);
       });
     });
     ["click", "touchstart", "touchmove", "pointerdown"].forEach(function (ev) {
       box.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
     });
-    update();
+    fromSlider();
   }
 
   function photoSrc(car) {
