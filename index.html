@@ -10,10 +10,17 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://rehmanimotors.com/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4af37'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23141005' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rehmani Motors">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261223o">
+<link rel="stylesheet" href="styles.css?v=20261223p">
 </head>
 <body>
 
@@ -340,6 +347,17 @@
   </div>
 </div>
 
+<!-- Install app banner (PWA) -->
+<div class="install-banner" id="install-banner" hidden>
+  <img src="/icons/icon-192.png" alt="" width="40" height="40">
+  <div class="install-text">
+    <strong>Rehmani Motors App</strong>
+    <span id="install-hint">App install karein — home screen par Rehmani Motors</span>
+  </div>
+  <button type="button" id="install-btn" class="install-btn">Install</button>
+  <button type="button" id="install-close" class="install-close" aria-label="Dismiss install banner">&times;</button>
+</div>
+
 <!-- Floating voice search button (bottom right) -->
 <button type="button" id="voice-fab" class="voice-fab" aria-label="Search by speaking">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
@@ -357,7 +375,7 @@
 
 <script src="photos.js?v=20261223e"></script>
 <script src="cars.js?v=20261223b"></script>
-<script src="app.js?v=20261223o"></script>
+<script src="app.js?v=20261223p"></script>
 <script src="forms.js?v=20261223b"></script>
 </body>
 </html>

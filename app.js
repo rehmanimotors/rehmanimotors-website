@@ -1291,3 +1291,55 @@
     sections.forEach(function (s) { if (s) observer.observe(s); });
   }
 })();
+
+// ---- PWA: service worker + install prompt ----
+(function () {
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () {});
+    });
+  }
+  var banner = document.getElementById("install-banner");
+  if (!banner) return;
+  var installBtn = document.getElementById("install-btn");
+  var closeBtn = document.getElementById("install-close");
+  var hint = document.getElementById("install-hint");
+  var standalone = window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  if (standalone) return;
+  var KEY = "rm-install-dismissed";
+  try {
+    var dismissed = Number(localStorage.getItem(KEY) || 0);
+    if (dismissed && Date.now() - dismissed < 7 * 24 * 60 * 60 * 1000) return;
+  } catch (err) {}
+  function dismiss() {
+    banner.hidden = true;
+    try { localStorage.setItem(KEY, String(Date.now())); } catch (err) {}
+  }
+  if (closeBtn) closeBtn.addEventListener("click", dismiss);
+  var deferred = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferred = e;
+    banner.hidden = false;
+  });
+  if (installBtn) installBtn.addEventListener("click", function () {
+    if (!deferred) { dismiss(); return; }
+    deferred.prompt();
+    deferred.userChoice.then(function (choice) {
+      deferred = null;
+      if (choice && choice.outcome === "accepted") banner.hidden = true;
+      else dismiss();
+    });
+  });
+  window.addEventListener("appinstalled", function () { banner.hidden = true; });
+  // iOS Safari: no beforeinstallprompt — show Add to Home Screen hint.
+  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var isSafari = /safari/i.test(navigator.userAgent) &&
+    !/crios|fxios|edgios/i.test(navigator.userAgent);
+  if (isIos && isSafari) {
+    if (hint) hint.textContent = "Share dabayein → “Add to Home Screen” — app ban jayegi";
+    if (installBtn) installBtn.hidden = true;
+    setTimeout(function () { banner.hidden = false; }, 2500);
+  }
+})();
