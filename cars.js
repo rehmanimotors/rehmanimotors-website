@@ -127,7 +127,7 @@ window.CARS = [
     location: "BKC, Mumbai",
     photo: "brezza",
     videoUrl: "https://youtube.com/shorts/5Q9LDBflQI4",
-    serviceHistory: "",
+    serviceHistory: "full",
     highlights: ["Top variant ZDi+"],
     seats: 5, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
