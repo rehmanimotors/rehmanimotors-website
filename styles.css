@@ -1376,3 +1376,10 @@ body.drive-sheet-open{overflow:hidden}
 .drive-rail .rail-icon{flex:0 0 auto}
 .drive-rail .rail-btn>span:last-child{line-height:1.15;margin-top:2px;white-space:nowrap}
 @media(max-height:700px){.drive-rail{gap:12px;bottom:calc(70px + env(safe-area-inset-bottom))}.drive-rail .rail-btn{min-height:68px}.drive-rail .rail-icon{width:48px;height:48px;font-size:23px}.drive-rail .rail-icon svg{width:24px;height:24px}}
+
+/* Drives rail hard separation v2 (Zeb 23 Dec 2026) */
+.drive-rail{gap:24px !important;bottom:calc(76px + env(safe-area-inset-bottom)) !important}
+.drive-rail .rail-btn{position:relative !important;flex:none !important;min-height:0 !important;height:auto !important;margin:0 !important}
+.drive-rail .rail-icon{width:50px !important;height:50px !important;flex:none !important}
+.drive-rail .rail-btn>span:last-child{display:block !important;margin-top:5px !important}
+@media(max-height:760px){.drive-rail{gap:16px !important}.drive-rail .rail-icon{width:44px !important;height:44px !important;font-size:21px !important}.drive-rail .rail-icon svg{width:22px !important;height:22px !important}.drive-rail .rail-btn{font-size:11px !important}}
