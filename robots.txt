@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dealer-admin
+Disallow: /account
+Disallow: /dealer
+Disallow: /saved
+Disallow: /login
+Disallow: /dealer-login
+Disallow: /api/
+
+Sitemap: https://rehmanimotors.com/sitemap.xml
