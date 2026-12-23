@@ -195,3 +195,20 @@ in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents neve
 - PWA icons regenerated in the new palette (violet→indigo gradient, white
   serif R, coral dot) via `functions/icons/[[path]].js`; manifest
   theme `#5b5bd6`, background `#e9ebf8`; service worker cache `rm-v3`.
+
+## Dealers Near You map (23 Dec 2026)
+
+- The Dealer Cars section includes a **Dealers Near You** map
+  (Leaflet + OpenStreetMap tiles, lazy-loaded when scrolled near) with a
+  numbered pin per dealer+area, a synced dealer list below, and a
+  **Near me** button that centres on the visitor and sorts dealers by
+  distance. Pin/list actions: View Cars (filters the grid), Directions
+  (Google Maps), WhatsApp enquiry to Rehmani Motors. If the map cannot
+  load, the dealer list still works.
+- Pin coordinates: set optional `dealerLat` / `dealerLng` on a car entry
+  in `cars.js` for an exact dealer pin (works for dealers anywhere in
+  Maharashtra/India). Without them the pin falls back to the approximate
+  area centre from `AREA_COORDS` in `app.js` (BKC, Kurla, Vidyavihar,
+  Andheri, Thane, Pune, Nashik, Nagpur, etc.).
+- Map tiles are network-only in the service worker (never cached);
+  cache version `rm-v6`.

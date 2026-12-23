@@ -8,7 +8,7 @@
 // - photos.js, gallery/*.js, icons, fonts, images
 //                     : cache-first (big, rarely change), refreshed in bg
 // Bump VERSION when this file's logic changes; old caches are deleted.
-var VERSION = "rm-v5";
+var VERSION = "rm-v6";
 var CACHE = "rehmani-" + VERSION;
 
 self.addEventListener("install", function (event) {
@@ -58,6 +58,8 @@ self.addEventListener("fetch", function (event) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (isApi(url)) return; // live data, never cache
+  // Map tiles: network only, never cache (unbounded tile storage otherwise).
+  if (/\.tile\.openstreetmap\.org$/.test(url.hostname)) return;
 
   // Page navigations: network-first, offline fallback to cached home.
   if (req.mode === "navigate") {

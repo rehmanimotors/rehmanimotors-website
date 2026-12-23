@@ -12,6 +12,9 @@
 // "seats": number of seats (e.g. 5, 7). "bodyType": "SUV" / "Hatchback" /
 // "Sedan" / "Luxury" / "MUV" (used by the body-type filter).
 // "dealerName" / "dealerArea": who is selling + their area (shown on the card).
+// "dealerLat" / "dealerLng": optional exact dealer coordinates for the
+// "Dealers Near You" map pin (e.g. dealerLat: 19.066, dealerLng: 72.870).
+// If omitted, the pin falls back to the approximate area centre.
 // "dealerType": "own" (Rehmani Motors' own car), "verified" (partner dealer
 // whose RC + insurance were checked) or "dealer" (partner dealer, not yet
 // verified). Own cars are always "own".
@@ -236,6 +239,9 @@ window.CARS = [
 //   id             slug prefixed "dealer-" (e.g. "dealer-creta-sx-andheri")
 //   dealerName     public dealer/shop name
 //   dealerArea     public area (e.g. "Andheri West, Mumbai")
+//   dealerLat/Lng  optional exact dealer coordinates for the map pin
+//                  (e.g. dealerLat: 19.113, dealerLng: 72.869); if omitted
+//                  the pin uses the approximate area centre
 //   title          make + model (e.g. "Hyundai Creta")
 //   year           registration year (e.g. "2020")
 //   variant        variant/trim (e.g. "SX(O) Turbo")

@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261223u">
+<link rel="stylesheet" href="styles.css?v=20261223v">
 </head>
 <body>
 
@@ -62,6 +62,7 @@
       </div>
       <div class="search-chips">
         <button type="button" id="chip-low-budget" class="search-chip" data-i18n="lowBudget">Low Budget Cars · Under ₹3.5 Lakh</button>
+        <a href="#map" class="search-chip map-chip" data-i18n="mapView">🗺 Map view</a>
         <span class="mobile-head-links">
           <select id="lang-select-m" class="lang-select" aria-label="Language / भाषा">
             <option value="en">EN</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option>
@@ -158,6 +159,20 @@
       <h2>Dealer Cars</h2>
       <div class="section-rule"></div>
       <p>Cars from verified partner dealers across Mumbai and Maharashtra, listed through Rehmani Motors. Every enquiry comes to us first on WhatsApp — we connect you with the dealer.</p>
+    </div>
+    <div id="map" class="dealer-map-wrap">
+      <div class="dealer-map-head">
+        <div>
+          <h3 data-i18n="dealersNearYou">Dealers Near You</h3>
+          <p data-i18n="dealersNearYouSub">See Rehmani Motors and partner dealers on the map. Tap a pin or a dealer below.</p>
+        </div>
+        <button type="button" id="map-near-me" class="near-me-btn map-near-btn" data-i18n="nearMe">📍 Near me</button>
+      </div>
+      <div id="dealer-map" class="dealer-map" role="application" aria-label="Map of car dealers near you">
+        <p class="dealer-map-fallback" id="dealer-map-fallback" data-i18n="mapLoading">Map loading…</p>
+      </div>
+      <p class="near-me-status dealer-map-status" id="dealer-map-status" aria-live="polite"></p>
+      <div class="dealer-map-list" id="dealer-map-list" aria-label="Dealers near you list"></div>
     </div>
     <div class="dealer-directory" id="dealer-directory" aria-label="Dealer directory"></div>
     <div class="car-grid" id="dealer-car-grid"></div>
@@ -440,9 +455,9 @@
 <div class="rm-toast" id="rm-toast" role="status" aria-live="polite" hidden></div>
 
 <script src="photos.js?v=20261223e"></script>
-<script src="cars.js?v=20261223u"></script>
-<script src="app.js?v=20261223u"></script>
+<script src="cars.js?v=20261223v"></script>
+<script src="app.js?v=20261223v"></script>
 <script src="forms.js?v=20261223b"></script>
-<script src="auth.js?v=20261223u"></script>
+<script src="auth.js?v=20261223v"></script>
 </body>
 </html>

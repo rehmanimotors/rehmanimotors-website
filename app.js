@@ -33,7 +33,12 @@
       kmAway:"{d} km away", seats:"Seats", verifiedDealer:"✓ Verified Dealer",
       dealer:"Dealer", ownBadge:"Our Cars", viewCars:"View cars", carsWord:"cars",
       nearSorted:"Showing nearest cars first", nearDenied:"Location permission is off — type your area above instead.",
-      nearUnavailable:"Location is not available on this device — type your area above." },
+      nearUnavailable:"Location is not available on this device — type your area above.",
+      mapView:"🗺 Map view", dealersNearYou:"Dealers Near You",
+      dealersNearYouSub:"See Rehmani Motors and partner dealers on the map. Tap a pin or a dealer below.",
+      directions:"Directions", mapLoading:"Map loading…",
+      mapUnavailable:"Map could not load — dealer list is below.",
+      yourLocation:"You are here", mapNearSorted:"Nearest dealers first" },
     hi: { navCars:"कारें", navDrives:"ड्राइव्स", navDealers:"डीलर", navBuy:"खरीदें",
       navSell:"कार बेचें", tabSell:"बेचें", whatsapp:"WhatsApp",
       forDealers:"डीलरों के लिए", signIn:"साइन इन",
@@ -49,7 +54,12 @@
       kmAway:"{d} किमी दूर", seats:"सीट", verifiedDealer:"✓ सत्यापित डीलर",
       dealer:"डीलर", ownBadge:"हमारी कारें", viewCars:"कारें देखें", carsWord:"कारें",
       nearSorted:"सबसे पास की कारें पहले दिख रही हैं", nearDenied:"लोकेशन की अनुमति बंद है — ऊपर अपना इलाका लिखें।",
-      nearUnavailable:"इस डिवाइस पर लोकेशन उपलब्ध नहीं है — ऊपर अपना इलाका लिखें।" },
+      nearUnavailable:"इस डिवाइस पर लोकेशन उपलब्ध नहीं है — ऊपर अपना इलाका लिखें।",
+      mapView:"🗺 मैप देखें", dealersNearYou:"आपके पास के डीलर",
+      dealersNearYouSub:"मैप पर Rehmani Motors और पार्टनर डीलर देखें। पिन या नीचे डीलर पर टैप करें।",
+      directions:"रास्ता", mapLoading:"मैप लोड हो रहा है…",
+      mapUnavailable:"मैप लोड नहीं हुआ — डीलर सूची नीचे है।",
+      yourLocation:"आप यहाँ हैं", mapNearSorted:"सबसे पास के डीलर पहले" },
     mr: { navCars:"गाड्या", navDrives:"ड्राइव्ह्स", navDealers:"डीलर", navBuy:"खरेदी",
       navSell:"गाडी विका", tabSell:"विका", whatsapp:"WhatsApp",
       forDealers:"डीलर्ससाठी", signIn:"साइन इन",
@@ -65,7 +75,12 @@
       kmAway:"{d} किमी दूर", seats:"सीट", verifiedDealer:"✓ सत्यापित डीलर",
       dealer:"डीलर", ownBadge:"आमच्या गाड्या", viewCars:"गाड्या पहा", carsWord:"गाड्या",
       nearSorted:"सर्वात जवळच्या गाड्या आधी दिसत आहेत", nearDenied:"लोकेशन परवानगी बंद आहे — वर तुमचा परिसर लिहा.",
-      nearUnavailable:"या डिव्हाइसवर लोकेशन उपलब्ध नाही — वर तुमचा परिसर लिहा." }
+      nearUnavailable:"या डिव्हाइसवर लोकेशन उपलब्ध नाही — वर तुमचा परिसर लिहा.",
+      mapView:"🗺 मॅप पहा", dealersNearYou:"तुमच्या जवळचे डीलर",
+      dealersNearYouSub:"मॅपवर Rehmani Motors आणि पार्टनर डीलर पहा. पिन किंवा खालील डीलरवर टॅप करा.",
+      directions:"दिशा", mapLoading:"मॅप लोड होत आहे…",
+      mapUnavailable:"मॅप लोड झाला नाही — डीलर यादी खाली आहे.",
+      yourLocation:"तुम्ही इथे आहात", mapNearSorted:"सर्वात जवळचे डीलर आधी" }
   };
   var currentLang = "en";
   try { currentLang = localStorage.getItem("rm-lang") || "en"; } catch (e) {}
@@ -242,6 +257,8 @@
       dealerName: d.dealerName || "",
       dealerArea: d.dealerArea || "",
       dealerType: d.dealerType || (d.verified === true ? "verified" : "dealer"),
+      dealerLat: d.dealerLat != null ? d.dealerLat : d.lat,
+      dealerLng: d.dealerLng != null ? d.dealerLng : d.lng,
       serviceHistory: d.serviceHistory || "",
       verified: d.verified === true,
       videoUrl: d.videoUrl || "",
@@ -359,9 +376,23 @@
   var AREA_COORDS = [
     ["bkc", 19.066, 72.870], ["bandra kurla", 19.066, 72.870],
     ["vidyavihar", 19.080, 72.897], ["kurla", 19.065, 72.879],
-    ["andheri", 19.113, 72.869], ["mumbai", 19.076, 72.877]
+    ["andheri", 19.113, 72.869], ["bandra", 19.059, 72.829],
+    ["dadar", 19.018, 72.843], ["powai", 19.117, 72.906],
+    ["ghatkopar", 19.086, 72.908], ["chembur", 19.063, 72.897],
+    ["mulund", 19.172, 72.956], ["thane", 19.218, 72.978],
+    ["goregaon", 19.166, 72.852], ["malad", 19.187, 72.848],
+    ["borivali", 19.230, 72.857], ["vashi", 19.077, 73.016],
+    ["navi mumbai", 19.033, 73.030], ["pune", 18.520, 73.856],
+    ["nashik", 19.998, 73.790], ["nagpur", 21.146, 79.088],
+    ["kolhapur", 16.705, 74.243], ["aurangabad", 19.877, 75.343],
+    ["sambhajinagar", 19.877, 75.343], ["mumbai", 19.076, 72.877]
   ];
   function carCoords(car) {
+    var lat = Number(car.dealerLat), lng = Number(car.dealerLng);
+    if (isFinite(lat) && isFinite(lng) && lat !== 0 && lng !== 0 &&
+        Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return { lat: lat, lng: lng, exact: true };
+    }
     var hay = [car.location, car.dealerArea].join(" ").toLowerCase();
     for (var i = 0; i < AREA_COORDS.length; i++) {
       if (hay.indexOf(AREA_COORDS[i][0]) !== -1) {
@@ -1182,6 +1213,287 @@
           esc(t("viewCars")) + " →</button>" +
         "</article>";
     }).join("");
+    renderDealerMap();
+  }
+
+  // ---- Dealers Near You map (Leaflet + OpenStreetMap, lazy-loaded) ----
+  var dealerMap = null;
+  var dealerMarkers = {};
+  var dealerUserMarker = null;
+  var dealerMapUserPos = null;
+  var dealerMapLoading = false;
+  var dealerMapFailed = false;
+
+  function dealerGroups() {
+    var groups = {};
+    var order = [];
+    allCars().forEach(function (car) {
+      var area = car.dealerArea || car.location || "";
+      var key = carDealerKey(car) + "|" + area.trim().toLowerCase();
+      if (!groups[key]) {
+        groups[key] = { key: key, dealerKey: carDealerKey(car),
+          name: car.dealerName || "Rehmani Motors", area: area,
+          kind: dealerKind(car), count: 0,
+          isOwn: dealerKind(car) === "own", coords: null, distanceKm: null };
+        order.push(key);
+      }
+      var g = groups[key];
+      g.count++;
+      var c = carCoords(car);
+      if (c && (!g.coords || c.exact)) g.coords = c;
+    });
+    var list = order.map(function (k) { return groups[k]; });
+    list.forEach(function (g) {
+      g.distanceKm = (dealerMapUserPos && g.coords)
+        ? haversineKm(dealerMapUserPos.lat, dealerMapUserPos.lng,
+            g.coords.lat, g.coords.lng)
+        : null;
+    });
+    list.sort(function (a, b) {
+      if (dealerMapUserPos) {
+        var big = Number.MAX_SAFE_INTEGER;
+        return (a.distanceKm == null ? big : a.distanceKm) -
+               (b.distanceKm == null ? big : b.distanceKm);
+      }
+      return ((b.isOwn ? 1 : 0) - (a.isOwn ? 1 : 0)) || (b.count - a.count);
+    });
+    return list;
+  }
+
+  function dealerDirectionsUrl(g) {
+    var dest = g.coords
+      ? g.coords.lat + "," + g.coords.lng
+      : encodeURIComponent(g.name + ", " + g.area);
+    return "https://www.google.com/maps/dir/?api=1&destination=" + dest;
+  }
+  function dealerWaUrl(g) {
+    return "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(
+      "Hello Rehmani Motors, I want details of cars at " + g.name +
+      (g.area ? " (" + g.area + ")" : "") + ".");
+  }
+  function dealerKindBadge(g) {
+    return '<span class="dealer-kind kind-' + g.kind + '">' +
+      esc(kindLabel({ dealerType: g.kind })) + "</span>";
+  }
+
+  function renderDealerMap() {
+    var listEl = document.getElementById("dealer-map-list");
+    if (!listEl) return;
+    var groups = dealerGroups();
+    listEl.innerHTML = groups.map(function (g, i) {
+      var dist = g.distanceKm != null
+        ? ' <span class="car-distance">· ' +
+          esc(t("kmAway", { d: g.distanceKm.toFixed(1) })) + "</span>" : "";
+      return '<article class="dealer-map-item" data-map-dealer="' + esc(g.key) +
+          '" tabindex="0" role="button" aria-label="' + esc(g.name) + '">' +
+        '<span class="dealer-map-num">' + (i + 1) + "</span>" +
+        '<div class="dealer-map-item-main">' +
+          '<p class="dealer-pill">' + STORE +
+            '<span class="dealer-pill-name">' + esc(g.name) + "</span>" +
+            dealerKindBadge(g) + "</p>" +
+          '<p class="dealer-dir-meta">' + PIN + "<span>" +
+            esc(g.area ? locationText({ location: g.area }) : "") +
+            dist + "</span></p>" +
+          '<p class="dealer-dir-count"><strong>' + g.count + "</strong> " +
+            esc(t("carsWord")) + "</p>" +
+        "</div>" +
+        '<div class="dealer-map-actions">' +
+          '<button type="button" class="btn btn-view" data-dealer-view="' +
+            esc(g.dealerKey) + '" data-dealer-name="' + esc(g.name) +
+            '" data-dealer-own="' + (g.isOwn ? "1" : "0") +
+            '" data-dealer-force="1">' + esc(t("viewCars")) + " →</button>" +
+          '<a class="btn btn-map-dir" target="_blank" rel="noopener" href="' +
+            dealerDirectionsUrl(g) + '">' + esc(t("directions")) + "</a>" +
+          '<a class="btn btn-wa" target="_blank" rel="noopener" href="' +
+            dealerWaUrl(g) + '">' + esc(t("whatsapp")) + "</a>" +
+        "</div></article>";
+    }).join("");
+    refreshDealerMarkers(groups);
+  }
+
+  function dealerPopupHtml(g) {
+    return '<div class="dealer-popup">' +
+      '<p class="dealer-pill">' + STORE +
+        '<span class="dealer-pill-name">' + esc(g.name) + "</span>" +
+        dealerKindBadge(g) + "</p>" +
+      '<p class="dealer-dir-meta">' + PIN + "<span>" +
+        esc(g.area ? locationText({ location: g.area }) : "") + "</span></p>" +
+      '<p class="dealer-dir-count"><strong>' + g.count + "</strong> " +
+        esc(t("carsWord")) + "</p>" +
+      '<div class="dealer-map-actions">' +
+        '<button type="button" class="btn btn-view" data-dealer-view="' +
+          esc(g.dealerKey) + '" data-dealer-name="' + esc(g.name) +
+          '" data-dealer-own="' + (g.isOwn ? "1" : "0") +
+          '" data-dealer-force="1">' + esc(t("viewCars")) + " →</button>" +
+        '<a class="btn btn-map-dir" target="_blank" rel="noopener" href="' +
+          dealerDirectionsUrl(g) + '">' + esc(t("directions")) + "</a>" +
+        '<a class="btn btn-wa" target="_blank" rel="noopener" href="' +
+          dealerWaUrl(g) + '">' + esc(t("whatsapp")) + "</a>" +
+      "</div></div>";
+  }
+
+  function refreshDealerMarkers(groups) {
+    if (!dealerMap || !window.L) return;
+    groups = groups || dealerGroups();
+    Object.keys(dealerMarkers).forEach(function (k) {
+      dealerMap.removeLayer(dealerMarkers[k]);
+    });
+    dealerMarkers = {};
+    var bounds = [];
+    groups.forEach(function (g, i) {
+      if (!g.coords) return;
+      var icon = window.L.divIcon({
+        className: "dealer-pin-wrap",
+        html: '<span class="dealer-pin' + (g.isOwn ? " own" : "") + '">' +
+          (i + 1) + "</span>",
+        iconSize: [34, 34], iconAnchor: [17, 32], popupAnchor: [0, -30]
+      });
+      var marker = window.L.marker([g.coords.lat, g.coords.lng],
+        { icon: icon, title: g.name })
+        .addTo(dealerMap)
+        .bindPopup(dealerPopupHtml(g));
+      dealerMarkers[g.key] = marker;
+      bounds.push([g.coords.lat, g.coords.lng]);
+    });
+    if (dealerMapUserPos) bounds.push([dealerMapUserPos.lat, dealerMapUserPos.lng]);
+    if (bounds.length === 1) dealerMap.setView(bounds[0], 13);
+    else if (bounds.length > 1) {
+      dealerMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+    }
+  }
+
+  function loadLeaflet(done) {
+    if (window.L) { done(true); return; }
+    if (dealerMapFailed) { done(false); return; }
+    var css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+    css.crossOrigin = "";
+    document.head.appendChild(css);
+    var script = document.createElement("script");
+    script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+    script.crossOrigin = "";
+    script.onload = function () { done(!!window.L); };
+    script.onerror = function () { dealerMapFailed = true; done(false); };
+    document.head.appendChild(script);
+  }
+
+  function initDealerMap() {
+    var el = document.getElementById("dealer-map");
+    if (!el || dealerMap || dealerMapLoading) return;
+    dealerMapLoading = true;
+    loadLeaflet(function (ok) {
+      dealerMapLoading = false;
+      var fallback = document.getElementById("dealer-map-fallback");
+      if (!ok || !window.L) {
+        dealerMapFailed = true;
+        if (fallback) fallback.textContent = t("mapUnavailable");
+        return;
+      }
+      if (fallback) fallback.remove();
+      dealerMap = window.L.map(el, { scrollWheelZoom: false })
+        .setView([19.076, 72.877], 12);
+      var tileErrors = 0;
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+      }).on("tileerror", function () {
+        tileErrors++;
+        if (tileErrors === 4) {
+          var status = document.getElementById("dealer-map-status");
+          if (status) status.textContent = t("mapUnavailable");
+        }
+      }).addTo(dealerMap);
+      dealerMap.on("focus", function () { dealerMap.scrollWheelZoom.enable(); });
+      dealerMap.on("blur", function () { dealerMap.scrollWheelZoom.disable(); });
+      refreshDealerMarkers();
+      if (dealerMapUserPos) showUserOnMap(false);
+      setTimeout(function () { dealerMap.invalidateSize(); }, 250);
+      setTimeout(function () { dealerMap.invalidateSize(); }, 900);
+    });
+  }
+
+  function showUserOnMap(center) {
+    if (!dealerMap || !window.L || !dealerMapUserPos) return;
+    if (dealerUserMarker) dealerMap.removeLayer(dealerUserMarker);
+    dealerUserMarker = window.L.marker(
+      [dealerMapUserPos.lat, dealerMapUserPos.lng], {
+        icon: window.L.divIcon({ className: "dealer-pin-wrap",
+          html: '<span class="dealer-pin user">●</span>',
+          iconSize: [30, 30], iconAnchor: [15, 15] }),
+        title: t("yourLocation")
+      }).addTo(dealerMap).bindPopup(esc(t("yourLocation")));
+    if (center) {
+      dealerMap.setView([dealerMapUserPos.lat, dealerMapUserPos.lng], 13);
+    }
+  }
+
+  function setupDealerMap() {
+    var wrap = document.getElementById("map");
+    if (!wrap) return;
+    renderDealerMap();
+    var nearBtn = document.getElementById("map-near-me");
+    var status = document.getElementById("dealer-map-status");
+    if (nearBtn) nearBtn.addEventListener("click", function () {
+      if (!navigator.geolocation) {
+        if (status) status.textContent = t("nearUnavailable");
+        return;
+      }
+      if (status) status.textContent = "…";
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        dealerMapUserPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (status) status.textContent = t("mapNearSorted");
+        renderDealerMap();
+        initDealerMap();
+        showUserOnMap(true);
+      }, function () {
+        if (status) status.textContent = t("nearDenied");
+      }, { timeout: 10000, maximumAge: 300000 });
+    });
+    var listEl = document.getElementById("dealer-map-list");
+    if (listEl) {
+      var openPin = function (item) {
+        var key = item.getAttribute("data-map-dealer");
+        initDealerMap();
+        var tries = 0;
+        (function wait() {
+          var marker = dealerMarkers[key];
+          if (marker && dealerMap) {
+            dealerMap.setView(marker.getLatLng(),
+              Math.max(dealerMap.getZoom(), 13));
+            marker.openPopup();
+            document.getElementById("dealer-map")
+              .scrollIntoView({ behavior: "smooth", block: "center" });
+          } else if (++tries < 20 && !dealerMapFailed) {
+            setTimeout(wait, 250);
+          }
+        })();
+      };
+      listEl.addEventListener("click", function (e) {
+        if (e.target.closest("a,button")) return;
+        var item = e.target.closest("[data-map-dealer]");
+        if (item) openPin(item);
+      });
+      listEl.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        var item = e.target.closest("[data-map-dealer]");
+        if (item) { e.preventDefault(); openPin(item); }
+      });
+    }
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        if (entries.some(function (en) { return en.isIntersecting; })) {
+          io.disconnect();
+          initDealerMap();
+        }
+      }, { rootMargin: "400px 0px" });
+      io.observe(wrap);
+    } else {
+      initDealerMap();
+    }
+    if (location.hash === "#map") initDealerMap();
   }
 
   function renderDrives() {
@@ -1635,7 +1947,9 @@
     var dealerView = e.target.closest("[data-dealer-view]");
     if (dealerView) {
       var key = dealerView.getAttribute("data-dealer-view");
-      if (F.dealerKey === key) { F.dealerKey = ""; F.dealerName = ""; }
+      if (F.dealerKey === key && !dealerView.hasAttribute("data-dealer-force")) {
+        F.dealerKey = ""; F.dealerName = "";
+      }
       else {
         F.dealerKey = key;
         F.dealerName = dealerView.getAttribute("data-dealer-name") || "";
@@ -1895,6 +2209,7 @@
   render();
   renderDealer();
   renderDirectory();
+  setupDealerMap();
   renderDrives();
   var deepCar = new URLSearchParams(location.search).get("car");
   if (deepCar) openCar(deepCar);
