@@ -140,6 +140,34 @@
   }
 
   var drives = (window.DRIVES || []).filter(function (d) { return d && d.videoUrl && !d.sold; });
+  // Order (Zeb, 23 Dec 2026): newest video first on first open / when a new
+  // video is uploaded; on later opens the feed shuffles randomly.
+  (function orderDrives() {
+    function shuffle(a) {
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+    var newestFirst = drives.slice().reverse(); // DRIVES is oldest -> newest
+    var hashId = (location.hash || "").replace("#", "");
+    var seen = [];
+    try { seen = JSON.parse(localStorage.getItem("rm-drives-seen") || "[]"); } catch (e) {}
+    var unseen = newestFirst.filter(function (d) { return seen.indexOf(d.id) === -1; });
+    if (hashId && drives.some(function (d) { return d.id === hashId; })) {
+      var target = drives.filter(function (d) { return d.id === hashId; });
+      drives = target.concat(shuffle(drives.filter(function (d) { return d.id !== hashId; })));
+    } else if (unseen.length) {
+      var rest = shuffle(newestFirst.filter(function (d) { return seen.indexOf(d.id) !== -1; }));
+      drives = unseen.concat(rest);
+    } else {
+      drives = shuffle(drives.slice());
+    }
+    try {
+      localStorage.setItem("rm-drives-seen", JSON.stringify(newestFirst.map(function (d) { return d.id; })));
+    } catch (e) {}
+  })();
   if (!drives.length) { if (emptyEl) emptyEl.hidden = false; return; }
   feed.innerHTML = drives.map(itemHtml).join("");
   if (dotsEl) dotsEl.innerHTML = drives.map(function (_, i) {
