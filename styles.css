@@ -1383,3 +1383,9 @@ body.drive-sheet-open{overflow:hidden}
 .drive-rail .rail-icon{width:50px !important;height:50px !important;flex:none !important}
 .drive-rail .rail-btn>span:last-child{display:block !important;margin-top:5px !important}
 @media(max-height:760px){.drive-rail{gap:16px !important}.drive-rail .rail-icon{width:44px !important;height:44px !important;font-size:21px !important}.drive-rail .rail-icon svg{width:22px !important;height:22px !important}.drive-rail .rail-btn{font-size:11px !important}}
+
+/* Drives rail: all buttons one straight line, centred (Zeb 23 Dec 2026) */
+.drive-rail{width:76px;align-items:center !important}
+.drive-rail .rail-btn{width:76px !important;align-items:center !important;text-align:center !important;padding:0 !important}
+.drive-rail .rail-icon{margin:0 auto !important}
+.drive-rail .rail-btn>span:last-child{width:100%;text-align:center !important}
