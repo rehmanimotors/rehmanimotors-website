@@ -397,7 +397,8 @@
     "हुंडे":"hyundai", "मारुति":"maruti", "टोयोटा":"toyota",
     "महिंद्रा":"mahindra", "रेनो":"renault", "फोर्ड":"ford", "स्कोडा":"skoda",
     "सफेद":"white", "काला":"black", "काली":"black", "लाल":"red",
-    "नीला":"blue", "नीली":"blue", "नारंगी":"orange"
+    "नीला":"blue", "नीली":"blue", "नारंगी":"orange",
+    "सस्ती":"sasti", "सस्ता":"sasti", "कम":"kam", "बजट":"budget", "लो":"low"
   };
 
   function normalizeSearchText(raw) {
@@ -436,6 +437,11 @@
   function parseSearch(raw) {
     var s = spokenYears(normalizeSearchText(raw));
     var minPrice = null, maxPrice = null;
+    // "low budget car" / "sasti gaadi" -> cars up to ₹3.5 lakh (Zeb, 23 Dec 2026)
+    if (/\b(low\s*budget|sasti|cheap|kam\s+budget|budget\s+car)\b/.test(s)) {
+      maxPrice = 350000;
+      s = s.replace(/\b(low\s*budget|sasti|cheap|kam\s+budget|budget\s+car)\b/g, " ");
+    }
     function lakhVal(tok) {
       if (/^\d+(\.\d+)?$/.test(tok)) return Number(tok) * 100000;
       var n = SEARCH_NUMWORDS[tok];
@@ -1107,6 +1113,14 @@
   // English car terms, and the matcher handles Devanagari + Roman script,
   // so customers just speak in whichever language they like.
   var voiceLang = "hi-IN";
+
+  var lowBudgetChip = document.getElementById("chip-low-budget");
+  if (lowBudgetChip) {
+    lowBudgetChip.addEventListener("click", function () {
+      if (searchInput) searchInput.value = "Low budget car";
+      applySearch("low budget car", true);
+    });
+  }
 
   var recognition = null;
   var listening = false;
