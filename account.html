@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My Account — Rehmani Motors</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4af37'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23141005' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261223r">
+<style>
+  body{padding-bottom:40px}
+  .acct-wrap{max-width:720px;margin:0 auto;padding:28px 18px 10px;display:grid;gap:18px}
+  .acct-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 22px}
+  .acct-card h1{font-family:var(--serif);font-size:28px;line-height:1.15;margin-bottom:6px}
+  .acct-card h1 em{font-style:italic;color:var(--gold-2)}
+  .acct-card h2{font-family:var(--serif);font-size:22px;margin-bottom:12px}
+  .acct-muted{color:var(--muted);font-size:15px}
+  .acct-rows{display:grid;gap:10px;margin-top:14px}
+  .acct-row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line-soft);padding-bottom:10px;font-size:15px}
+  .acct-row span{color:var(--muted)}
+  .acct-row strong{text-align:right;word-break:break-word}
+  .fav-list{display:grid;gap:10px;list-style:none}
+  .fav-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg-2);border:1px solid var(--line-soft);border-radius:14px;padding:14px 16px}
+  .fav-item a{font-weight:700;color:var(--gold-2);word-break:break-word}
+  .fav-remove{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
+  .fav-remove:hover{color:#ffb3bc;border-color:rgba(224,30,55,.5)}
+  .acct-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">R</span>
+    <span class="brand-text">Rehmani Motors<small>BKC, Mumbai</small></span>
+  </a>
+  <nav class="topnav">
+    <a href="/#cars">Cars</a>
+    <a href="/#buy">Buy</a>
+    <a href="/#sell">Sell Your Car</a>
+    <a class="topnav-call" href="tel:+919833464845">Call 9833464845</a>
+  </nav>
+</header>
+
+<main class="acct-wrap">
+  <section class="acct-card">
+    <h1>My <em>account</em></h1>
+    <p class="acct-muted" id="acct-loading">Loading your account…</p>
+    <div id="acct-profile" hidden>
+      <div class="acct-rows">
+        <div class="acct-row"><span>Name</span><strong id="p-name"></strong></div>
+        <div class="acct-row"><span>Email</span><strong id="p-email"></strong></div>
+        <div class="acct-row"><span>Mobile</span><strong id="p-mobile"></strong></div>
+      </div>
+      <p class="acct-muted" style="margin-top:14px">Good news: when you fill the Buy or Sell form on our homepage, your name and WhatsApp number will already be filled in for you.</p>
+      <div class="acct-actions">
+        <a class="btn btn-gold" href="/#cars">Browse cars</a>
+        <button class="btn btn-ghost" type="button" id="logout-btn">Logout</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="acct-card" id="fav-card" hidden>
+    <h2>Saved cars</h2>
+    <p class="acct-muted" id="fav-empty" hidden>No saved cars yet. Tap the heart on any car to save it here.</p>
+    <ul class="fav-list" id="fav-list"></ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var loading = document.getElementById("acct-loading");
+  var profile = document.getElementById("acct-profile");
+  var favCard = document.getElementById("fav-card");
+  var favList = document.getElementById("fav-list");
+  var favEmpty = document.getElementById("fav-empty");
+
+  function prettyCarId(id) {
+    return String(id)
+      .replace(/^dealer-\d+$/, "Dealer car")
+      .replace(/-/g, " ")
+      .replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+
+  function renderFavs(favourites) {
+    favList.innerHTML = "";
+    favEmpty.hidden = favourites.length > 0;
+    favourites.forEach(function (carId) {
+      var li = document.createElement("li");
+      li.className = "fav-item";
+      var link = document.createElement("a");
+      link.href = "/?car=" + encodeURIComponent(carId);
+      link.textContent = "♥ " + prettyCarId(carId);
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "fav-remove";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", function () {
+        remove.disabled = true;
+        fetch("/api/auth", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "favourite", carId: carId, saved: false }),
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (data && Array.isArray(data.favourites)) renderFavs(data.favourites);
+            else remove.disabled = false;
+          })
+          .catch(function () { remove.disabled = false; });
+      });
+      li.appendChild(link);
+      li.appendChild(remove);
+      favList.appendChild(li);
+    });
+  }
+
+  document.getElementById("logout-btn").addEventListener("click", function () {
+    fetch("/api/auth", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    })
+      .catch(function () {})
+      .then(function () { location.href = "login.html"; });
+  });
+
+  fetch("/api/auth/me", { credentials: "same-origin" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      if (!data || !data.user || data.user.role !== "customer") {
+        location.replace("login.html");
+        return;
+      }
+      document.getElementById("p-name").textContent = data.user.name || "";
+      document.getElementById("p-email").textContent = data.user.email || "";
+      document.getElementById("p-mobile").textContent = data.user.mobile || "";
+      loading.hidden = true;
+      profile.hidden = false;
+      favCard.hidden = false;
+      renderFavs(Array.isArray(data.favourites) ? data.favourites : []);
+    })
+    .catch(function () {
+      loading.textContent = "Could not load your account. Please check your connection and refresh.";
+    });
+})();
+</script>
+</body>
+</html>

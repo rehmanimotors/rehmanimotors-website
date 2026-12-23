@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dealer Dashboard — Rehmani Motors</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4af37'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23141005' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261223r">
+<style>
+  body{padding-bottom:40px}
+  .dash-wrap{max-width:860px;margin:0 auto;padding:28px 18px 10px;display:grid;gap:18px}
+  .dash-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 22px}
+  .dash-card h1{font-family:var(--serif);font-size:28px;line-height:1.15;margin-bottom:6px}
+  .dash-card h1 em{font-style:italic;color:var(--gold-2)}
+  .dash-card h2{font-family:var(--serif);font-size:22px;margin-bottom:6px}
+  .dash-muted{color:var(--muted);font-size:15px}
+  .dash-form{display:grid;gap:14px;margin-top:16px}
+  .dash-grid{display:grid;gap:14px}
+  @media(min-width:640px){.dash-grid{grid-template-columns:1fr 1fr}}
+  .dash-form label{display:grid;gap:6px;font-size:14px;font-weight:600}
+  .dash-form input,.dash-form select,.dash-form textarea{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line-soft);background:var(--bg-2);color:var(--ink);font:inherit;font-size:16px}
+  .dash-form input:focus,.dash-form select:focus,.dash-form textarea:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:transparent}
+  .dash-error{background:rgba(224,30,55,.12);border:1px solid rgba(224,30,55,.45);color:#ffb3bc;border-radius:12px;padding:12px 14px;font-size:14px}
+  .dash-success{background:rgba(34,180,94,.12);border:1px solid rgba(34,180,94,.45);color:#9fe8bb;border-radius:12px;padding:12px 14px;font-size:14px}
+  .photo-previews{display:flex;gap:10px;flex-wrap:wrap}
+  .photo-previews img{width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+  .listing-list{display:grid;gap:12px;list-style:none;margin-top:14px}
+  .listing-item{display:flex;gap:14px;background:var(--bg-2);border:1px solid var(--line-soft);border-radius:14px;padding:14px;align-items:flex-start}
+  .listing-item img{width:110px;height:82px;object-fit:cover;border-radius:10px;flex:none}
+  .listing-main{flex:1;min-width:0}
+  .listing-main strong{display:block;font-size:16px}
+  .listing-meta{color:var(--muted);font-size:14px;margin-top:2px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-top:8px}
+  .badge-pending{background:rgba(212,175,55,.15);color:var(--gold-2);border:1px solid var(--line)}
+  .badge-approved{background:rgba(34,180,94,.15);color:#9fe8bb;border:1px solid rgba(34,180,94,.45)}
+  .badge-rejected{background:rgba(224,30,55,.12);color:#ffb3bc;border:1px solid rgba(224,30,55,.45)}
+  .listing-delete{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
+  .listing-delete:hover{color:#ffb3bc;border-color:rgba(224,30,55,.5)}
+  .dash-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">R</span>
+    <span class="brand-text">Rehmani Motors<small>BKC, Mumbai</small></span>
+  </a>
+  <nav class="topnav">
+    <a href="/#cars">Cars</a>
+    <a href="/#for-dealers">For Dealers</a>
+    <a class="topnav-call" href="tel:+919833464845">Call 9833464845</a>
+  </nav>
+</header>
+
+<main class="dash-wrap">
+  <section class="dash-card">
+    <h1>Dealer <em>dashboard</em></h1>
+    <p class="dash-muted" id="dash-loading">Loading your dealership…</p>
+    <div id="dash-profile" hidden>
+      <p class="dash-muted" id="profile-line"></p>
+      <div class="dash-actions">
+        <a class="btn btn-gold" href="#add-car">Add a car</a>
+        <button class="btn btn-ghost" type="button" id="logout-btn">Logout</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="dash-card" id="add-car" hidden>
+    <h2>Add a car</h2>
+    <p class="dash-muted">Fill the details and add up to 4 photos. Your listing goes live on rehmanimotors.com after Rehmani Motors approves it — usually after a quick check of the details.</p>
+    <p class="dash-error" id="form-error" role="alert" hidden style="margin-top:14px"></p>
+    <p class="dash-success" id="form-success" role="status" hidden style="margin-top:14px"></p>
+
+    <form class="dash-form" id="add-form" novalidate>
+      <div class="dash-grid">
+        <label>Car name (make &amp; model) *
+          <input name="title" type="text" placeholder="e.g. Hyundai Creta" required>
+        </label>
+        <label>Variant
+          <input name="variant" type="text" placeholder="e.g. SX(O) Turbo">
+        </label>
+        <label>Year *
+          <input name="year" type="number" inputmode="numeric" min="1990" max="2027" placeholder="e.g. 2021" required>
+        </label>
+        <label>Price (₹) *
+          <input name="priceRupees" type="number" inputmode="numeric" min="5000" placeholder="e.g. 1150000" required>
+        </label>
+        <label>Fuel *
+          <select name="fuel" required>
+            <option value="">Select fuel</option>
+            <option>Petrol</option><option>Diesel</option><option>CNG</option>
+            <option>Electric</option><option>Hybrid</option>
+          </select>
+        </label>
+        <label>Transmission *
+          <select name="transmission" required>
+            <option value="">Select transmission</option>
+            <option>Manual</option><option>Automatic</option><option>AMT</option>
+            <option>CVT</option><option>DCT</option><option>IMT</option>
+          </select>
+        </label>
+        <label>Kilometres driven *
+          <input name="km" type="number" inputmode="numeric" min="0" placeholder="e.g. 42000" required>
+        </label>
+        <label>Owner count *
+          <input name="ownerCount" type="number" inputmode="numeric" min="1" max="10" placeholder="1" required>
+        </label>
+        <label>Location (where car can be seen) *
+          <input name="location" type="text" placeholder="e.g. Andheri West, Mumbai" required>
+        </label>
+        <label>Service history
+          <select name="serviceHistory">
+            <option value="">Not sure / ask us</option>
+            <option value="full">Full service history</option>
+            <option value="partial">Partial service history</option>
+            <option value="none">No service history</option>
+          </select>
+        </label>
+        <label>Seats
+          <input name="seats" type="number" inputmode="numeric" min="2" max="12" placeholder="5">
+        </label>
+        <label>Body type
+          <select name="bodyType">
+            <option value="">Select body type</option>
+            <option>Hatchback</option><option>Sedan</option><option>SUV</option>
+            <option>MUV</option><option>MPV</option><option>Coupe</option>
+            <option>Convertible</option><option>Pickup</option><option>Van</option>
+          </select>
+        </label>
+      </div>
+      <label>Description
+        <textarea name="description" rows="3" maxlength="1000" placeholder="Condition, insurance, tyres, anything a buyer should know"></textarea>
+      </label>
+      <label>Photos (up to 4 — we shrink them automatically)
+        <input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+      </label>
+      <div class="photo-previews" id="photo-previews"></div>
+      <button class="btn btn-gold btn-wide" type="submit" id="add-submit">Submit for approval</button>
+    </form>
+  </section>
+
+  <section class="dash-card" id="my-listings-card" hidden>
+    <h2>My listings</h2>
+    <p class="dash-muted" id="listings-empty" hidden>No listings yet. Add your first car above.</p>
+    <ul class="listing-list" id="listing-list"></ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var loading = document.getElementById("dash-loading");
+  var profile = document.getElementById("dash-profile");
+  var addCard = document.getElementById("add-car");
+  var listingsCard = document.getElementById("my-listings-card");
+  var listingList = document.getElementById("listing-list");
+  var listingsEmpty = document.getElementById("listings-empty");
+  var form = document.getElementById("add-form");
+  var formError = document.getElementById("form-error");
+  var formSuccess = document.getElementById("form-success");
+  var photoInput = document.getElementById("photo-input");
+  var photoPreviews = document.getElementById("photo-previews");
+  var compressedPhotos = [];
+
+  function showError(msg) {
+    formError.textContent = msg;
+    formError.hidden = !msg;
+    if (msg) formSuccess.hidden = true;
+  }
+  function showSuccess(msg) {
+    formSuccess.textContent = msg;
+    formSuccess.hidden = !msg;
+    if (msg) formError.hidden = true;
+  }
+  function inr(n) {
+    return "₹" + Number(n || 0).toLocaleString("en-IN");
+  }
+
+  document.getElementById("logout-btn").addEventListener("click", function () {
+    fetch("/api/auth", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    })
+      .catch(function () {})
+      .then(function () { location.href = "dealer-login.html"; });
+  });
+
+  // ---- photo compression: resize to <=1200px, JPEG, step quality down
+  // until the data URL is safely under the server's 250 KB per-photo cap.
+  function compressPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        var qualities = [0.82, 0.7, 0.58, 0.45, 0.35];
+        var dataUrl = "";
+        for (var i = 0; i < qualities.length; i++) {
+          dataUrl = canvas.toDataURL("image/jpeg", qualities[i]);
+          // Approx decoded bytes from base64 length.
+          if ((dataUrl.length * 3) / 4 <= 240 * 1024) break;
+        }
+        if ((dataUrl.length * 3) / 4 > 250 * 1024) {
+          reject(new Error("One photo is still too large after compression. Please use a smaller photo."));
+        } else {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("One photo could not be read. Please use JPG, PNG or WebP."));
+      };
+      img.src = url;
+    });
+  }
+
+  photoInput.addEventListener("change", function () {
+    showError("");
+    var files = Array.prototype.slice.call(photoInput.files || []);
+    if (files.length > 4) {
+      showError("Please choose at most 4 photos.");
+      photoInput.value = "";
+      compressedPhotos = [];
+      photoPreviews.innerHTML = "";
+      return;
+    }
+    photoPreviews.innerHTML = "";
+    compressedPhotos = [];
+    Promise.all(files.map(compressPhoto))
+      .then(function (dataUrls) {
+        compressedPhotos = dataUrls;
+        dataUrls.forEach(function (src) {
+          var img = document.createElement("img");
+          img.src = src;
+          img.alt = "Car photo preview";
+          photoPreviews.appendChild(img);
+        });
+      })
+      .catch(function (err) {
+        showError(err.message || "Photo problem. Please try again.");
+        photoInput.value = "";
+        compressedPhotos = [];
+      });
+  });
+
+  function renderListings(listings) {
+    listingList.innerHTML = "";
+    listingsEmpty.hidden = listings.length > 0;
+    listings.forEach(function (car) {
+      var li = document.createElement("li");
+      li.className = "listing-item";
+      if (car.photo && /^data:image\/(jpeg|png|webp);base64,/.test(car.photo)) {
+        var img = document.createElement("img");
+        img.src = car.photo;
+        img.alt = "";
+        li.appendChild(img);
+      }
+      var main = document.createElement("div");
+      main.className = "listing-main";
+      var title = document.createElement("strong");
+      title.textContent = [car.year, car.title, car.variant].filter(Boolean).join(" ");
+      var meta = document.createElement("p");
+      meta.className = "listing-meta";
+      meta.textContent =
+        inr(car.priceRupees) + " · " + Number(car.km || 0).toLocaleString("en-IN") +
+        " km · " + car.fuel + " · " + car.transmission + " · " + car.location;
+      var badge = document.createElement("span");
+      var status = ["pending", "approved", "rejected"].indexOf(car.status) !== -1 ? car.status : "pending";
+      badge.className = "badge badge-" + status;
+      badge.textContent =
+        status === "approved" ? "Live" : status === "rejected" ? "Not approved" : "Pending approval";
+      main.appendChild(title);
+      main.appendChild(meta);
+      main.appendChild(badge);
+      li.appendChild(main);
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "listing-delete";
+      del.textContent = "Delete";
+      del.addEventListener("click", function () {
+        if (!confirm("Delete this listing? This cannot be undone.")) return;
+        del.disabled = true;
+        fetch("/api/listings", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "delete", id: car.id }),
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (data && data.ok) loadListings();
+            else del.disabled = false;
+          })
+          .catch(function () { del.disabled = false; });
+      });
+      li.appendChild(del);
+      listingList.appendChild(li);
+    });
+  }
+
+  function loadListings() {
+    fetch("/api/listings?mine=1", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && Array.isArray(data.listings)) renderListings(data.listings);
+      })
+      .catch(function () {});
+  }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    showError("");
+    showSuccess("");
+    var fd = new FormData(form);
+    var payload = {
+      title: String(fd.get("title") || "").trim(),
+      variant: String(fd.get("variant") || "").trim(),
+      year: Number(fd.get("year")),
+      priceRupees: Number(fd.get("priceRupees")),
+      fuel: String(fd.get("fuel") || ""),
+      transmission: String(fd.get("transmission") || ""),
+      km: Number(fd.get("km")),
+      ownerCount: Number(fd.get("ownerCount")),
+      location: String(fd.get("location") || "").trim(),
+      serviceHistory: String(fd.get("serviceHistory") || ""),
+      seats: fd.get("seats") ? Number(fd.get("seats")) : null,
+      bodyType: String(fd.get("bodyType") || ""),
+      description: String(fd.get("description") || "").trim(),
+      photos: compressedPhotos,
+    };
+    var btn = document.getElementById("add-submit");
+    btn.disabled = true;
+    fetch("/api/listings", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: r.ok, data: data };
+        });
+      })
+      .then(function (res) {
+        btn.disabled = false;
+        if (res.ok && res.data.listing) {
+          form.reset();
+          compressedPhotos = [];
+          photoPreviews.innerHTML = "";
+          showSuccess("Car submitted. It will go live after Rehmani Motors approves it. You can see its status below.");
+          loadListings();
+        } else {
+          showError(res.data.error || "Something went wrong. Please try again.");
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        showError("Network problem. Please check your connection and try again.");
+      });
+  });
+
+  fetch("/api/auth/me", { credentials: "same-origin" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (data) {
+      if (!data || !data.user || data.user.role !== "dealer") {
+        location.replace("dealer-login.html");
+        return;
+      }
+      var u = data.user;
+      document.getElementById("profile-line").textContent =
+        (u.dealershipName || "Your dealership") + " · " + u.name + " · " +
+        [u.area, u.city].filter(Boolean).join(", ") + " · " + u.mobile;
+      loading.hidden = true;
+      profile.hidden = false;
+      addCard.hidden = false;
+      listingsCard.hidden = false;
+      loadListings();
+    })
+    .catch(function () {
+      loading.textContent = "Could not load your dashboard. Please check your connection and refresh.";
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dealer Listings Approval — Rehmani Motors</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4af37'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23141005' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=20261223r">
+<style>
+  body{padding-bottom:40px}
+  .admin-wrap{max-width:860px;margin:0 auto;padding:28px 18px 10px;display:grid;gap:18px}
+  .admin-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 22px}
+  .admin-card h1{font-family:var(--serif);font-size:28px;line-height:1.15;margin-bottom:6px}
+  .admin-card h1 em{font-style:italic;color:var(--gold-2)}
+  .admin-muted{color:var(--muted);font-size:15px}
+  .key-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .key-row input{flex:1;min-width:220px;padding:13px 14px;border-radius:12px;border:1px solid var(--line-soft);background:var(--bg-2);color:var(--ink);font:inherit;font-size:16px}
+  .key-row input:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:transparent}
+  .admin-error{background:rgba(224,30,55,.12);border:1px solid rgba(224,30,55,.45);color:#ffb3bc;border-radius:12px;padding:12px 14px;font-size:14px;margin-top:14px}
+  .listing-list{display:grid;gap:14px;list-style:none}
+  .listing-item{background:var(--bg-2);border:1px solid var(--line-soft);border-radius:14px;padding:16px}
+  .listing-photos{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .listing-photos img{width:130px;height:96px;object-fit:cover;border-radius:10px}
+  .listing-item strong{font-size:17px}
+  .listing-meta{color:var(--muted);font-size:14px;margin-top:4px;line-height:1.6}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-left:8px;vertical-align:middle}
+  .badge-pending{background:rgba(212,175,55,.15);color:var(--gold-2);border:1px solid var(--line)}
+  .badge-approved{background:rgba(34,180,94,.15);color:#9fe8bb;border:1px solid rgba(34,180,94,.45)}
+  .badge-rejected{background:rgba(224,30,55,.12);color:#ffb3bc;border:1px solid rgba(224,30,55,.45)}
+  .listing-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .btn-approve{background:linear-gradient(145deg,#2fce72,#189a4c);color:#04150a}
+  .btn-reject{background:transparent;border:1px solid rgba(224,30,55,.55);color:#ffb3bc}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">R</span>
+    <span class="brand-text">Rehmani Motors<small>BKC, Mumbai</small></span>
+  </a>
+</header>
+
+<main class="admin-wrap">
+  <section class="admin-card">
+    <h1>Dealer listings <em>approval</em></h1>
+    <p class="admin-muted">Private page for Rehmani Motors. Enter the admin key to see dealer-submitted cars, pending ones first. Approve to make a car live on the website.</p>
+    <form class="key-row" id="key-form">
+      <input id="admin-key" type="password" autocomplete="off" placeholder="Admin key" aria-label="Admin key">
+      <button class="btn btn-gold" type="submit">Load listings</button>
+    </form>
+    <p class="admin-error" id="admin-error" role="alert" hidden></p>
+  </section>
+
+  <section class="admin-card" id="list-card" hidden>
+    <p class="admin-muted" id="list-empty" hidden>No dealer listings yet.</p>
+    <ul class="listing-list" id="listing-list"></ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var keyInput = document.getElementById("admin-key");
+  var errorBox = document.getElementById("admin-error");
+  var listCard = document.getElementById("list-card");
+  var listingList = document.getElementById("listing-list");
+  var listEmpty = document.getElementById("list-empty");
+
+  // Key lives only in this tab's sessionStorage — never in localStorage,
+  // never sent anywhere except the x-admin-key header to our own API.
+  try {
+    var saved = sessionStorage.getItem("rm_admin_key");
+    if (saved) keyInput.value = saved;
+  } catch (e) {}
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.hidden = !msg;
+  }
+  function inr(n) {
+    return "₹" + Number(n || 0).toLocaleString("en-IN");
+  }
+  function adminFetch(payload) {
+    return fetch("/api/dealer-admin", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-key": keyInput.value,
+      },
+      body: JSON.stringify(payload),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        return { ok: r.ok, status: r.status, data: data };
+      });
+    });
+  }
+
+  function render(listings) {
+    listCard.hidden = false;
+    listingList.innerHTML = "";
+    listEmpty.hidden = listings.length > 0;
+    listings.forEach(function (car) {
+      var li = document.createElement("li");
+      li.className = "listing-item";
+
+      var photos = (car.photos || []).filter(function (p) {
+        return /^data:image\/(jpeg|png|webp);base64,/.test(p);
+      });
+      if (photos.length) {
+        var photoRow = document.createElement("div");
+        photoRow.className = "listing-photos";
+        photos.forEach(function (src) {
+          var img = document.createElement("img");
+          img.src = src;
+          img.alt = "";
+          photoRow.appendChild(img);
+        });
+        li.appendChild(photoRow);
+      }
+
+      var title = document.createElement("strong");
+      title.textContent = [car.year, car.title, car.variant].filter(Boolean).join(" ");
+      li.appendChild(title);
+      var status = ["pending", "approved", "rejected"].indexOf(car.status) !== -1 ? car.status : "pending";
+      var badge = document.createElement("span");
+      badge.className = "badge badge-" + status;
+      badge.textContent = status;
+      li.appendChild(badge);
+
+      var meta = document.createElement("p");
+      meta.className = "listing-meta";
+      var lines = [
+        inr(car.priceRupees) + " · " + Number(car.km || 0).toLocaleString("en-IN") + " km · " +
+          car.fuel + " · " + car.transmission + " · Owner " + car.ownerCount +
+          (car.seats ? " · " + car.seats + " seats" : "") +
+          (car.bodyType ? " · " + car.bodyType : ""),
+        "Location: " + car.location +
+          " · Service history: " + (car.serviceHistory || "not stated"),
+        "Dealer: " + car.dealerName + " (" + [car.dealerArea, car.dealerCity].filter(Boolean).join(", ") + ")" +
+          " · " + car.dealerOwner + " · " + car.dealerMobile + " · " + car.dealerEmail,
+      ];
+      if (car.description) lines.push(car.description);
+      if (car.createdAt) lines.push("Submitted: " + car.createdAt + " UTC");
+      meta.textContent = lines.join("\n");
+      meta.style.whiteSpace = "pre-line";
+      li.appendChild(meta);
+
+      var actions = document.createElement("div");
+      actions.className = "listing-actions";
+      [["approve", "Approve — make live", "btn btn-approve"],
+       ["reject", "Reject", "btn btn-reject"]].forEach(function (cfg) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = cfg[2];
+        btn.textContent = cfg[1];
+        if (status === (cfg[0] === "approve" ? "approved" : "rejected")) btn.disabled = true;
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          adminFetch({ action: cfg[0], id: car.id })
+            .then(function (res) {
+              if (res.ok) load();
+              else {
+                showError(res.data.error || "Could not update this listing.");
+                btn.disabled = false;
+              }
+            })
+            .catch(function () {
+              showError("Network problem. Please try again.");
+              btn.disabled = false;
+            });
+        });
+        actions.appendChild(btn);
+      });
+      li.appendChild(actions);
+      listingList.appendChild(li);
+    });
+  }
+
+  function load() {
+    showError("");
+    try { sessionStorage.setItem("rm_admin_key", keyInput.value); } catch (e) {}
+    adminFetch({ action: "list" })
+      .then(function (res) {
+        if (res.ok && Array.isArray(res.data.listings)) {
+          render(res.data.listings);
+        } else if (res.status === 401) {
+          showError("Wrong admin key. Please check and try again.");
+          listCard.hidden = true;
+        } else {
+          showError(res.data.error || "Could not load listings.");
+        }
+      })
+      .catch(function () {
+        showError("Network problem. Please check your connection and try again.");
+      });
+  }
+
+  document.getElementById("key-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!keyInput.value) {
+      showError("Please enter the admin key.");
+      return;
+    }
+    load();
+  });
+
+  if (keyInput.value) load();
+})();
+</script>
+</body>
+</html>
