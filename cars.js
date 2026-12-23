@@ -26,7 +26,7 @@ window.CARS = [
   {
     id: "fortuner-4x4",
     name: "Toyota Fortuner 4x4",
-    year: "",
+    year: "2015",
     price: 1325000,
     priceNote: "",
     fuel: "Diesel",
