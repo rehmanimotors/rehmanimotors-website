@@ -22,7 +22,90 @@
     '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
 
   function formatPrice(n) {
-    return "₹" + n.toLocaleString("en-IN");
+    return "₹" + Math.round(n).toLocaleString("en-IN");
+  }
+
+  // ---- EMI (car loan) calculator ----
+  // Defaults: 30% down payment (70% loan), 14% interest, 5 years.
+  function calcEmi(principal, annualRate, months) {
+    if (!(principal > 0) || !(months > 0)) return 0;
+    var r = annualRate / 1200;
+    if (r === 0) return principal / months;
+    var f = Math.pow(1 + r, months);
+    return principal * r * f / (f - 1);
+  }
+  function emiFromPrice(price) {
+    return Math.round(calcEmi(price * 0.7, 14, 60));
+  }
+  function emiHtml(car) {
+    if (!(car.price > 0)) return "";
+    var chips = [1, 2, 3, 4, 5, 6, 7].map(function (y) {
+      return '<button type="button" class="emi-chip' + (y === 5 ? " active" : "") +
+        '" data-emi-years="' + y + '" aria-pressed="' + (y === 5) + '">' +
+        y + (y === 1 ? " yr" : " yrs") + "</button>";
+    }).join("");
+    return '<section class="emi-calc" aria-label="EMI calculator">' +
+      '<h4 class="emi-title">EMI Calculator</h4>' +
+      '<div class="emi-row"><span>Car price</span><strong>' + formatPrice(car.price) + "</strong></div>" +
+      '<label class="emi-label" for="emi-down">Down payment ' +
+        '<strong id="emi-down-amt"></strong> <span class="emi-pct" id="emi-down-pct"></span></label>' +
+      '<input type="range" id="emi-down" class="emi-range" min="10" max="80" step="1" value="30" ' +
+        'aria-label="Down payment percentage">' +
+      '<div class="emi-row"><span>Loan amount</span><strong id="emi-loan"></strong></div>' +
+      '<div class="emi-label">Loan tenure</div>' +
+      '<div class="emi-chips" role="group" aria-label="Loan tenure in years">' + chips + "</div>" +
+      '<label class="emi-label" for="emi-rate">Interest rate ' +
+        '<strong id="emi-rate-val"></strong></label>' +
+      '<input type="range" id="emi-rate" class="emi-range" min="10" max="18" step="0.5" value="14" ' +
+        'aria-label="Interest rate percentage">' +
+      '<div class="emi-result"><span>Monthly EMI</span><strong id="emi-monthly"></strong></div>' +
+      '<div class="emi-totals"><span>Total interest <strong id="emi-interest"></strong></span>' +
+        '<span>Total payable <strong id="emi-total"></strong></span></div>' +
+      '<p class="emi-note">EMI is an estimate. Final loan approval, rate and EMI depend on ' +
+        'bank/NBFC and your profile. Loan assistance available — WhatsApp us.</p>' +
+    "</section>";
+  }
+  function setupEmi(car) {
+    var box = modalBody.querySelector(".emi-calc");
+    if (!box) return;
+    var down = box.querySelector("#emi-down");
+    var rate = box.querySelector("#emi-rate");
+    var years = 5;
+    function update() {
+      var downPct = Number(down.value);
+      var downAmt = car.price * downPct / 100;
+      var loan = car.price - downAmt;
+      var annualRate = Number(rate.value);
+      var months = years * 12;
+      var emi = calcEmi(loan, annualRate, months);
+      box.querySelector("#emi-down-amt").textContent = formatPrice(downAmt);
+      box.querySelector("#emi-down-pct").textContent = "(" + downPct + "%)";
+      box.querySelector("#emi-loan").textContent = formatPrice(loan);
+      box.querySelector("#emi-rate-val").textContent =
+        annualRate.toFixed(1).replace(/\.0$/, "") + "%";
+      box.querySelector("#emi-monthly").textContent = formatPrice(emi) + "/month";
+      box.querySelector("#emi-interest").textContent = formatPrice(emi * months - loan);
+      box.querySelector("#emi-total").textContent = formatPrice(downAmt + emi * months);
+    }
+    down.addEventListener("input", update);
+    rate.addEventListener("input", update);
+    box.querySelectorAll("[data-emi-years]").forEach(function (chip) {
+      chip.addEventListener("click", function (e) {
+        e.stopPropagation();
+        years = Number(chip.getAttribute("data-emi-years"));
+        box.querySelectorAll("[data-emi-years]").forEach(function (c) {
+          var on = c === chip;
+          c.classList.toggle("active", on);
+          c.setAttribute("aria-pressed", String(on));
+        });
+        update();
+      });
+    });
+    // Calculator taps/drags must never close or reopen the modal.
+    ["click", "touchstart", "touchmove", "pointerdown"].forEach(function (ev) {
+      box.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
+    });
+    update();
   }
 
   function photoSrc(car) {
@@ -248,6 +331,10 @@
           esc(car.id) + '">' + esc(title(car)) + "</button></h3>" +
         '<p class="car-price">' + formatPrice(car.price) +
           (car.priceNote ? "<small>" + esc(car.priceNote) + "</small>" : "") + "</p>" +
+        (car.price > 0
+          ? '<p class="car-emi">EMI from <strong>' + formatPrice(emiFromPrice(car.price)) +
+            '/month</strong> <span>· 70% loan · 5 yrs</span></p>'
+          : "") +
         dealerLine(car) + serviceBadge(car) +
         (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
         (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
@@ -634,6 +721,7 @@
         locationHtml(car, car.isDealer
           ? " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer."
           : " — visit us for inspection and a test drive.") +
+        emiHtml(car) +
         '<div class="car-actions">' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp Enquiry</a>' +
           '<a class="btn btn-call" href="tel:+919833464845">Call Now</a>' +
@@ -643,6 +731,7 @@
     modal.hidden = false;
     document.body.classList.add("modal-open");
     fillGallery(car);
+    setupEmi(car);
     var closeBtn = modal.querySelector(".modal-close");
     if (closeBtn) closeBtn.focus();
   }
@@ -921,6 +1010,7 @@
   }
 
   document.addEventListener("click", function (e) {
+    if (e.target.closest(".emi-calc")) return;
     var thumb = e.target.closest("[data-gallery-src]");
     if (thumb) {
       var strip = thumb.closest(".modal-gallery");
