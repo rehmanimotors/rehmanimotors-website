@@ -189,7 +189,7 @@
   }
 
   function playBadge(car) {
-    return car.videoUrl ? '<span class="play-badge" aria-label="Watch on Drives">▶ Drives</span>' : "";
+    return ""; // Drives badge removed from cards (Zeb, 23 Dec 2026)
   }
 
   function videoHtml(car) {
@@ -341,7 +341,6 @@
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
         locationHtml(car) +
         '<div class="car-actions">' +
-          '<button type="button" class="btn btn-gold" data-open-car="' + esc(car.id) + '">View Details</button>' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp</a>' +
         "</div>" +
       "</div></article>";

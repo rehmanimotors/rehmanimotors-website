@@ -819,3 +819,4 @@ body{-webkit-tap-highlight-color:transparent}
   font-size:22px;line-height:1;cursor:pointer;padding:6px;
 }
 @media(min-width:900px){.install-banner{left:auto;right:104px;bottom:28px;max-width:420px}}
+.car-actions{grid-template-columns:1fr}
