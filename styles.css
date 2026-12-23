@@ -737,3 +737,13 @@ body.lightbox-open{overflow:hidden}
 .voice-wave.css-wave span:nth-child(6){animation-delay:.1s}
 .voice-wave.css-wave span:nth-child(7){animation-delay:0s}
 @keyframes voice-bar{from{transform:scaleY(.25)}to{transform:scaleY(1.25)}}
+.voice-fab{
+  position:fixed;right:16px;bottom:92px;z-index:60;
+  width:60px;height:60px;border-radius:50%;border:1px solid var(--line);
+  background:linear-gradient(145deg,var(--gold-2),var(--gold));color:#141005;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 0 4px rgba(212,175,55,.15);
+}
+.voice-fab svg{width:27px;height:27px}
+.voice-fab.listening{background:linear-gradient(145deg,#f87171,#dc2626);color:#fff;animation:voice-pulse 1.1s ease-in-out infinite}
+@media(min-width:900px){.voice-fab{bottom:28px;right:28px}}

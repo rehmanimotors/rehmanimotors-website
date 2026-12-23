@@ -1185,6 +1185,8 @@
   function setListening(on) {
     if (on === listening) return;
     listening = on;
+    var voiceFab = document.getElementById("voice-fab");
+    if (voiceFab) voiceFab.classList.toggle("listening", on);
     if (voiceBtn) {
       voiceBtn.classList.toggle("listening", on);
       voiceBtn.setAttribute("aria-label", on ? "Stop listening" : "Search by speaking");
@@ -1238,6 +1240,15 @@
       };
       recognition.onend = function () { setListening(false); };
       try { recognition.start(); } catch (err) { setListening(false); }
+    });
+  }
+
+  var voiceFabBtn = document.getElementById("voice-fab");
+  if (voiceFabBtn && voiceBtn) {
+    voiceFabBtn.addEventListener("click", function () {
+      var wrap = document.querySelector(".search-wrap");
+      if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "center" });
+      voiceBtn.click();
     });
   }
 
