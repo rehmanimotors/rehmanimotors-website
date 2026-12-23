@@ -1124,12 +1124,73 @@
 
   var recognition = null;
   var listening = false;
+  var voiceWave = document.getElementById("voice-wave");
+  var waveStream = null, waveCtx = null, waveRaf = null;
+  function beep(freqA, freqB) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = beep.ctx || (beep.ctx = new AC());
+      if (ctx.state === "suspended") ctx.resume();
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freqA, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freqB, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.22);
+    } catch (err) { /* sound is a nicety, never block voice search */ }
+  }
+  function startWave() {
+    if (!voiceWave) return;
+    voiceWave.hidden = false;
+    voiceWave.classList.add("css-wave");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (!listening) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      waveStream = stream;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      waveCtx = new AC();
+      var analyser = waveCtx.createAnalyser();
+      analyser.fftSize = 64;
+      waveCtx.createMediaStreamSource(stream).connect(analyser);
+      var data = new Uint8Array(analyser.frequencyBinCount);
+      var bars = voiceWave.querySelectorAll("span");
+      voiceWave.classList.remove("css-wave");
+      (function draw() {
+        if (!listening) return;
+        analyser.getByteFrequencyData(data);
+        bars.forEach(function (bar, i) {
+          var v = data[2 + i * 3] / 255;
+          bar.style.transform = "scaleY(" + (0.25 + v * 1.6) + ")";
+        });
+        waveRaf = requestAnimationFrame(draw);
+      })();
+    }).catch(function () { /* keep CSS wave animation */ });
+  }
+  function stopWave() {
+    if (waveRaf) cancelAnimationFrame(waveRaf);
+    waveRaf = null;
+    if (waveStream) waveStream.getTracks().forEach(function (t) { t.stop(); });
+    waveStream = null;
+    if (waveCtx) { try { waveCtx.close(); } catch (err) {} waveCtx = null; }
+    if (voiceWave) {
+      voiceWave.hidden = true;
+      voiceWave.querySelectorAll("span").forEach(function (b) { b.style.transform = ""; });
+    }
+  }
   function setListening(on) {
+    if (on === listening) return;
     listening = on;
     if (voiceBtn) {
       voiceBtn.classList.toggle("listening", on);
       voiceBtn.setAttribute("aria-label", on ? "Stop listening" : "Search by speaking");
     }
+    if (on) { beep(880, 1320); startWave(); }
+    else { beep(660, 440); stopWave(); }
   }
   function voiceMsg(text) {
     if (voiceStatus) voiceStatus.textContent = text;
