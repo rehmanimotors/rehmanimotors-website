@@ -21,6 +21,8 @@
   .lead-details b{color:var(--ink)}
   .lead-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
   .lead-actions .btn{padding:11px 18px;font-size:15px;border-radius:12px}
+  .btn-delete{background:transparent;border:1px solid #ff9aa8;color:#ff9aa8;cursor:pointer;font:inherit;font-weight:700}
+  .btn-delete:hover{background:rgba(255,154,168,.12)}
   h2.group{font-size:19px;font-weight:850;margin:24px 0 12px}
   .msg{color:var(--muted);padding:16px 0}
   .views-table{width:100%;border-collapse:collapse;background:linear-gradient(180deg,var(--surface-2),var(--surface));border:1px solid var(--line-soft);border-radius:16px;overflow:hidden}
@@ -100,6 +102,7 @@
       '<div class="lead-actions">' +
         '<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/91' + esc(lead.whatsapp) + '">WhatsApp</a>' +
         '<a class="btn btn-call" href="tel:+91' + esc(lead.whatsapp) + '">Call</a>' +
+        '<button class="btn btn-delete" type="button" data-delete-id="' + esc(lead.id) + '" data-delete-name="' + esc(lead.name) + '">Delete</button>' +
       "</div></article>";
   }
 
@@ -170,6 +173,33 @@
         container.innerHTML = "";
       });
   }
+
+  container.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-delete-id]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-delete-id");
+    var name = btn.getAttribute("data-delete-name") || "this lead";
+    if (!window.confirm("Delete " + name + "'s lead permanently? This cannot be undone.")) return;
+    btn.disabled = true;
+    btn.textContent = "Deleting…";
+    fetch("/api/leads?id=" + encodeURIComponent(id), {
+      method: "DELETE",
+      headers: { "x-admin-key": keyInput.value.trim() },
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (!res.ok) throw new Error(body.error || "Could not delete this lead.");
+          return body;
+        });
+      })
+      .then(function () { load(); })
+      .catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = "Delete";
+        msg.textContent = err.message;
+        msg.className = "msg error";
+      });
+  });
 
   document.getElementById("key-form").addEventListener("submit", function (e) {
     e.preventDefault();

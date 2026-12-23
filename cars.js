@@ -5,7 +5,8 @@
 // .mp4 URL of that car's walkaround video. When Zeb forwards a video file on
 // WhatsApp, Muse posts it (YouTube Short / Instagram reel) or hosts the MP4 and
 // puts the resulting URL here — the site then shows a play badge on the card, an
-// embedded player in the detail view, and the car in the Watch section.
+// embedded player in the detail view, a "▶ Drives" badge on the card,
+// and a matching entry in window.DRIVES below (homepage row + /drives feed).
 // "serviceHistory": "full" / "partial" / "none" only when actually known;
 // leave "" and the site honestly shows "Service history: ask us".
 // Only fill fields you are sure about — empty fields are simply not shown on the website.
@@ -236,3 +237,78 @@ window.CARS = [
 //   description    short public description (no phone numbers/documents)
 //   status         "available" or "sold" (sold cars are hidden)
 window.DEALER_CARS = [];
+
+// ---------------------------------------------------------------------------
+// DRIVES — Rehmani Motors' own car-video section (like Reels/Shorts, but
+// ours). Shown as a row on the homepage and as a full-screen vertical feed
+// at /drives. ONLY videos of currently available cars belong here — never
+// sold-delivery stories. When a car sells, remove its Drives entry (and its
+// videoUrl above) so customers are not misled.
+//
+// How a new Drive gets added:
+//   1. Zeb (or a dealer, via Zeb) forwards the walkaround video file.
+//   2. Muse posts it (YouTube Short / Instagram reel) or hosts the MP4.
+//   3. Muse adds ONE entry below + sets the car's videoUrl above, then
+//      pushes to GitHub; the website redeploys automatically.
+//
+// Fields:
+//   id         slug prefixed "drives-" (view counts are stored under this id)
+//   title      shown on the Drives feed (e.g. "Toyota Fortuner 4x4")
+//   carId      id of the available car in window.CARS / DEALER_CARS, or null
+//   videoUrl   YouTube Shorts/watch URL, Instagram reel URL, or .mp4 URL
+//   poster     key from photos.js (e.g. "fortuner") or a full image URL
+//   priceLabel e.g. "₹13,25,000" (keep in sync with the car's price)
+//   location   where the car can be seen
+//   sold       always false here — sold cars do not belong in Drives
+window.DRIVES = [
+  {
+    id: "drives-fortuner-4x4",
+    title: "Toyota Fortuner 4x4",
+    carId: "fortuner-4x4",
+    videoUrl: "https://www.instagram.com/reel/DgH-DFCStqk/",
+    poster: "fortuner",
+    priceLabel: "₹13,25,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-bmw-320d",
+    title: "2009 BMW 320d",
+    carId: "bmw-320d",
+    videoUrl: "https://www.instagram.com/reel/DgVMvJ-R-7Y/",
+    poster: "bmw",
+    priceLabel: "₹6,25,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-kwid-climber",
+    title: "2019 Renault Kwid Climber RXT",
+    carId: "kwid-climber",
+    videoUrl: "https://www.instagram.com/reel/Dgrqp45xREU/",
+    poster: "kwid",
+    priceLabel: "₹2,85,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-skoda-octavia-dsg",
+    title: "Skoda Octavia DSG Automatic",
+    carId: "skoda-octavia-dsg",
+    videoUrl: "https://www.instagram.com/reel/Dgz1wm7tGAh/",
+    poster: "octavia",
+    priceLabel: "₹6,75,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-vitara-brezza-zdi-plus",
+    title: "2018 Maruti Vitara Brezza ZDi+",
+    carId: "vitara-brezza-zdi-plus",
+    videoUrl: "https://www.instagram.com/reel/DhDheDJRReW/",
+    poster: "brezza",
+    priceLabel: "₹6,48,000",
+    location: "BKC, Mumbai",
+    sold: false
+  }
+];

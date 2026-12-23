@@ -102,13 +102,25 @@ Motors WhatsApp (9833464845) first.
 **Privacy:** RC book, insurance, dealer phone numbers and owner documents
 must never be put in this repo or shown publicly — verification only.
 
-## Videos, location and service history
+## Drives (car videos), location and service history
 
-Every car (Rehmani and dealer) can carry a walkaround video via the
+**Drives** is Rehmani Motors' own car-video section — a row on the homepage
+plus a full-screen vertical feed at `/drives` (`drives.html` + `drives.js`),
+like Reels/Shorts but ours. It contains ONLY videos of currently available
+cars — never sold-delivery stories. Entries live in `window.DRIVES` at the
+bottom of `cars.js` (id `drives-…`, title, carId, videoUrl, poster,
+priceLabel, location, sold:false). When a car sells, remove its Drives
+entry and its `videoUrl`. YouTube videos play inline in the feed (muted
+autoplay when on screen), Instagram videos show the car poster with a play
+button that opens the video, and `.mp4` URLs play inline. A Drives view is
+counted when an item becomes the active full-screen item (once per visitor
+per item per day, same `/api/views` store as car views).
+
+Every car (Rehmani and dealer) can also carry a walkaround video via the
 optional `videoUrl` field in `cars.js`: a YouTube Shorts/watch URL, an
-Instagram reel URL, or a direct `.mp4` URL. Cards then show a "▶ Video"
-badge, the detail view embeds the player (YouTube/MP4) or a Watch button
-(Instagram), and the car appears in the homepage **Watch** section.
+Instagram reel URL, or a direct `.mp4` URL. Cards then show a "▶ Drives"
+badge, and the detail view embeds the player (YouTube/MP4) or a
+"▶ Watch on Drives" button (Instagram).
 Location (with pin) and a service-history badge — Full / Partial / No
 History, or honestly "Service history: ask us" when unknown — are shown on
 every card and detail view. Never invent service history.
@@ -119,7 +131,7 @@ fuel, transmission, kilometres, owner count, asking price, location where
 the car can be seen, service history (full/partial/none), insurance status,
 and — for dealer cars — dealer name + area plus RC book and insurance
 copies for private verification only. Muse posts/hosts the video, links it
-in `videoUrl`, and uploads the car; documents never go on the public site.
+in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents never go on the public site.
 
 ## Deployment (Cloudflare Pages)
 

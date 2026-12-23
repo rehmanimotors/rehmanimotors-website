@@ -1,6 +1,7 @@
 // Cloudflare Pages Function: /api/leads
-// POST  -> save a Buy/Sell lead into D1 (binding: DB)
-// GET   -> list latest 200 leads, only with header x-admin-key matching env.ADMIN_KEY
+// POST   -> save a Buy/Sell lead into D1 (binding: DB)
+// GET    -> list latest 200 leads, only with header x-admin-key matching env.ADMIN_KEY
+// DELETE -> delete one lead by ?id=, only with header x-admin-key matching env.ADMIN_KEY
 
 const REQUIRED = {
   buy: ["name", "whatsapp", "location", "carWanted", "budget"],
@@ -89,4 +90,19 @@ export async function onRequestGet({ request, env }) {
     return { ...row, data };
   });
   return json({ leads });
+}
+
+export async function onRequestDelete({ request, env }) {
+  const key = request.headers.get("x-admin-key") || "";
+  if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) return json({ error: "Unauthorized" }, 401);
+  if (!env.DB) return json({ error: "Lead storage is not set up yet." }, 503);
+
+  const id = Number(new URL(request.url).searchParams.get("id"));
+  if (!Number.isInteger(id) || id <= 0) return json({ error: "Invalid lead id." }, 400);
+
+  await ensureTable(env.DB);
+  const result = await env.DB.prepare("DELETE FROM leads WHERE id = ?").bind(id).run();
+  const deleted = result.meta?.changes ?? 0;
+  if (!deleted) return json({ error: "Lead not found." }, 404);
+  return json({ ok: true, deleted });
 }

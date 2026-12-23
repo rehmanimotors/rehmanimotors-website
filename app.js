@@ -101,7 +101,7 @@
   }
 
   function playBadge(car) {
-    return car.videoUrl ? '<span class="play-badge" aria-label="Video available">▶ Video</span>' : "";
+    return car.videoUrl ? '<span class="play-badge" aria-label="Watch on Drives">▶ Drives</span>' : "";
   }
 
   function videoHtml(car) {
@@ -116,8 +116,11 @@
     if (/\.mp4(\?|$)/i.test(url)) {
       return '<div class="video-embed"><video controls playsinline preload="metadata" src="' + esc(url) + '"></video></div>';
     }
-    return '<a class="btn btn-gold btn-wide video-link" target="_blank" rel="noopener" href="' +
-      esc(url) + '">▶ Watch Walkaround Video</a>';
+    var drive = (window.DRIVES || []).find(function (d) { return d.carId === car.id; });
+    var href = drive ? "drives.html#" + drive.id : url;
+    var attrs = drive ? "" : ' target="_blank" rel="noopener"';
+    return '<a class="btn btn-gold btn-wide video-link"' + attrs + ' href="' +
+      esc(href) + '">▶ Watch on Drives</a>';
   }
 
   function dealerLine(car) {
@@ -217,7 +220,7 @@
       '<button type="button" class="car-photo" data-open-car="' + esc(car.id) +
         '" aria-label="View details of ' + esc(title(car)) + '">' +
         photoHtml(car, "") +
-        '<span class="car-badge">Available</span>' + verifiedBadge(car) + playBadge(car) + playBadge(car) +
+        '<span class="car-badge">Available</span>' + verifiedBadge(car) + playBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</button>" +
       '<div class="car-body">' +
@@ -280,23 +283,25 @@
     observeReveals();
   }
 
-  function renderWatch() {
+  function renderDrives() {
     var row = document.getElementById("video-row");
     var empty = document.getElementById("video-empty");
     if (!row) return;
-    var cars = allCars().filter(function (c) { return c.videoUrl; });
-    row.innerHTML = cars.map(function (car) {
-      return '<button type="button" class="video-card reveal" data-open-car="' + esc(car.id) +
-        '" aria-label="Watch video of ' + esc(title(car)) + '">' +
-        '<span class="video-thumb">' + photoHtml(car, "") +
+    var drives = (window.DRIVES || []).filter(function (d) { return d && d.videoUrl && !d.sold; });
+    row.innerHTML = drives.map(function (d) {
+      var car = allCars().find(function (c) { return c.id === d.carId; });
+      var posterCar = car || { name: d.title, year: "", photo: d.poster || "" };
+      return '<a class="video-card reveal" href="drives.html#' + esc(d.id) +
+        '" aria-label="Watch ' + esc(d.title) + ' on Drives">' +
+        '<span class="video-thumb">' + photoHtml(posterCar, "") +
           '<span class="video-play">▶</span>' +
-          '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
+          '<span class="car-views" data-views-for="' + esc(d.id) + '">' + viewLabel(d.id) + "</span>" +
         "</span>" +
-        '<span class="video-meta"><strong>' + esc(title(car)) + "</strong>" +
-        "<span>" + formatPrice(car.price) + " • " + esc(car.location) + "</span></span>" +
-        "</button>";
+        '<span class="video-meta"><strong>' + esc(d.title) + "</strong>" +
+        "<span>" + esc(d.priceLabel || "") + " • " + esc(d.location || "") + "</span></span>" +
+        "</a>";
     }).join("");
-    if (empty) empty.hidden = cars.length > 0;
+    if (empty) empty.hidden = drives.length > 0;
     observeReveals();
   }
 
@@ -444,7 +449,9 @@
 
   render();
   renderDealer();
-  renderWatch();
+  renderDrives();
+  var deepCar = new URLSearchParams(location.search).get("car");
+  if (deepCar) openCar(deepCar);
   loadViews();
   observeReveals();
 
