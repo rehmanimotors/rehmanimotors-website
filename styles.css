@@ -1402,3 +1402,7 @@ body.drive-sheet-open{overflow:hidden}
 .emi-edit-row label{flex:1;font-size:12.5px;font-weight:700;color:var(--muted,#5b5f7a)}
 .emi-edit-row input{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1.5px solid var(--line,#d9dcf5);border-radius:10px;font:inherit;font-size:15px;font-weight:800;color:var(--ink,#171a2e);background:#fff;box-sizing:border-box}
 .emi-edit-row input:focus{outline:2px solid var(--primary,#5b5bd6);border-color:transparent}
+
+.emi-years-row{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;font-weight:700}
+.emi-years-row .emi-chips{display:flex;gap:6px;flex-wrap:nowrap}
+.emi-years-row .emi-chip{flex:1;padding:7px 14px}

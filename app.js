@@ -169,8 +169,8 @@
       "</div>" +
       '<input type="range" id="emi-down" class="emi-range" min="10" max="80" step="5" value="30" ' +
         'aria-label="Down payment percentage">' +
-      '<div class="emi-simple-row"><span>Loan <strong id="emi-loan"></strong></span>' +
-      '<span class="emi-chips" role="group" aria-label="Loan tenure in years">' + chips + "</span></div>" +
+      '<div class="emi-simple-row"><span>Loan <strong id="emi-loan"></strong> · Total interest <strong id="emi-interest"></strong></span></div>' +
+      '<div class="emi-years-row"><span>Years</span><span class="emi-chips" role="group" aria-label="Loan tenure in years">' + chips + "</span></div>" +
       '<p class="emi-note">Numbers par tap karke badal sakte ho. Estimate only — loan assistance available, WhatsApp us.</p>' +
     "</section>";
   }
@@ -188,6 +188,7 @@
       var emi = calcEmi(loan, rate, years * 12);
       box.querySelector("#emi-loan").textContent = formatPrice(loan);
       box.querySelector("#emi-monthly").textContent = formatPrice(emi) + "/month";
+      box.querySelector("#emi-interest").textContent = formatPrice(Math.max(0, emi * years * 12 - loan));
       return downAmt;
     }
     function fromSlider() {
