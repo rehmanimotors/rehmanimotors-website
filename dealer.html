@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Dealer Dashboard — Rehmani Motors</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a0a0c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4af37'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23141005' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#5b5bd6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b5bd6'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261223r">
+<link rel="stylesheet" href="styles.css?v=20261223s">
 <style>
   body{padding-bottom:40px}
   .dash-wrap{max-width:860px;margin:0 auto;padding:28px 18px 10px;display:grid;gap:18px}
@@ -25,8 +25,8 @@
   .dash-form label{display:grid;gap:6px;font-size:14px;font-weight:600}
   .dash-form input,.dash-form select,.dash-form textarea{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line-soft);background:var(--bg-2);color:var(--ink);font:inherit;font-size:16px}
   .dash-form input:focus,.dash-form select:focus,.dash-form textarea:focus{outline:2px solid var(--gold);outline-offset:1px;border-color:transparent}
-  .dash-error{background:rgba(224,30,55,.12);border:1px solid rgba(224,30,55,.45);color:#ffb3bc;border-radius:12px;padding:12px 14px;font-size:14px}
-  .dash-success{background:rgba(34,180,94,.12);border:1px solid rgba(34,180,94,.45);color:#9fe8bb;border-radius:12px;padding:12px 14px;font-size:14px}
+  .dash-error{background:rgba(224,30,55,.12);border:1px solid rgba(224,30,55,.45);color:#be123c;border-radius:12px;padding:12px 14px;font-size:14px}
+  .dash-success{background:rgba(34,180,94,.12);border:1px solid rgba(34,180,94,.45);color:#15803d;border-radius:12px;padding:12px 14px;font-size:14px}
   .photo-previews{display:flex;gap:10px;flex-wrap:wrap}
   .photo-previews img{width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
   .listing-list{display:grid;gap:12px;list-style:none;margin-top:14px}
@@ -36,11 +36,11 @@
   .listing-main strong{display:block;font-size:16px}
   .listing-meta{color:var(--muted);font-size:14px;margin-top:2px}
   .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-top:8px}
-  .badge-pending{background:rgba(212,175,55,.15);color:var(--gold-2);border:1px solid var(--line)}
-  .badge-approved{background:rgba(34,180,94,.15);color:#9fe8bb;border:1px solid rgba(34,180,94,.45)}
-  .badge-rejected{background:rgba(224,30,55,.12);color:#ffb3bc;border:1px solid rgba(224,30,55,.45)}
+  .badge-pending{background:rgba(91,91,214,.15);color:var(--gold-2);border:1px solid var(--line)}
+  .badge-approved{background:rgba(34,180,94,.15);color:#15803d;border:1px solid rgba(34,180,94,.45)}
+  .badge-rejected{background:rgba(224,30,55,.12);color:#be123c;border:1px solid rgba(224,30,55,.45)}
   .listing-delete{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none}
-  .listing-delete:hover{color:#ffb3bc;border-color:rgba(224,30,55,.5)}
+  .listing-delete:hover{color:#be123c;border-color:rgba(224,30,55,.5)}
   .dash-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
 </style>

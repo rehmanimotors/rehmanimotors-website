@@ -15,7 +15,7 @@ Call / WhatsApp: **9833464845**
 | File | Purpose |
 | --- | --- |
 | `index.html` | Page structure: hero, available cars, Buy (requirement) form, Sell Your Car form |
-| `styles.css` | Dark luxury design (gold accent, Playfair Display + Inter), glass header/tab bar |
+| `styles.css` | Light trending design (indigo/violet + coral, Playfair Display + Inter), glass header/tab bar |
 | `cars.js` | **Available car inventory** — edit this to add/remove/update cars |
 | `photos.js` | Compressed car photos (base64). Add entries here or use image URLs in `cars.js` |
 | `app.js` | Renders car cards, filters, sorting, detail modal, real view counts |
@@ -176,3 +176,22 @@ in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents neve
   back to copying `https://rehmanimotors.com/?car=<id>`.
 - Detail modal also shows a dealer showroom card, the dealer's other cars,
   and heart/share actions; EMI, video, gallery and fullscreen viewer unchanged.
+
+
+## Light theme + single-card mobile (23 Dec 2026)
+
+- **Palette:** electric indigo/violet primary (`#5b5bd6` / `#7c3aed`,
+  buttons gradient violet → deep indigo `#4f46c8`, white text), coral
+  accent (`#ff5a6e`, location pins/highlights), soft lavender page
+  background (`#e9ebf8`) so pure-white cards clearly stand out, ink text
+  (`#171a2e`), muted `#5b5f7a`. WhatsApp stays green. CSS variable names
+  `--gold`/`--gold-2` were kept for compatibility: `--gold` is now deep
+  indigo, `--gold-2` violet; `--primary`/`--violet`/`--accent`/`--card`/
+  `--tint` aliases added.
+- **Mobile:** one large car card per row (photo 4:3, description and
+  highlights shown); 2 columns ≥640px, 3 columns ≥900px.
+- Footer is deep indigo; Drives full-screen feed and the fullscreen photo
+  viewer intentionally stay dark (video/photo surfaces) with violet accents.
+- PWA icons regenerated in the new palette (violet→indigo gradient, white
+  serif R, coral dot) via `functions/icons/[[path]].js`; manifest
+  theme `#5b5bd6`, background `#e9ebf8`; service worker cache `rm-v3`.
