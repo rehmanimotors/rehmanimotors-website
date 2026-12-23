@@ -105,6 +105,12 @@
         (poster ? 'poster="' + poster + '" ' : "") + 'src="' + esc(d.videoUrl) + '"></video>' +
         '<span class="drive-flash" aria-hidden="true"></span>' +
         '<button type="button" class="drive-tap" aria-label="Play or pause video of ' + esc(d.title) + '"></button></div>';
+    } else if (/instagram\.com\/(?:reel|p)\/([A-Za-z0-9_-]+)/.test(d.videoUrl || "")) {
+      var igCode = d.videoUrl.match(/instagram\.com\/(?:reel|p)\/([A-Za-z0-9_-]+)/)[1];
+      media = '<div class="drive-media drive-ig">' +
+        (poster ? '<img class="drive-backdrop" src="' + poster + '" alt="" aria-hidden="true">' : "") +
+        '<iframe class="drive-ig-frame" src="https://www.instagram.com/reel/' + esc(igCode) +
+        '/embed/" title="Video of ' + esc(d.title) + '" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen scrolling="no"></iframe></div>';
     } else {
       media = '<a class="drive-media drive-external" target="_blank" rel="noopener" href="' + esc(d.videoUrl) +
         '" aria-label="Play video of ' + esc(d.title) + '">' +

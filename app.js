@@ -548,6 +548,12 @@
     if (/\.mp4(\?|$)/i.test(url)) {
       return '<div class="video-embed"><video controls playsinline preload="metadata" src="' + esc(url) + '"></video></div>';
     }
+    var ig = url.match(/instagram\.com\/(?:reel|p)\/([A-Za-z0-9_-]+)/);
+    if (ig) {
+      return '<div class="video-embed video-embed-ig"><iframe src="https://www.instagram.com/reel/' +
+        esc(ig[1]) + '/embed/" title="Walkaround video of ' + esc(title(car)) +
+        '" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen scrolling="no"></iframe></div>';
+    }
     var drive = (window.DRIVES || []).find(function (d) { return d.carId === car.id; });
     var href = drive ? "drives.html#" + drive.id : url;
     var attrs = drive ? "" : ' target="_blank" rel="noopener"';
