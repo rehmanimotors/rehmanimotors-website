@@ -1243,6 +1243,18 @@
     });
   }
 
+  // Budget/Fuel/Sort filters appear only after tapping the search bar.
+  var carFilters = document.getElementById("car-filters");
+  var searchWrap = document.querySelector(".search-wrap");
+  function showFilters() { if (carFilters) carFilters.hidden = false; }
+  if (searchWrap) searchWrap.addEventListener("click", showFilters);
+  if (searchInput) searchInput.addEventListener("focus", showFilters);
+  document.addEventListener("click", function (e) {
+    if (!carFilters || carFilters.hidden) return;
+    if (e.target.closest(".search-wrap") || e.target.closest("#car-filters")) return;
+    carFilters.hidden = true;
+  });
+
   var voiceFabBtn = document.getElementById("voice-fab");
   if (voiceFabBtn && voiceBtn) {
     voiceFabBtn.addEventListener("click", function () {

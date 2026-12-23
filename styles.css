@@ -773,3 +773,9 @@ body.lightbox-open{overflow:hidden}
 .topbar .search-chips{margin-top:7px}
 .topbar .search-chip{padding:7px 13px;min-height:36px;font-size:.8rem}
 #cars{padding-top:18px}
+
+/* Filters on search tap + smaller 6-tab bar (Zeb, 23 Dec 2026) */
+.filters[hidden]{display:none}
+.tabbar{grid-template-columns:repeat(6,1fr);padding:5px}
+.tabbar a{font-size:10.5px;padding:6px 1px 5px;gap:1px}
+.tab-icon{font-size:15px}
