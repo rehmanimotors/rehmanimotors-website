@@ -14,7 +14,14 @@
   "use strict";
 
   window.RM_USER = null;
-  window.RM_FAVS = [];
+  // Guest favourites live in localStorage; merged into the account on login.
+  function guestFavs() {
+    try { return JSON.parse(localStorage.getItem("rm_guest_favs") || "[]"); } catch (e) { return []; }
+  }
+  function setGuestFavs(list) {
+    try { localStorage.setItem("rm_guest_favs", JSON.stringify(list)); } catch (e) {}
+  }
+  window.RM_FAVS = guestFavs();
   window.RM_DEALER_LISTINGS = [];
 
   function dispatch(name, detail) {
@@ -87,6 +94,10 @@
 
   function updateHearts() {
     var favs = window.RM_FAVS || [];
+    document.querySelectorAll("[data-saved-count]").forEach(function (el) {
+      el.textContent = favs.length;
+      el.hidden = !favs.length;
+    });
     var buttons = document.querySelectorAll("[data-fav-car], .fav-btn[data-car-id]");
     buttons.forEach(function (btn) {
       var id = btn.getAttribute("data-fav-car") || btn.getAttribute("data-car-id");
@@ -114,7 +125,19 @@
 
   function applyMe(data) {
     window.RM_USER = (data && data.user) || null;
-    window.RM_FAVS = (data && Array.isArray(data.favourites)) ? data.favourites : [];
+    window.RM_FAVS = (data && Array.isArray(data.favourites)) ? data.favourites : guestFavs();
+    if (window.RM_USER && window.RM_USER.role === "customer") {
+      var guest = guestFavs().filter(function (id) { return window.RM_FAVS.indexOf(id) === -1; });
+      if (guest.length) {
+        window.RM_FAVS = window.RM_FAVS.concat(guest);
+        setGuestFavs([]);
+        guest.forEach(function (id) {
+          fetch("/api/auth", { method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "favourite", carId: id, saved: true }) }).catch(function () {});
+        });
+      } else setGuestFavs([]);
+    }
     updateAuthLink();
     updateHearts();
     prefillForms();
@@ -145,8 +168,15 @@
   window.RM_toggleFav = function (carId, btn) {
     var user = window.RM_USER;
     if (!user || user.role !== "customer") {
-      window.location.href = "login.html";
-      return Promise.resolve(false);
+      // Guest: save on this device; merged into account after login.
+      var list = guestFavs();
+      var at = list.indexOf(carId);
+      if (at === -1) list.push(carId); else list.splice(at, 1);
+      setGuestFavs(list);
+      window.RM_FAVS = list;
+      updateHearts();
+      dispatch("rm-favs", { favourites: list });
+      return Promise.resolve(true);
     }
     var saved = window.RM_FAVS.indexOf(carId) === -1;
     if (btn) btn.disabled = true;
@@ -192,6 +222,7 @@
 
   function init() {
     updateAuthLink();
+    updateHearts();
     window.RM_refreshAuth();
     loadListings();
     // Heart buttons are wired by the page to window.RM_toggleFav(carId, btn);
