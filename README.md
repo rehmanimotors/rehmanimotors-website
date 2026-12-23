@@ -138,3 +138,41 @@ in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents neve
 1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → select this repo.
 2. Build settings: framework preset **None**, build command **empty**, output directory **`/`** (root).
 3. After first deploy: Pages project → Custom domains → add `rehmanimotors.com` and `www.rehmanimotors.com`.
+
+## Listing redesign (23 Dec 2026)
+
+- **Car cards:** 4:3 photo with in-card prev/next arrows (gallery lazy-loads
+  on first arrow tap for Rehmani cars; dealer cars use their `photos` array),
+  photo counter, real view count bottom-left, heart favourite (top-right),
+  brand/model title + year, 2-column specs box (owner, fuel, transmission,
+  km, seats, body type), location with distance when known, dealer pill
+  (name + Our Cars / ✓ Verified Dealer / Dealer), "Our Price" block with
+  EMI-from, and WhatsApp / View / share actions. Whole card opens details
+  except buttons/links.
+- **New car fields** in `cars.js`: `seats`, `bodyType`
+  (SUV/Hatchback/Sedan/Luxury/MUV), `dealerName`, `dealerArea`, `dealerType`
+  (`own`/`verified`/`dealer`; for dealer cars it is derived from `verified`
+  when omitted). Dealer entries may also carry a `photos` array.
+- **Filters:** tapping search opens a filter panel — area text + "📍 Near me"
+  (geolocation + approximate area coordinates, sorts nearest and shows
+  distance on cards), budget/brand/fuel/body-type/transmission/owner
+  checkboxes with counts (generated from the data), year range, max km,
+  sort (newest, price, year, km, most viewed, nearest) and Clear all.
+  Filters live-apply to both the main and Dealer Cars grids and combine
+  with text/voice search.
+- **Dealer directory:** the Dealers section groups cars by dealer
+  (Rehmani Motors first) with area, kind badge, car count and a "View cars"
+  button that filters the relevant grid. A **For Dealers** section explains
+  benefits/steps/FAQs with Dealer Login + WhatsApp buttons.
+- **Language:** EN / हिन्दी / मराठी selector in the header translates main UI
+  labels (nav, search, filters, tabs, buttons, result count); choice is
+  saved in `localStorage` (`rm-lang`). Car data stays in English.
+- **Auth hooks:** `auth.js` (loaded after `app.js`/`forms.js`) owns Sign In
+  (`#auth-link`), favourites (`window.RM_FAVS`, `window.RM_toggleFav`,
+  `rm-favs` event) and approved dealer listings
+  (`window.RM_DEALER_LISTINGS`, `rm-listings` event — merged into Dealer
+  Cars, directory and filter counts). Without it, hearts go to `login.html`.
+- **Share:** card/modal share buttons use the native share sheet, falling
+  back to copying `https://rehmanimotors.com/?car=<id>`.
+- Detail modal also shows a dealer showroom card, the dealer's other cars,
+  and heart/share actions; EMI, video, gallery and fullscreen viewer unchanged.

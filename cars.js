@@ -9,6 +9,12 @@
 // and a matching entry in window.DRIVES below (homepage row + /drives feed).
 // "serviceHistory": "full" / "partial" / "none" only when actually known;
 // leave "" and the site honestly shows "Service history: ask us".
+// "seats": number of seats (e.g. 5, 7). "bodyType": "SUV" / "Hatchback" /
+// "Sedan" / "Luxury" / "MUV" (used by the body-type filter).
+// "dealerName" / "dealerArea": who is selling + their area (shown on the card).
+// "dealerType": "own" (Rehmani Motors' own car), "verified" (partner dealer
+// whose RC + insurance were checked) or "dealer" (partner dealer, not yet
+// verified). Own cars are always "own".
 // Only fill fields you are sure about — empty fields are simply not shown on the website.
 window.CARS = [
   {
@@ -26,7 +32,8 @@ window.CARS = [
     photo: "fortuner",
     videoUrl: "https://youtube.com/shorts/KjyKo3kCFdE",
     serviceHistory: "full",
-    highlights: ["Full service history", "4x4"]
+    highlights: ["Full service history", "4x4"],
+    seats: 7, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "bmw-320d",
@@ -43,7 +50,8 @@ window.CARS = [
     photo: "bmw",
     videoUrl: "https://youtube.com/shorts/uf3wXKBWDhQ",
     serviceHistory: "",
-    highlights: ["M3 body kit", "Sunroof", "Re-passing till 2031"]
+    highlights: ["M3 body kit", "Sunroof", "Re-passing till 2031"],
+    seats: 5, bodyType: "Luxury", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "kwid-climber",
@@ -60,7 +68,8 @@ window.CARS = [
     photo: "kwid",
     videoUrl: "https://youtube.com/shorts/dN7mZBJkx1U",
     serviceHistory: "full",
-    highlights: ["Complete service history", "Double keys available", "Perfect first car"]
+    highlights: ["Complete service history", "Double keys available", "Perfect first car"],
+    seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "elite-i20-sportz",
@@ -77,7 +86,8 @@ window.CARS = [
     photo: "i20",
     videoUrl: "",
     serviceHistory: "full",
-    highlights: ["Complete service history", "Full insurance"]
+    highlights: ["Complete service history", "Full insurance"],
+    seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "skoda-octavia-dsg",
@@ -94,7 +104,8 @@ window.CARS = [
     photo: "octavia",
     videoUrl: "https://youtube.com/shorts/yGtivWBKPXs",
     serviceHistory: "",
-    highlights: ["Beige leather interior", "Alloy wheels"]
+    highlights: ["Beige leather interior", "Alloy wheels"],
+    seats: 5, bodyType: "Sedan", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "vitara-brezza-zdi-plus",
@@ -111,7 +122,8 @@ window.CARS = [
     photo: "brezza",
     videoUrl: "https://youtube.com/shorts/5Q9LDBflQI4",
     serviceHistory: "",
-    highlights: ["Top variant ZDi+"]
+    highlights: ["Top variant ZDi+"],
+    seats: 5, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "ecosport-trend-plus-tdi",
@@ -128,7 +140,8 @@ window.CARS = [
     photo: "ecosport",
     videoUrl: "",
     serviceHistory: "",
-    highlights: ["Brand-new tyres"]
+    highlights: ["Brand-new tyres"],
+    seats: 5, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "ertiga-vxi-cng",
@@ -145,7 +158,8 @@ window.CARS = [
     photo: "ertiga",
     videoUrl: "",
     serviceHistory: "",
-    highlights: ["Company-fitted CNG", "7-seater", "Comprehensive insurance till Jun 2027"]
+    highlights: ["Company-fitted CNG", "7-seater", "Comprehensive insurance till Jun 2027"],
+    seats: 7, bodyType: "MUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "thar-lx-4x4",
@@ -162,7 +176,8 @@ window.CARS = [
     photo: "thar",
     videoUrl: "",
     serviceHistory: "",
-    highlights: ["Top variant LX 4x4", "Both keys available"]
+    highlights: ["Top variant LX 4x4", "Both keys available"],
+    seats: 4, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "mercedes-c220d",
@@ -179,7 +194,8 @@ window.CARS = [
     photo: "mercedes",
     videoUrl: "",
     serviceHistory: "",
-    highlights: ["Full insurance", "Luxury sedan"]
+    highlights: ["Full insurance", "Luxury sedan"],
+    seats: 5, bodyType: "Luxury", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
   {
     id: "baleno-zeta",
@@ -196,7 +212,8 @@ window.CARS = [
     photo: "baleno",
     videoUrl: "",
     serviceHistory: "full",
-    highlights: ["Complete service record", "Full insurance"]
+    highlights: ["Complete service record", "Full insurance"],
+    seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   }
 ];
 
@@ -231,6 +248,13 @@ window.CARS = [
 //   serviceHistory "full" / "partial" / "none"
 //   verified       true ONLY after RC + insurance have been checked;
 //                  shows the "Verified Dealer" badge. Otherwise false.
+//   dealerType     optional explicit "verified" / "dealer" (or "own" for
+//                  Rehmani's own). If omitted it is derived: verified:true
+//                  => "verified", otherwise "dealer".
+//   seats          number of seats (e.g. 5, 7), or "" if unknown
+//   bodyType       "SUV" / "Hatchback" / "Sedan" / "Luxury" / "MUV"
+//   photos         optional array of image URLs for the card gallery;
+//                  if absent the single "photo" is used
 //   photo          image URL or data URI, or null for a placeholder
 //   videoUrl       walkaround video URL (YouTube/Instagram/MP4), or "" —
 //                  dealer sends the video file to Zeb, Muse links it here

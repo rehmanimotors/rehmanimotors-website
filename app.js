@@ -7,8 +7,6 @@
   var grid = document.getElementById("car-grid");
   var countEl = document.getElementById("result-count");
   var emptyEl = document.getElementById("empty-note");
-  var budgetSel = document.getElementById("filter-budget");
-  var fuelSel = document.getElementById("filter-fuel");
   var sortSel = document.getElementById("filter-sort");
   var searchInput = document.getElementById("car-search");
   var searchClear = document.getElementById("search-clear");
@@ -16,6 +14,93 @@
   var voiceStatus = document.getElementById("voice-status");
   var searchQuery = "";
   var views = {}; // carId -> real stored count from /api/views
+
+  // ---- Language (EN / हिन्दी / मराठी) ----
+  // Main UI labels only; car data stays in English. Persisted in localStorage.
+  var I18N = {
+    en: { navCars:"Cars", navDrives:"Drives", navDealers:"Dealers", navBuy:"Buy",
+      navSell:"Sell Your Car", tabSell:"Sell", whatsapp:"WhatsApp",
+      forDealers:"For Dealers", signIn:"Sign In",
+      lowBudget:"Low Budget Cars · Under ₹3.5 Lakh",
+      searchPh:"Search car — e.g. 2016 i20 petrol manual",
+      filters:"Filters", clearAll:"Clear all", area:"Area / Location",
+      areaPh:"e.g. BKC, Andheri, Kurla", nearMe:"📍 Near me", budget:"Budget",
+      brand:"Brand", fuel:"Fuel", bodyType:"Body Type", transmission:"Transmission",
+      owner:"Owner", year:"Year", yearFrom:"From", yearTo:"To",
+      kmMax:"Km driven (max)", sort:"Sort", view:"View", ourPrice:"Our Price",
+      emiFrom:"EMI from", available:"Available", linkCopied:"Link copied — share it anywhere",
+      showingAll:"Showing all {n} available cars", showingOf:"Showing {n} of {total} cars",
+      kmAway:"{d} km away", seats:"Seats", verifiedDealer:"✓ Verified Dealer",
+      dealer:"Dealer", ownBadge:"Our Cars", viewCars:"View cars", carsWord:"cars",
+      nearSorted:"Showing nearest cars first", nearDenied:"Location permission is off — type your area above instead.",
+      nearUnavailable:"Location is not available on this device — type your area above." },
+    hi: { navCars:"कारें", navDrives:"ड्राइव्स", navDealers:"डीलर", navBuy:"खरीदें",
+      navSell:"कार बेचें", tabSell:"बेचें", whatsapp:"WhatsApp",
+      forDealers:"डीलरों के लिए", signIn:"साइन इन",
+      lowBudget:"कम बजट कारें · ₹3.5 लाख से कम",
+      searchPh:"कार खोजें — जैसे 2016 i20 पेट्रोल मैनुअल",
+      filters:"फ़िल्टर", clearAll:"सभी हटाएं", area:"इलाका / स्थान",
+      areaPh:"जैसे BKC, अंधेरी, कुर्ला", nearMe:"📍 मेरे पास", budget:"बजट",
+      brand:"ब्रांड", fuel:"ईंधन", bodyType:"बॉडी टाइप", transmission:"गियर",
+      owner:"ओनर", year:"साल", yearFrom:"से", yearTo:"तक",
+      kmMax:"किमी (अधिकतम)", sort:"क्रम", view:"देखें", ourPrice:"हमारी कीमत",
+      emiFrom:"EMI शुरू", available:"उपलब्ध", linkCopied:"लिंक कॉपी हो गया — कहीं भी शेयर करें",
+      showingAll:"सभी {n} उपलब्ध कारें दिख रही हैं", showingOf:"{total} में से {n} कारें दिख रही हैं",
+      kmAway:"{d} किमी दूर", seats:"सीट", verifiedDealer:"✓ सत्यापित डीलर",
+      dealer:"डीलर", ownBadge:"हमारी कारें", viewCars:"कारें देखें", carsWord:"कारें",
+      nearSorted:"सबसे पास की कारें पहले दिख रही हैं", nearDenied:"लोकेशन की अनुमति बंद है — ऊपर अपना इलाका लिखें।",
+      nearUnavailable:"इस डिवाइस पर लोकेशन उपलब्ध नहीं है — ऊपर अपना इलाका लिखें।" },
+    mr: { navCars:"गाड्या", navDrives:"ड्राइव्ह्स", navDealers:"डीलर", navBuy:"खरेदी",
+      navSell:"गाडी विका", tabSell:"विका", whatsapp:"WhatsApp",
+      forDealers:"डीलर्ससाठी", signIn:"साइन इन",
+      lowBudget:"कमी बजेट गाड्या · ₹3.5 लाखांखाली",
+      searchPh:"गाडी शोधा — उदा. 2016 i20 पेट्रोल मॅन्युअल",
+      filters:"फिल्टर", clearAll:"सर्व काढा", area:"परिसर / ठिकाण",
+      areaPh:"उदा. BKC, अंधेरी, कुर्ला", nearMe:"📍 माझ्या जवळ", budget:"बजेट",
+      brand:"ब्रँड", fuel:"इंधन", bodyType:"बॉडी प्रकार", transmission:"गिअर",
+      owner:"ओनर", year:"वर्ष", yearFrom:"पासून", yearTo:"पर्यंत",
+      kmMax:"किमी (जास्तीत जास्त)", sort:"क्रम", view:"पहा", ourPrice:"आमची किंमत",
+      emiFrom:"EMI सुरू", available:"उपलब्ध", linkCopied:"लिंक कॉपी झाली — कुठेही शेअर करा",
+      showingAll:"सर्व {n} उपलब्ध गाड्या दिसत आहेत", showingOf:"{total} पैकी {n} गाड्या दिसत आहेत",
+      kmAway:"{d} किमी दूर", seats:"सीट", verifiedDealer:"✓ सत्यापित डीलर",
+      dealer:"डीलर", ownBadge:"आमच्या गाड्या", viewCars:"गाड्या पहा", carsWord:"गाड्या",
+      nearSorted:"सर्वात जवळच्या गाड्या आधी दिसत आहेत", nearDenied:"लोकेशन परवानगी बंद आहे — वर तुमचा परिसर लिहा.",
+      nearUnavailable:"या डिव्हाइसवर लोकेशन उपलब्ध नाही — वर तुमचा परिसर लिहा." }
+  };
+  var currentLang = "en";
+  try { currentLang = localStorage.getItem("rm-lang") || "en"; } catch (e) {}
+  if (!I18N[currentLang]) currentLang = "en";
+  function t(key, vars) {
+    var str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) {
+      str = str.split("{" + k + "}").join(String(vars[k]));
+    });
+    return str;
+  }
+  function applyLang(lang, rerender) {
+    currentLang = I18N[lang] ? lang : "en";
+    try { localStorage.setItem("rm-lang", currentLang); } catch (e) {}
+    document.documentElement.lang = currentLang;
+    ["lang-select", "lang-select-m"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = currentLang;
+    });
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      // auth.js owns #auth-link once signed in (shows the user's name).
+      if ((el.id === "auth-link" || el.id === "auth-link-m") &&
+          el.getAttribute("data-authed")) return;
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
+      el.setAttribute("placeholder", t(el.getAttribute("data-i18n-ph")));
+    });
+    if (rerender) { render(); renderDealer(); renderDirectory(); }
+  }
+
+  // ---- Filter state (live-applies to main + dealer grids) ----
+  var F = { area: "", budgets: {}, brands: {}, fuels: {}, bodies: {},
+            trans: {}, owners: {}, yearMin: "", yearMax: "", kmMax: "",
+            sort: "featured", dealerKey: "", dealerName: "" };
 
   var EYE =
     '<svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -136,21 +221,27 @@
       : "";
     return {
       id: d.id,
-      name: [d.title, d.variant].filter(Boolean).join(" "),
+      name: d.name || [d.title, d.variant].filter(Boolean).join(" "),
+      variant: d.variant || "",
       year: d.year || "",
-      price: d.priceRupees,
-      priceNote: "",
+      price: d.priceRupees != null ? d.priceRupees : d.price,
+      priceNote: d.priceNote || "",
       fuel: d.fuel || "",
       transmission: d.transmission || "",
-      km: d.km ? Number(d.km).toLocaleString("en-IN") + " km" : "",
-      owner: owner,
-      color: "",
+      km: d.km ? (typeof d.km === "number"
+        ? Number(d.km).toLocaleString("en-IN") + " km" : String(d.km)) : "",
+      owner: d.owner || owner,
+      color: d.color || "",
       location: d.location || d.dealerArea || "",
-      photo: d.photo || "",
-      highlights: [],
+      photo: d.photo || (d.photos && d.photos[0]) || "",
+      photos: Array.isArray(d.photos) && d.photos.length ? d.photos : null,
+      seats: d.seats || "",
+      bodyType: d.bodyType || "",
+      highlights: d.highlights || [],
       description: d.description || "",
       dealerName: d.dealerName || "",
       dealerArea: d.dealerArea || "",
+      dealerType: d.dealerType || (d.verified === true ? "verified" : "dealer"),
       serviceHistory: d.serviceHistory || "",
       verified: d.verified === true,
       videoUrl: d.videoUrl || "",
@@ -158,14 +249,161 @@
     };
   }
 
+  // Approved dealer listings come from auth.js (window.RM_DEALER_LISTINGS,
+  // fetched from /api/listings); merged with DEALER_CARS, deduped by id.
+  var dealerCache = null;
   function dealerCars() {
-    return (window.DEALER_CARS || [])
-      .filter(function (d) { return d && d.id && d.status !== "sold"; })
+    if (dealerCache) return dealerCache;
+    var raw = (window.DEALER_CARS || []).concat(
+      Array.isArray(window.RM_DEALER_LISTINGS) ? window.RM_DEALER_LISTINGS : []);
+    var seen = {};
+    dealerCache = raw
+      .filter(function (d) {
+        if (!d || !d.id || d.status === "sold" || seen[d.id]) return false;
+        seen[d.id] = true; return true;
+      })
       .map(dealerCar);
+    return dealerCache;
+  }
+
+  function ownCars() {
+    return (window.CARS || []).map(function (car) {
+      if (!car.dealerName) car.dealerName = "Rehmani Motors";
+      if (!car.dealerArea) car.dealerArea = "BKC, Mumbai";
+      if (!car.dealerType) car.dealerType = "own";
+      return car;
+    });
   }
 
   function allCars() {
-    return (window.CARS || []).concat(dealerCars());
+    return ownCars().concat(dealerCars());
+  }
+
+  function dealerKind(car) {
+    if (car.dealerType) return car.dealerType;
+    return car.isDealer ? (car.verified ? "verified" : "dealer") : "own";
+  }
+  function kindLabel(car) {
+    var k = dealerKind(car);
+    return k === "own" ? t("ownBadge")
+      : k === "verified" ? t("verifiedDealer") : t("dealer");
+  }
+
+  // FILTER-START (pure helpers, unit-tested in node)
+  function brandOf(car) {
+    var name = String(car.name || "").trim();
+    return name ? name.split(/\s+/)[0] : "";
+  }
+  function kmNum(car) {
+    if (typeof car.km === "number") return car.km;
+    var digits = String(car.km || "").replace(/[^\d]/g, "");
+    return digits ? Number(digits) : null;
+  }
+  function ownerBucket(car) {
+    var m = String(car.owner || "").match(/(\d)/);
+    if (!m) return "";
+    var n = Number(m[1]);
+    return n <= 1 ? "1" : n === 2 ? "2" : "3+";
+  }
+  function fuelTokens(car) {
+    return String(car.fuel || "").split(/[\/,]/)
+      .map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function transToken(car) {
+    var tr = String(car.transmission || "").trim();
+    if (!tr) return "";
+    if (/dsg|automatic/i.test(tr)) return "Automatic";
+    return tr.split(/\s+/)[0];
+  }
+  function budgetKey(price) {
+    if (!(price > 0)) return "";
+    if (price < 300000) return "under3";
+    if (price <= 500000) return "3to5";
+    if (price <= 800000) return "5to8";
+    if (price <= 1200000) return "8to12";
+    return "above12";
+  }
+  function carDealerKey(car) {
+    return String(car.dealerName || "Rehmani Motors").trim().toLowerCase();
+  }
+  function anySelected(obj) {
+    return Object.keys(obj || {}).some(function (k) { return obj[k]; });
+  }
+  function matchesFilters(car, f) {
+    if (f.dealerKey && carDealerKey(car) !== f.dealerKey) return false;
+    if (f.area) {
+      var hay = [car.location, car.dealerArea, car.dealerName]
+        .join(" ").toLowerCase();
+      if (hay.indexOf(String(f.area).trim().toLowerCase()) === -1) return false;
+    }
+    if (anySelected(f.budgets) && !f.budgets[budgetKey(car.price)]) return false;
+    if (anySelected(f.brands) && !f.brands[brandOf(car)]) return false;
+    if (anySelected(f.fuels) &&
+        !fuelTokens(car).some(function (x) { return f.fuels[x]; })) return false;
+    if (anySelected(f.bodies) && !f.bodies[car.bodyType]) return false;
+    if (anySelected(f.trans) && !f.trans[transToken(car)]) return false;
+    if (anySelected(f.owners) && !f.owners[ownerBucket(car)]) return false;
+    if (f.yearMin || f.yearMax) {
+      var y = Number(car.year);
+      if (!y) return false;
+      if (f.yearMin && y < Number(f.yearMin)) return false;
+      if (f.yearMax && y > Number(f.yearMax)) return false;
+    }
+    if (f.kmMax) {
+      var km = kmNum(car);
+      if (km === null || km > Number(f.kmMax)) return false;
+    }
+    return true;
+  }
+  // Approximate area coordinates for "Near me" distances.
+  var AREA_COORDS = [
+    ["bkc", 19.066, 72.870], ["bandra kurla", 19.066, 72.870],
+    ["vidyavihar", 19.080, 72.897], ["kurla", 19.065, 72.879],
+    ["andheri", 19.113, 72.869], ["mumbai", 19.076, 72.877]
+  ];
+  function carCoords(car) {
+    var hay = [car.location, car.dealerArea].join(" ").toLowerCase();
+    for (var i = 0; i < AREA_COORDS.length; i++) {
+      if (hay.indexOf(AREA_COORDS[i][0]) !== -1) {
+        return { lat: AREA_COORDS[i][1], lng: AREA_COORDS[i][2] };
+      }
+    }
+    return null;
+  }
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    var R = 6371, rad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  // FILTER-END
+
+  function sortCars(cars) {
+    var list = cars.slice();
+    var big = Number.MAX_SAFE_INTEGER;
+    switch (F.sort) {
+      case "low": list.sort(function (a, b) { return a.price - b.price; }); break;
+      case "high": list.sort(function (a, b) { return b.price - a.price; }); break;
+      case "year": list.sort(function (a, b) {
+        return (Number(b.year) || 0) - (Number(a.year) || 0); }); break;
+      case "km": list.sort(function (a, b) {
+        return (kmNum(a) === null ? big : kmNum(a)) -
+               (kmNum(b) === null ? big : kmNum(b)); }); break;
+      case "views": list.sort(function (a, b) {
+        return (views[b.id] || 0) - (views[a.id] || 0); }); break;
+      case "near": list.sort(function (a, b) {
+        return (a._distanceKm == null ? big : a._distanceKm) -
+               (b._distanceKm == null ? big : b._distanceKm); }); break;
+    }
+    return list;
+  }
+
+  function applyFilters(cars) {
+    var list = cars.filter(function (car) { return matchesFilters(car, F); });
+    if (searchQuery) list = searchCars(list, searchQuery);
+    return sortCars(list);
   }
 
   function serviceBadge(car) {
@@ -183,9 +421,84 @@
     '<svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
 
+  function locationText(car) {
+    var loc = String(car.location || car.dealerArea || "");
+    if (loc && !/maharashtra/i.test(loc)) loc += ", Maharashtra";
+    return loc;
+  }
   function locationHtml(car, suffix) {
-    return '<p class="car-location">' + PIN + "<span>" + esc(car.location) +
-      (suffix || "") + "</span></p>";
+    var dist = car._distanceKm != null
+      ? ' <span class="car-distance">· ' +
+        esc(t("kmAway", { d: car._distanceKm.toFixed(1) })) + "</span>" : "";
+    return '<p class="car-location">' + PIN + "<span>" + esc(locationText(car)) +
+      (suffix || "") + "</span>" + dist + "</p>";
+  }
+
+  var STORE =
+    '<svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M4 7l1.5-3h13L20 7"/><path d="M4 7v13h16V7"/><path d="M4 7a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 7"/><path d="M9.5 20v-5h5v5"/></svg>';
+  var HEART =
+    '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5.1 5 7.7 5c1.7 0 3.3.9 4.3 2.3C13 5.9 14.6 5 16.3 5 18.9 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8Z"/></svg>';
+  var SHARE_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="5.5" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/>' +
+    '<path d="m8.3 10.8 7.4-4M8.3 13.2l7.4 4"/></svg>';
+
+  function dealerPill(car) {
+    return '<p class="dealer-pill">' + STORE +
+      '<span class="dealer-pill-name">' + esc(car.dealerName || "Rehmani Motors") + "</span>" +
+      '<span class="dealer-kind kind-' + dealerKind(car) + '">' + esc(kindLabel(car)) + "</span></p>";
+  }
+
+  function isFav(carId) {
+    var f = window.RM_FAVS;
+    if (!f) return false;
+    if (typeof f.has === "function") return f.has(carId);
+    if (Array.isArray(f)) return f.indexOf(carId) !== -1;
+    return !!f[carId];
+  }
+  function favBtn(car, cls) {
+    var on = isFav(car.id);
+    return '<button type="button" class="fav-btn' + (cls ? " " + cls : "") +
+      (on ? " active" : "") + '" data-fav-car="' + esc(car.id) +
+      '" aria-pressed="' + on + '" aria-label="Save ' + esc(title(car)) +
+      ' to favourites">' + HEART + "</button>";
+  }
+  function paintFavs() {
+    document.querySelectorAll("[data-fav-car]").forEach(function (btn) {
+      var on = isFav(btn.getAttribute("data-fav-car"));
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById("rm-toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 2600);
+  }
+  function shareCar(carId) {
+    var car = allCars().find(function (c) { return c.id === carId; });
+    var url = "https://rehmanimotors.com/?car=" + encodeURIComponent(carId);
+    var text = car ? title(car) + " — " + formatPrice(car.price) +
+      " at Rehmani Motors, BKC Mumbai" : "Rehmani Motors, BKC Mumbai";
+    if (navigator.share) {
+      navigator.share({ title: text, text: text, url: url })
+        .catch(function () { /* user cancelled */ });
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url)
+        .then(function () { showToast(t("linkCopied")); })
+        .catch(function () { showToast(url); });
+    } else {
+      showToast(url);
+    }
   }
 
   function playBadge(car) {
@@ -209,12 +522,6 @@
     var attrs = drive ? "" : ' target="_blank" rel="noopener"';
     return '<a class="btn btn-gold btn-wide video-link"' + attrs + ' href="' +
       esc(href) + '">▶ Watch on Drives</a>';
-  }
-
-  function dealerLine(car) {
-    if (!car.isDealer) return "";
-    return '<p class="dealer-line">' + esc(car.dealerName) +
-      (car.dealerArea ? " <span>• " + esc(car.dealerArea) + "</span>" : "") + "</p>";
   }
 
   function verifiedBadge(car) {
@@ -297,7 +604,8 @@
   }
 
   function specsHtml(car) {
-    return [car.fuel, car.transmission, car.km, car.owner, car.color]
+    return [car.fuel, car.transmission, car.km, car.owner, car.color,
+            car.seats ? car.seats + " " + t("seats") : "", car.bodyType]
       .filter(Boolean)
       .map(function (s) { return "<span>" + esc(s) + "</span>"; })
       .join("");
@@ -313,49 +621,139 @@
     return "https://wa.me/" + WHATSAPP + "?text=" + text;
   }
 
-  function carCard(car) {
-    var highlights = (car.highlights || [])
-      .map(function (h) { return "<li>" + esc(h) + "</li>"; })
-      .join("");
-    var specs = specsHtml(car);
-
-    return '<article class="car-card reveal" data-car-id="' + esc(car.id) + '">' +
-      '<button type="button" class="car-photo" data-open-car="' + esc(car.id) +
-        '" aria-label="View details of ' + esc(title(car)) + '">' +
-        photoHtml(car, "") +
-        '<span class="car-badge">Available</span>' + verifiedBadge(car) + playBadge(car) +
-        '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
-      "</button>" +
-      '<div class="car-body">' +
-        '<h3 class="car-name"><button type="button" class="car-name-btn" data-open-car="' +
-          esc(car.id) + '">' + esc(title(car)) + "</button></h3>" +
-        '<p class="car-price">' + formatPrice(car.price) +
-          (car.priceNote ? "<small>" + esc(car.priceNote) + "</small>" : "") + "</p>" +
-        (car.price > 0
-          ? '<p class="car-emi">EMI from <strong>' + formatPrice(emiFromPrice(car.price)) +
-            '/month</strong> <span>· 70% loan · 5 yrs</span></p>'
-          : "") +
-        dealerLine(car) + serviceBadge(car) +
-        (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
-        (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
-        (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
-        locationHtml(car) +
-        '<div class="car-actions">' +
-          '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp</a>' +
-        "</div>" +
-      "</div></article>";
+  // In-card photo gallery state, kept across re-renders.
+  var cardGal = {}; // carId -> { imgs, idx, loaded, loading }
+  function cardKnownImgs(car) {
+    var st = cardGal[car.id];
+    if (st && st.loaded) return st.imgs;
+    if (car.photos && car.photos.length) {
+      return car.photos.map(function (ph) {
+        return /^(https?:\/\/|data:image\/)/.test(ph) ? ph
+          : (window.CAR_PHOTOS && window.CAR_PHOTOS[ph]) || ph;
+      }).filter(Boolean);
+    }
+    var src = photoSrc(car);
+    return src ? [src] : [];
+  }
+  function paintCardPhoto(cardEl, car) {
+    if (!cardEl) return;
+    var st = cardGal[car.id] || { idx: 0, loaded: false };
+    var imgs = cardKnownImgs(car);
+    var img = cardEl.querySelector(".car-photo img");
+    if (img && imgs[st.idx]) img.src = imgs[st.idx];
+    var counter = cardEl.querySelector(".photo-counter");
+    if (counter) {
+      counter.textContent = (st.idx + 1) + "/" +
+        (st.loaded || car.isDealer ? imgs.length : "…");
+      counter.hidden = imgs.length <= 1 && (st.loaded || car.isDealer);
+    }
+    cardEl.querySelectorAll("[data-card-prev],[data-card-next]").forEach(function (b) {
+      b.hidden = imgs.length <= 1 && (st.loaded || car.isDealer);
+    });
+  }
+  function flipCardPhoto(carId, dir, btn) {
+    var car = allCars().find(function (c) { return c.id === carId; });
+    if (!car) return;
+    var cardEl = btn.closest(".car-card");
+    var st = cardGal[carId] || (cardGal[carId] = { imgs: [], idx: 0, loaded: false, loading: false });
+    function step() {
+      var n = st.imgs.length;
+      if (n > 1) st.idx = (st.idx + dir + n) % n;
+      paintCardPhoto(cardEl, car);
+    }
+    if (car.isDealer) { st.imgs = cardKnownImgs(car); st.loaded = true; step(); return; }
+    if (st.loaded) { step(); return; }
+    if (st.loading) return;
+    st.loading = true;
+    var counter = cardEl && cardEl.querySelector(".photo-counter");
+    if (counter) counter.textContent = "…";
+    loadGallery(car, function (galleryImgs) {
+      var hero = photoSrc(car);
+      st.imgs = (hero ? [hero] : []).concat(galleryImgs);
+      st.loaded = true;
+      st.loading = false;
+      step();
+    });
   }
 
-  function inBudget(car, budget) {
-    var p = car.price;
-    switch (budget) {
-      case "under3": return p < 300000;
-      case "3to5": return p >= 300000 && p <= 500000;
-      case "5to8": return p > 500000 && p <= 800000;
-      case "8to12": return p > 800000 && p <= 1200000;
-      case "above12": return p > 1200000;
-      default: return true;
-    }
+  function specsBoxHtml(car) {
+    var cells = [
+      [t("owner"), car.owner], [t("fuel"), car.fuel],
+      [t("transmission"), car.transmission], ["Km", car.km],
+      [t("seats"), car.seats ? String(car.seats) : ""],
+      [t("bodyType"), car.bodyType]
+    ];
+    return '<div class="specs-box">' + cells.map(function (c) {
+      return '<div class="spec-cell"><span class="spec-label">' + esc(c[0]) +
+        '</span><span class="spec-value">' + esc(c[1] || "—") + "</span></div>";
+    }).join("") + "</div>";
+  }
+
+  function carCard(car) {
+    var st = cardGal[car.id];
+    var idx = st ? st.idx : 0;
+    var imgs = cardKnownImgs(car);
+    var src = imgs[idx] || imgs[0] || "";
+    var knownCount = (st && st.loaded) || car.isDealer;
+    var showArrows = !!src && (!knownCount || imgs.length > 1);
+    var brand = brandOf(car);
+    var model = car.name.slice(brand.length).trim();
+    var variant = car.variant && model.indexOf(car.variant) === -1 ? car.variant : "";
+
+    var photo = '<div class="car-photo">' +
+      (src
+        ? '<img src="' + src + '" alt="' + esc(title(car)) +
+          ' for sale at Rehmani Motors, BKC Mumbai" loading="lazy">'
+        : photoHtml(car, "")) +
+      '<span class="car-badge">' + esc(t("available")) + "</span>" +
+      verifiedBadge(car) + playBadge(car) +
+      favBtn(car) +
+      (showArrows
+        ? '<button type="button" class="photo-arrow photo-prev" data-card-prev="' +
+            esc(car.id) + '" aria-label="Previous photo of ' + esc(title(car)) + '">‹</button>' +
+          '<button type="button" class="photo-arrow photo-next" data-card-next="' +
+            esc(car.id) + '" aria-label="Next photo of ' + esc(title(car)) + '">›</button>'
+        : "") +
+      '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
+      (src
+        ? '<span class="photo-counter"' +
+            (knownCount && imgs.length <= 1 ? " hidden" : "") + ">" +
+            (idx + 1) + "/" + (knownCount ? imgs.length : "…") + "</span>"
+        : "") +
+      "</div>";
+
+    return '<article class="car-card reveal" data-car-id="' + esc(car.id) + '">' +
+      photo +
+      '<div class="car-body">' +
+        '<div class="car-title-row"><h3 class="car-name">' +
+          '<span class="car-brand">' + esc(brand) + "</span> " +
+          '<span class="car-model">' + esc(model) + "</span>" +
+          (variant ? ' <span class="car-variant">' + esc(variant) + "</span>" : "") +
+          "</h3>" +
+          (car.year ? '<span class="car-year">' + esc(car.year) + "</span>" : "") +
+        "</div>" +
+        specsBoxHtml(car) +
+        locationHtml(car) +
+        dealerPill(car) +
+        '<div class="car-badges-row">' + serviceBadge(car) + "</div>" +
+        '<div class="price-block">' +
+          '<span class="price-label">' + esc(t("ourPrice")) + "</span>" +
+          '<p class="car-price">' + formatPrice(car.price) +
+            (car.priceNote ? "<small>" + esc(car.priceNote) + "</small>" : "") + "</p>" +
+          (car.price > 0
+            ? '<p class="car-emi">' + esc(t("emiFrom")) + " <strong>" +
+              formatPrice(emiFromPrice(car.price)) + '/month</strong> <span>· 70% loan · 5 yrs</span></p>'
+            : "") +
+        "</div>" +
+        '<div class="car-actions">' +
+          '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">' +
+            esc(t("whatsapp")) + "</a>" +
+          '<button type="button" class="btn btn-view" data-open-car="' + esc(car.id) + '">' +
+            esc(t("view")) + " →</button>" +
+          '<button type="button" class="share-btn" data-share-car="' + esc(car.id) +
+            '" aria-label="Share ' + esc(title(car)) + '">' + SHARE_ICON + "</button>" +
+        "</div>" +
+      "</div></article>";
   }
 
   // ---- Search (typed + voice, Hindi/Hinglish/English) ----
@@ -527,6 +925,8 @@
     if (/octavia|bmw|mercedes|c-class/.test(name)) tags += " sedan";
     if (/ertiga|fortuner/.test(name)) tags += " 7seater 7-seater";
     if (car.serviceHistory === "full") tags += " servicehistory full service history";
+    if (car.bodyType) tags += " " + String(car.bodyType).toLowerCase();
+    if (Number(car.seats) >= 7) tags += " 7seater 7-seater";
     return [
       { text: name + " " + String(car.dealerName || "").toLowerCase(), weight: 6 },
       { text: String(car.year || ""), weight: 5 },
@@ -593,24 +993,14 @@
 
 
   function render() {
-    var cars = (window.CARS || []).filter(function (car) {
-      var fuelOk = fuelSel.value === "all" ||
-        (car.fuel && car.fuel.toLowerCase().indexOf(fuelSel.value.toLowerCase()) !== -1);
-      return inBudget(car, budgetSel.value) && fuelOk;
-    });
-    if (searchQuery) cars = searchCars(cars, searchQuery);
-
-    if (sortSel.value === "low") cars.sort(function (a, b) { return a.price - b.price; });
-    if (sortSel.value === "high") cars.sort(function (a, b) { return b.price - a.price; });
-    if (sortSel.value === "views") {
-      cars.sort(function (a, b) { return (views[b.id] || 0) - (views[a.id] || 0); });
-    }
-
+    var all = ownCars();
+    var cars = applyFilters(all);
     grid.innerHTML = cars.map(carCard).join("");
     emptyEl.hidden = cars.length > 0;
-    countEl.textContent = cars.length === (window.CARS || []).length
-      ? "Showing all " + cars.length + " available cars"
-      : "Showing " + cars.length + " of " + (window.CARS || []).length + " cars";
+    countEl.textContent = (cars.length === all.length && !searchQuery && !F.dealerKey
+      ? t("showingAll", { n: cars.length })
+      : t("showingOf", { n: cars.length, total: all.length })) +
+      (F.dealerKey && F.dealerName ? " · " + F.dealerName : "");
     observeReveals();
   }
 
@@ -619,15 +1009,179 @@
     var dealerEmpty = document.getElementById("dealer-empty");
     if (!dealerGrid) return;
     var all = dealerCars();
-    var cars = all.filter(function (car) {
-      var fuelOk = fuelSel.value === "all" ||
-        (car.fuel && car.fuel.toLowerCase().indexOf(fuelSel.value.toLowerCase()) !== -1);
-      return inBudget(car, budgetSel.value) && fuelOk;
-    });
-    if (searchQuery) cars = searchCars(cars, searchQuery);
-    dealerGrid.innerHTML = cars.map(carCard).join("");
+    var cars = applyFilters(all);
+    dealerGrid.innerHTML = cars.length
+      ? cars.map(carCard).join("")
+      : (all.length
+          ? '<p class="empty-note">No dealer car matches this filter right now.</p>'
+          : "");
     if (dealerEmpty) dealerEmpty.hidden = all.length > 0;
     observeReveals();
+  }
+
+  // ---- Filter panel (checkbox groups generated from data, with counts) ----
+  var BUDGET_OPTS = [
+    ["under3", "Under ₹3 lakh"], ["3to5", "₹3 – 5 lakh"],
+    ["5to8", "₹5 – 8 lakh"], ["8to12", "₹8 – 12 lakh"],
+    ["above12", "Above ₹12 lakh"]
+  ];
+  function checkGroupHtml(group, opts, counts) {
+    return opts.map(function (o) {
+      var value = o[0], label = o[1];
+      return '<label class="check-item"><input type="checkbox" data-filter-group="' +
+        group + '" value="' + esc(value) + '"' +
+        (F[group][value] ? " checked" : "") + "><span>" + esc(label) +
+        '</span><em>(' + (counts[value] || 0) + ")</em></label>";
+    }).join("");
+  }
+  function buildFilterOptions() {
+    var cars = allCars();
+    function counts(fn) {
+      var c = {};
+      cars.forEach(function (car) {
+        var vals = fn(car);
+        (Array.isArray(vals) ? vals : [vals]).forEach(function (v) {
+          if (v) c[v] = (c[v] || 0) + 1;
+        });
+      });
+      return c;
+    }
+    function optsFrom(c) {
+      return Object.keys(c).sort().map(function (k) { return [k, k]; });
+    }
+    var brandC = counts(function (c) { return brandOf(c); });
+    var fuelC = counts(function (c) { return fuelTokens(c); });
+    var bodyC = counts(function (c) { return c.bodyType; });
+    var transC = counts(function (c) { return transToken(c); });
+    var ownerC = counts(function (c) { return ownerBucket(c); });
+    var budgetC = counts(function (c) { return budgetKey(c.price); });
+    var set = function (id, html) {
+      var el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    };
+    set("filter-budget-group", checkGroupHtml("budgets", BUDGET_OPTS, budgetC));
+    set("filter-brand-group", checkGroupHtml("brands", optsFrom(brandC), brandC));
+    set("filter-fuel-group", checkGroupHtml("fuels", optsFrom(fuelC), fuelC));
+    set("filter-body-group", checkGroupHtml("bodies", optsFrom(bodyC), bodyC));
+    set("filter-trans-group", checkGroupHtml("trans", optsFrom(transC), transC));
+    set("filter-owner-group", checkGroupHtml("owners",
+      [["1", "1st Owner"], ["2", "2nd Owner"], ["3+", "3rd+ Owner"]], ownerC));
+  }
+
+  function clearFilters() {
+    F = { area: "", budgets: {}, brands: {}, fuels: {}, bodies: {},
+          trans: {}, owners: {}, yearMin: "", yearMax: "", kmMax: "",
+          sort: "featured", dealerKey: "", dealerName: "" };
+    ["filter-area", "filter-year-min", "filter-year-max"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    var km = document.getElementById("filter-km-max");
+    if (km) km.value = "";
+    if (sortSel) sortSel.value = "featured";
+    var status = document.getElementById("near-me-status");
+    if (status) status.textContent = "";
+    allCars().forEach(function (car) { delete car._distanceKm; });
+    buildFilterOptions();
+    render(); renderDealer(); renderDirectory();
+  }
+
+  function setupFilters() {
+    var panel = document.getElementById("car-filters");
+    if (!panel) return;
+    panel.addEventListener("change", function (e) {
+      var cb = e.target.closest("[data-filter-group]");
+      if (cb) {
+        F[cb.getAttribute("data-filter-group")][cb.value] = cb.checked;
+        render(); renderDealer();
+      }
+    });
+    var area = document.getElementById("filter-area");
+    if (area) area.addEventListener("input", function () {
+      F.area = area.value;
+      render(); renderDealer();
+    });
+    [["filter-year-min", "yearMin"], ["filter-year-max", "yearMax"],
+     ["filter-km-max", "kmMax"]].forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      if (el) el.addEventListener("input", function () {
+        F[pair[1]] = el.value;
+        render(); renderDealer();
+      });
+    });
+    if (sortSel) sortSel.addEventListener("change", function () {
+      F.sort = sortSel.value;
+      render(); renderDealer();
+    });
+    var clear = document.getElementById("filter-clear");
+    if (clear) clear.addEventListener("click", clearFilters);
+    var nearBtn = document.getElementById("near-me");
+    var nearStatus = document.getElementById("near-me-status");
+    if (nearBtn) nearBtn.addEventListener("click", function () {
+      if (!navigator.geolocation) {
+        if (nearStatus) nearStatus.textContent = t("nearUnavailable");
+        return;
+      }
+      if (nearStatus) nearStatus.textContent = "…";
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        allCars().forEach(function (car) {
+          var c = carCoords(car);
+          car._distanceKm = c
+            ? haversineKm(pos.coords.latitude, pos.coords.longitude, c.lat, c.lng)
+            : null;
+        });
+        F.sort = "near";
+        if (sortSel) {
+          var nearOpt = sortSel.querySelector('option[value="near"]');
+          if (nearOpt) nearOpt.hidden = false;
+          sortSel.value = "near";
+        }
+        if (nearStatus) nearStatus.textContent = t("nearSorted");
+        render(); renderDealer();
+      }, function () {
+        if (nearStatus) nearStatus.textContent = t("nearDenied");
+      }, { timeout: 10000, maximumAge: 300000 });
+    });
+  }
+
+  // ---- Dealer directory (grouped by dealer) ----
+  function renderDirectory() {
+    var box = document.getElementById("dealer-directory");
+    if (!box) return;
+    var groups = {};
+    var order = [];
+    allCars().forEach(function (car) {
+      var key = carDealerKey(car);
+      if (!groups[key]) {
+        groups[key] = { key: key, name: car.dealerName || "Rehmani Motors",
+          area: car.dealerArea || car.location || "", kind: dealerKind(car),
+          count: 0, isOwn: dealerKind(car) === "own" };
+        order.push(key);
+      }
+      groups[key].count++;
+    });
+    order.sort(function (a, b) {
+      return (groups[b].isOwn ? 1 : 0) - (groups[a].isOwn ? 1 : 0);
+    });
+    box.innerHTML = order.map(function (key) {
+      var g = groups[key];
+      var fakeCar = { dealerType: g.kind };
+      return '<article class="dealer-dir-card' +
+          (F.dealerKey === key ? " active" : "") + '">' +
+        '<p class="dealer-pill">' + STORE +
+          '<span class="dealer-pill-name">' + esc(g.name) + "</span>" +
+          '<span class="dealer-kind kind-' + g.kind + '">' +
+            esc(kindLabel(fakeCar)) + "</span></p>" +
+        '<p class="dealer-dir-meta">' + PIN + "<span>" +
+          esc(g.area ? (locationText({ location: g.area })) : "") + "</span></p>" +
+        '<p class="dealer-dir-count"><strong>' + g.count + "</strong> " +
+          esc(t("carsWord")) + "</p>" +
+        '<button type="button" class="btn btn-view dealer-dir-btn" data-dealer-view="' +
+          esc(key) + '" data-dealer-name="' + esc(g.name) +
+          '" data-dealer-own="' + (g.isOwn ? "1" : "0") + '">' +
+          esc(t("viewCars")) + " →</button>" +
+        "</article>";
+    }).join("");
   }
 
   function renderDrives() {
@@ -666,7 +1220,7 @@
         if (body && body.views) {
           views = body.views;
           paintViews();
-          if (sortSel.value === "views") render();
+          if (F.sort === "views") { render(); renderDealer(); }
         }
       })
       .catch(function () { /* counts stay as placeholders if offline */ });
@@ -699,6 +1253,33 @@
   var modalBody = document.getElementById("car-modal-body");
   var lastFocus = null;
 
+  function showroomHtml(car) {
+    return '<div class="showroom-card">' + dealerPill(car) +
+      '<p class="showroom-area">' + PIN + "<span>" +
+        esc(locationText({ location: car.dealerArea || car.location })) + "</span></p>" +
+      (dealerKind(car) !== "own"
+        ? '<p class="showroom-note">Enquiries come to Rehmani Motors first — ' +
+          "we connect you with the dealer.</p>"
+        : '<p class="showroom-note">Visit us at BKC for inspection and a test drive.</p>') +
+      "</div>";
+  }
+  function otherCarsHtml(car) {
+    var others = allCars().filter(function (c) {
+      return c.id !== car.id && carDealerKey(c) === carDealerKey(car);
+    }).slice(0, 6);
+    if (!others.length) return "";
+    return '<div class="other-cars"><h4>More from ' +
+      esc(car.dealerName || "Rehmani Motors") + '</h4><div class="other-cars-row">' +
+      others.map(function (c) {
+        var src = photoSrc(c) || (c.photos && c.photos[0]) || "";
+        return '<button type="button" class="other-car" data-open-car="' + esc(c.id) + '">' +
+          (src ? '<img src="' + src + '" alt="" loading="lazy">'
+               : '<span class="other-car-ph">' + esc(initials(c.name)) + "</span>") +
+          "<strong>" + esc(title(c)) + "</strong><span>" + formatPrice(c.price) +
+          "</span></button>";
+      }).join("") + "</div></div>";
+  }
+
   function openCar(carId) {
     var car = allCars().find(function (c) { return c.id === carId; });
     if (!car || !modal) return;
@@ -718,7 +1299,7 @@
         '<h3 class="car-name">' + esc(title(car)) + "</h3>" +
         '<p class="car-price">' + formatPrice(car.price) +
           (car.priceNote ? "<small>" + esc(car.priceNote) + "</small>" : "") + "</p>" +
-        dealerLine(car) + serviceBadge(car) +
+        showroomHtml(car) + serviceBadge(car) +
         (specs ? '<div class="car-specs">' + specs + "</div>" : "") +
         (car.description ? '<p class="car-desc">' + esc(car.description) + "</p>" : "") +
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
@@ -727,9 +1308,14 @@
           ? " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer."
           : " — visit us for inspection and a test drive.") +
         emiHtml(car) +
-        '<div class="car-actions">' +
+        otherCarsHtml(car) +
+        '<div class="car-actions modal-actions">' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp Enquiry</a>' +
           '<a class="btn btn-call" href="tel:+919833464845">Call Now</a>' +
+          favBtn(car, "modal-fav") +
+          '<button type="button" class="share-btn modal-share" data-share-car="' +
+            esc(car.id) + '" aria-label="Share ' + esc(title(car)) + '">' +
+            SHARE_ICON + "</button>" +
         "</div>" +
       "</div>";
     lastFocus = document.activeElement;
@@ -1033,11 +1619,41 @@
       openPhotoViewer(zoomPhoto.getAttribute("data-zoom-car"));
       return;
     }
+    var prevBtn = e.target.closest("[data-card-prev]");
+    if (prevBtn) { flipCardPhoto(prevBtn.getAttribute("data-card-prev"), -1, prevBtn); return; }
+    var nextBtn = e.target.closest("[data-card-next]");
+    if (nextBtn) { flipCardPhoto(nextBtn.getAttribute("data-card-next"), 1, nextBtn); return; }
+    var fav = e.target.closest("[data-fav-car]");
+    if (fav) {
+      var favId = fav.getAttribute("data-fav-car");
+      if (typeof window.RM_toggleFav === "function") window.RM_toggleFav(favId, fav);
+      else location.href = "login.html";
+      return;
+    }
+    var share = e.target.closest("[data-share-car]");
+    if (share) { shareCar(share.getAttribute("data-share-car")); return; }
+    var dealerView = e.target.closest("[data-dealer-view]");
+    if (dealerView) {
+      var key = dealerView.getAttribute("data-dealer-view");
+      if (F.dealerKey === key) { F.dealerKey = ""; F.dealerName = ""; }
+      else {
+        F.dealerKey = key;
+        F.dealerName = dealerView.getAttribute("data-dealer-name") || "";
+      }
+      render(); renderDealer(); renderDirectory();
+      var target = document.getElementById(
+        dealerView.getAttribute("data-dealer-own") === "1" ? "cars" : "dealer-car-grid");
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     var opener = e.target.closest("[data-open-car]");
     if (opener) { openCar(opener.getAttribute("data-open-car")); return; }
-    // Whole card opens the car's details (except links like WhatsApp).
+    // Whole card opens details (except links/buttons: WhatsApp, arrows,
+    // heart, share, View — those handle themselves above).
     var card = e.target.closest(".car-card[data-car-id]");
-    if (card && !e.target.closest("a")) { openCar(card.getAttribute("data-car-id")); return; }
+    if (card && !e.target.closest("a,button")) {
+      openCar(card.getAttribute("data-car-id")); return;
+    }
     if (e.target.closest("[data-close-modal]")) closeCar();
   });
   document.addEventListener("keydown", function (e) {
@@ -1075,10 +1691,6 @@
     }
     els.forEach(function (el) { revealObserver.observe(el); });
   }
-
-  [budgetSel, fuelSel, sortSel].forEach(function (sel) {
-    sel.addEventListener("change", function () { render(); renderDealer(); });
-  });
 
   // ---- Search bar (text + voice) ----
   function applySearch(value, scroll) {
@@ -1266,8 +1878,23 @@
   var statCars = document.getElementById("stat-cars");
   if (statCars) statCars.textContent = (window.CARS || []).length;
 
+  buildFilterOptions();
+  setupFilters();
+  ["lang-select", "lang-select-m"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener("change", function () { applyLang(el.value, true); });
+  });
+  // auth.js provides approved dealer listings + favourites asynchronously.
+  window.addEventListener("rm-listings", function () {
+    dealerCache = null;
+    buildFilterOptions();
+    render(); renderDealer(); renderDirectory();
+  });
+  window.addEventListener("rm-favs", paintFavs);
+  applyLang(currentLang, false);
   render();
   renderDealer();
+  renderDirectory();
   renderDrives();
   var deepCar = new URLSearchParams(location.search).get("car");
   if (deepCar) openCar(deepCar);

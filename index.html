@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261223q">
+<link rel="stylesheet" href="styles.css?v=20261223r">
 </head>
 <body>
 
@@ -30,18 +30,27 @@
     <span class="brand-text">Rehmani Motors<small>BKC, Mumbai</small></span>
   </a>
   <nav class="topnav">
-    <a href="#cars">Cars</a>
-    <a href="drives.html">Drives</a>
-    <a href="#dealers">Dealers</a>
-    <a href="#buy">Buy</a>
-    <a href="#sell">Sell Your Car</a>
+    <a href="#cars" data-i18n="navCars">Cars</a>
+    <a href="drives.html" data-i18n="navDrives">Drives</a>
+    <a href="#dealers" data-i18n="navDealers">Dealers</a>
+    <a href="#buy" data-i18n="navBuy">Buy</a>
+    <a href="#sell" data-i18n="navSell">Sell Your Car</a>
+    <a class="topnav-pill" href="#for-dealers" data-i18n="forDealers">For Dealers</a>
+    <label class="lang-select-wrap"><span class="sr-only">Language</span>
+      <select id="lang-select" class="lang-select" aria-label="Language / भाषा">
+        <option value="en">EN</option>
+        <option value="hi">हिन्दी</option>
+        <option value="mr">मराठी</option>
+      </select>
+    </label>
+    <a id="auth-link" class="topnav-auth" href="login.html" data-i18n="signIn">Sign In</a>
     <a class="topnav-call" href="tel:+919833464845">Call 9833464845</a>
   </nav>
     <div class="search-wrap" role="search">
       <div class="search-bar">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
         <input id="car-search" type="search" autocomplete="off" enterkeyhint="search"
-          placeholder="Search car — e.g. 2016 i20 petrol manual"
+          placeholder="Search car — e.g. 2016 i20 petrol manual" data-i18n-ph="searchPh"
           aria-label="Search cars by name, year, fuel, transmission or budget">
         <button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden>&times;</button>
         <button type="button" id="voice-btn" class="voice-btn" aria-label="Search by speaking">
@@ -52,7 +61,14 @@
         <span class="search-hint">Type karein ya mic dabakar boliye — Hindi ya English, automatic samajh jayega</span>
       </div>
       <div class="search-chips">
-        <button type="button" id="chip-low-budget" class="search-chip">Low Budget Cars · Under ₹3.5 Lakh</button>
+        <button type="button" id="chip-low-budget" class="search-chip" data-i18n="lowBudget">Low Budget Cars · Under ₹3.5 Lakh</button>
+        <span class="mobile-head-links">
+          <select id="lang-select-m" class="lang-select" aria-label="Language / भाषा">
+            <option value="en">EN</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option>
+          </select>
+          <a href="#for-dealers" class="head-mini-link" data-i18n="forDealers">For Dealers</a>
+          <a id="auth-link-m" href="login.html" class="head-mini-link" data-i18n="signIn">Sign In</a>
+        </span>
       </div>
       <div class="voice-wave" id="voice-wave" hidden aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
       <p class="voice-status" id="voice-status" aria-live="polite"></p>
@@ -66,36 +82,51 @@
   <section id="cars" class="section">
 
 
-    <div class="filters" id="car-filters" role="group" aria-label="Filter cars" hidden>
-      <label>
-        <span>Budget</span>
-        <select id="filter-budget">
-          <option value="all">All budgets</option>
-          <option value="under3">Under ₹3 lakh</option>
-          <option value="3to5">₹3 – 5 lakh</option>
-          <option value="5to8">₹5 – 8 lakh</option>
-          <option value="8to12">₹8 – 12 lakh</option>
-          <option value="above12">Above ₹12 lakh</option>
-        </select>
-      </label>
-      <label>
-        <span>Fuel</span>
-        <select id="filter-fuel">
-          <option value="all">All fuel types</option>
-          <option value="Petrol">Petrol</option>
-          <option value="Diesel">Diesel</option>
-          <option value="CNG">CNG</option>
-        </select>
-      </label>
-      <label>
-        <span>Sort</span>
-        <select id="filter-sort">
-          <option value="featured">Featured</option>
-          <option value="low">Price: Low to High</option>
-          <option value="high">Price: High to Low</option>
-          <option value="views">Most Viewed</option>
-        </select>
-      </label>
+    <div class="filters filter-panel" id="car-filters" role="group" aria-label="Filter cars" hidden>
+      <div class="filter-panel-head">
+        <strong data-i18n="filters">Filters</strong>
+        <button type="button" id="filter-clear" class="filter-clear" data-i18n="clearAll">Clear all</button>
+      </div>
+      <div class="filter-group filter-area-group">
+        <h4 data-i18n="area">Area / Location</h4>
+        <div class="filter-area-row">
+          <input id="filter-area" type="search" autocomplete="off" placeholder="e.g. BKC, Andheri, Kurla" data-i18n-ph="areaPh" aria-label="Filter by area">
+          <button type="button" id="near-me" class="near-me-btn" data-i18n="nearMe">📍 Near me</button>
+        </div>
+        <p class="near-me-status" id="near-me-status" aria-live="polite"></p>
+      </div>
+      <div class="filter-cols">
+        <div class="filter-group"><h4 data-i18n="budget">Budget</h4><div id="filter-budget-group" class="check-list"></div></div>
+        <div class="filter-group"><h4 data-i18n="brand">Brand</h4><div id="filter-brand-group" class="check-list"></div></div>
+        <div class="filter-group"><h4 data-i18n="fuel">Fuel</h4><div id="filter-fuel-group" class="check-list"></div></div>
+        <div class="filter-group"><h4 data-i18n="bodyType">Body Type</h4><div id="filter-body-group" class="check-list"></div></div>
+        <div class="filter-group"><h4 data-i18n="transmission">Transmission</h4><div id="filter-trans-group" class="check-list"></div></div>
+        <div class="filter-group"><h4 data-i18n="owner">Owner</h4><div id="filter-owner-group" class="check-list"></div></div>
+        <div class="filter-group"><h4 data-i18n="year">Year</h4>
+          <div class="filter-year-row">
+            <input id="filter-year-min" type="number" inputmode="numeric" placeholder="From" data-i18n-ph="yearFrom" aria-label="Year from">
+            <span>–</span>
+            <input id="filter-year-max" type="number" inputmode="numeric" placeholder="To" data-i18n-ph="yearTo" aria-label="Year to">
+          </div>
+          <h4 class="filter-subh" data-i18n="kmMax">Km driven (max)</h4>
+          <select id="filter-km-max" aria-label="Maximum kilometres">
+            <option value="">Any km</option><option value="30000">Under 30,000 km</option>
+            <option value="50000">Under 50,000 km</option><option value="75000">Under 75,000 km</option>
+            <option value="100000">Under 1,00,000 km</option><option value="150000">Under 1,50,000 km</option>
+          </select>
+        </div>
+        <div class="filter-group"><h4 data-i18n="sort">Sort</h4>
+          <select id="filter-sort" aria-label="Sort cars">
+            <option value="featured">Newest first</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+            <option value="year">Year: Newest</option>
+            <option value="km">Km: Lowest</option>
+            <option value="views">Most Viewed</option>
+            <option value="near" hidden>Nearest first</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <p class="result-count" id="result-count"></p>
@@ -128,6 +159,7 @@
       <div class="section-rule"></div>
       <p>Cars from verified partner dealers across Mumbai and Maharashtra, listed through Rehmani Motors. Every enquiry comes to us first on WhatsApp — we connect you with the dealer.</p>
     </div>
+    <div class="dealer-directory" id="dealer-directory" aria-label="Dealer directory"></div>
     <div class="car-grid" id="dealer-car-grid"></div>
     <div class="dealer-empty reveal" id="dealer-empty" hidden>
       <p class="dealer-empty-kicker">Partner dealer cars coming soon</p>
@@ -141,6 +173,37 @@
       <a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/919833464845?text=Hi%2C%20I%20am%20a%20dealer%20and%20I%20want%20to%20list%20my%20cars%20on%20rehmanimotors.com">List Your Cars on WhatsApp</a>
       <p class="dealer-empty-note">Send your car photos, video and details with RC book and insurance copy for verification. Your documents stay private — only your dealer name, area and car details are shown publicly.</p>
     </div>
+  </section>
+
+  <!-- FOR DEALERS -->
+  <section id="for-dealers" class="section section-alt">
+    <div class="section-head reveal">
+      <p class="kicker" data-i18n="forDealers">For Dealers</p>
+      <h2>Grow Your Car Business With Rehmani Motors</h2>
+      <div class="section-rule"></div>
+      <p>List your cars on rehmanimotors.com and reach buyers across Mumbai and Maharashtra who already follow us on Instagram and YouTube.</p>
+    </div>
+    <div class="why-grid">
+      <div class="why-card"><h3>Free to start</h3><p>No upfront listing cost while we grow together. Your cars appear in the Dealer Cars section with your name and area.</p></div>
+      <div class="why-card"><h3>Real buyers, real enquiries</h3><p>Every enquiry comes to Rehmani Motors first on WhatsApp — we qualify the buyer and connect them with you.</p></div>
+      <div class="why-card"><h3>Verified Dealer badge</h3><p>Share RC book and insurance copies privately for verification and earn the ✓ Verified Dealer badge buyers trust. Documents are never shown publicly.</p></div>
+      <div class="why-card"><h3>Promotion included</h3><p>Good cars get pushed on our Instagram and YouTube — walkaround videos, stories and Drives.</p></div>
+    </div>
+    <ol class="steps">
+      <li><strong>Send your cars</strong><span>Photos, video, details, RC book and insurance copy on WhatsApp.</span></li>
+      <li><strong>We verify &amp; list</strong><span>Your cars go live with price, location and service history.</span></li>
+      <li><strong>Get buyer enquiries</strong><span>We connect serious buyers to you for inspection and deal.</span></li>
+    </ol>
+    <div class="dealer-faq">
+      <details><summary>What does it cost to list?</summary><p>Listing is free to start. If that changes, existing dealers will be told first — no surprise charges.</p></details>
+      <details><summary>Who talks to the buyer?</summary><p>Enquiries come to Rehmani Motors first. We confirm the buyer's budget and requirement, then connect them with you.</p></details>
+      <details><summary>Are my documents public?</summary><p>Never. RC book, insurance and your phone number stay private — customers only see your dealer name, area and car details.</p></details>
+      <details><summary>How fast do cars go live?</summary><p>Usually the same day once photos, details and documents are received and checked.</p></details>
+    </div>
+    <p class="drives-more">
+      <a class="btn btn-gold" href="dealer-login.html">Dealer Login</a>
+      <a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/919833464845?text=Hi%2C%20I%20am%20a%20dealer%20and%20I%20want%20to%20list%20my%20cars%20on%20rehmanimotors.com">List Cars on WhatsApp</a>
+    </p>
   </section>
 
   <!-- BUY / REQUIREMENT -->
@@ -335,6 +398,7 @@
     <a href="https://www.instagram.com/carswithzeb/" target="_blank" rel="noopener">Instagram @carswithzeb</a> &nbsp;•&nbsp;
     <a href="https://www.youtube.com/@rehmanimotors" target="_blank" rel="noopener">YouTube @rehmanimotors</a>
   </p>
+  <p class="footer-links"><a href="login.html" data-i18n="signIn">Sign In</a> &nbsp;•&nbsp; <a href="#for-dealers" data-i18n="forDealers">For Dealers</a> &nbsp;•&nbsp; <a href="dealer-login.html">Dealer Login</a></p>
   <p class="footer-small">Prices and availability can change. Please confirm on call/WhatsApp before visiting.</p>
 </footer>
 
@@ -365,17 +429,20 @@
 
 <!-- Mobile bottom tab bar -->
 <nav class="tabbar" aria-label="Quick actions">
-  <a href="#cars" data-tab="cars"><span class="tab-icon">▦</span>Cars</a>
-  <a href="drives.html" data-tab="drives"><span class="tab-icon">▶</span>Drives</a>
-  <a href="#dealers" data-tab="dealers"><span class="tab-icon">◆</span>Dealers</a>
-  <a href="#buy" data-tab="buy"><span class="tab-icon">✓</span>Buy</a>
-  <a href="#sell" data-tab="sell"><span class="tab-icon">₹</span>Sell</a>
-  <a class="tab-wa" href="https://wa.me/919833464845?text=Hello%20Rehmani%20Motors%2C%20I%20want%20details%20of%20available%20cars." target="_blank" rel="noopener"><span class="tab-icon">✆</span>WhatsApp</a>
+  <a href="#cars" data-tab="cars"><span class="tab-icon">▦</span><span data-i18n="navCars">Cars</span></a>
+  <a href="drives.html" data-tab="drives"><span class="tab-icon">▶</span><span data-i18n="navDrives">Drives</span></a>
+  <a href="#dealers" data-tab="dealers"><span class="tab-icon">◆</span><span data-i18n="navDealers">Dealers</span></a>
+  <a href="#buy" data-tab="buy"><span class="tab-icon">✓</span><span data-i18n="navBuy">Buy</span></a>
+  <a href="#sell" data-tab="sell"><span class="tab-icon">₹</span><span data-i18n="tabSell">Sell</span></a>
+  <a class="tab-wa" href="https://wa.me/919833464845?text=Hello%20Rehmani%20Motors%2C%20I%20want%20details%20of%20available%20cars." target="_blank" rel="noopener"><span class="tab-icon">✆</span><span data-i18n="whatsapp">WhatsApp</span></a>
 </nav>
 
+<div class="rm-toast" id="rm-toast" role="status" aria-live="polite" hidden></div>
+
 <script src="photos.js?v=20261223e"></script>
-<script src="cars.js?v=20261223b"></script>
-<script src="app.js?v=20261223q"></script>
+<script src="cars.js?v=20261223r"></script>
+<script src="app.js?v=20261223r"></script>
 <script src="forms.js?v=20261223b"></script>
+<script src="auth.js?v=20261223r"></script>
 </body>
 </html>

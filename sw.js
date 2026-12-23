@@ -8,7 +8,7 @@
 // - photos.js, gallery/*.js, icons, fonts, images
 //                     : cache-first (big, rarely change), refreshed in bg
 // Bump VERSION when this file's logic changes; old caches are deleted.
-var VERSION = "rm-v1";
+var VERSION = "rm-v2";
 var CACHE = "rehmani-" + VERSION;
 
 self.addEventListener("install", function (event) {
@@ -42,7 +42,7 @@ function isApi(url) {
 function isFreshFirst(url) {
   // Code + inventory + pages: always try network first so updates are live.
   return /\.(html|css|webmanifest)$/.test(url.pathname) ||
-    /\/(app|cars|forms|drives)\.js$/.test(url.pathname) ||
+    /\/(app|cars|forms|drives|auth)\.js$/.test(url.pathname) ||
     url.pathname === "/";
 }
 
