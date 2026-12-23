@@ -98,7 +98,7 @@ window.CARS = [
   {
     id: "skoda-octavia-dsg",
     name: "Skoda Octavia DSG Automatic",
-    year: "",
+    year: "2015",
     price: 675000,
     priceNote: "",
     fuel: "Diesel",
@@ -109,7 +109,7 @@ window.CARS = [
     location: "BKC, Mumbai",
     photo: "octavia",
     videoUrl: "https://youtube.com/shorts/yGtivWBKPXs",
-    serviceHistory: "",
+    serviceHistory: "partial",
     highlights: ["Beige leather interior", "Alloy wheels"],
     seats: 5, bodyType: "Sedan", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
