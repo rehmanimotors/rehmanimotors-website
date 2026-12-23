@@ -96,6 +96,8 @@
     if (yt) {
       media = '<div class="drive-media" data-yt="' + esc(yt) + '">' +
         (poster ? '<img class="drive-poster" src="' + poster + '" alt="' + esc(d.title) + '">' : "") +
+        '<button type="button" class="drive-play" aria-label="Play video of ' + esc(d.title) + '">▶</button>' +
+        '<span class="drive-play-note">Tap to play video</span>' +
         "</div>";
     } else if (isMp4) {
       media = '<div class="drive-media"><video class="drive-video" muted loop playsinline ' +
@@ -141,20 +143,36 @@
     if (target) target.scrollIntoView();
   }
 
+  function loadYouTube(ytBox) {
+    if (!ytBox || ytBox.querySelector("iframe")) return;
+    var id = ytBox.getAttribute("data-yt");
+    var iframe = document.createElement("iframe");
+    iframe.src = "https://www.youtube-nocookie.com/embed/" + id +
+      "?autoplay=1&mute=1&loop=1&playlist=" + id + "&playsinline=1&rel=0&controls=1";
+    iframe.title = "Car video on Drives";
+    iframe.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
+    iframe.allowFullscreen = true;
+    iframe.setAttribute("playsinline", "");
+    // Keep poster + play button visible until the player actually loads,
+    // so a blocked autoplay never leaves a blank/black screen.
+    iframe.addEventListener("load", function () { ytBox.classList.add("playing"); });
+    ytBox.appendChild(iframe);
+  }
+
+  // Tapping play always works, even if autoplay/observer failed.
+  feed.querySelectorAll("[data-yt]").forEach(function (ytBox) {
+    var btn = ytBox.querySelector(".drive-play");
+    if (btn) btn.addEventListener("click", function () { loadYouTube(ytBox); });
+  });
+
   function setActive(item, active) {
     var ytBox = item.querySelector("[data-yt]");
     if (ytBox) {
-      if (active && !ytBox.querySelector("iframe")) {
-        var iframe = document.createElement("iframe");
-        iframe.src = "https://www.youtube-nocookie.com/embed/" + ytBox.getAttribute("data-yt") +
-          "?autoplay=1&mute=1&loop=1&playlist=" + ytBox.getAttribute("data-yt") + "&playsinline=1&rel=0";
-        iframe.title = "Car video on Drives";
-        iframe.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
-        iframe.allowFullscreen = true;
-        ytBox.appendChild(iframe);
-      } else if (!active) {
+      if (active) loadYouTube(ytBox);
+      else {
         var frame = ytBox.querySelector("iframe");
         if (frame) frame.remove();
+        ytBox.classList.remove("playing");
       }
     }
     var video = item.querySelector("video.drive-video");
@@ -165,15 +183,29 @@
     if (active) countView(item.getAttribute("data-drive-id"));
   }
 
+  var items = feed.querySelectorAll(".drive-item");
+  // Activate the first (or hash-targeted) item immediately — never rely
+  // solely on IntersectionObserver, which can misfire in iOS in-app browsers.
+  var startItem = (location.hash && document.getElementById(location.hash.slice(1))) || items[0];
+  if (startItem) setActive(startItem, true);
+
   if ("IntersectionObserver" in window) {
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        setActive(entry.target, entry.isIntersecting && entry.intersectionRatio >= 0.6);
+        setActive(entry.target, entry.isIntersecting && entry.intersectionRatio >= 0.5);
       });
-    }, { root: feed, threshold: [0, 0.6, 1] });
-    feed.querySelectorAll(".drive-item").forEach(function (item) { observer.observe(item); });
-  } else {
-    var first = feed.querySelector(".drive-item");
-    if (first) setActive(first, true);
+    }, { root: feed, threshold: [0, 0.5, 1] });
+    items.forEach(function (item) { observer.observe(item); });
   }
+  // Scroll fallback: activate whichever item fills most of the feed.
+  var scrollTick = false;
+  feed.addEventListener("scroll", function () {
+    if (scrollTick) return;
+    scrollTick = true;
+    setTimeout(function () {
+      scrollTick = false;
+      var idx = Math.round(feed.scrollTop / Math.max(1, feed.clientHeight));
+      items.forEach(function (item, i) { setActive(item, i === idx); });
+    }, 120);
+  }, { passive: true });
 })();
