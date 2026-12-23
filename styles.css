@@ -1276,7 +1276,7 @@ body{
 .rail-btn{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:#fff;font:inherit;font-size:11px;font-weight:700;text-decoration:none;cursor:pointer;text-shadow:0 2px 8px rgba(0,0,0,.8);-webkit-tap-highlight-color:transparent}
 .rail-icon{width:50px;height:50px;border-radius:50%;background:rgba(12,12,24,.55);border:1px solid rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;font-size:23px;backdrop-filter:blur(8px)}
 .rail-icon svg{width:24px;height:24px}
-.rail-wa .rail-icon{background:linear-gradient(145deg,#2cc96c,#128c4a)}
+/* WhatsApp rail icon same style as others, no green (Zeb 23 Dec 2026) */
 .rail-btn.saved .rail-icon{color:#ff5a6e}
 .drive-shade{height:42%;z-index:3}
 @media(min-width:900px){.drive-overlay{padding-bottom:30px}.drive-rail{right:calc(50% - 270px)}}
