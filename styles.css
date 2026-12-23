@@ -1389,3 +1389,11 @@ body.drive-sheet-open{overflow:hidden}
 .drive-rail .rail-btn{width:76px !important;align-items:center !important;text-align:center !important;padding:0 !important}
 .drive-rail .rail-icon{margin:0 auto !important}
 .drive-rail .rail-btn>span:last-child{width:100%;text-align:center !important}
+
+/* Simple small EMI calculator (Zeb 24 Dec 2026) */
+.emi-simple{padding:14px 16px}
+.emi-simple-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.emi-simple-head #emi-monthly{font-size:19px;font-weight:900;color:var(--primary,#5b5bd6)}
+.emi-simple .emi-title{margin:0;font-size:15px}
+.emi-simple-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin-top:6px}
+.emi-simple .emi-note{margin:8px 0 0;font-size:11.5px}

@@ -156,56 +156,38 @@
   }
   function emiHtml(car) {
     if (!(car.price > 0)) return "";
-    var chips = [1, 2, 3, 4, 5, 6, 7].map(function (y) {
+    var chips = [3, 4, 5].map(function (y) {
       return '<button type="button" class="emi-chip' + (y === 5 ? " active" : "") +
-        '" data-emi-years="' + y + '" aria-pressed="' + (y === 5) + '">' +
-        y + (y === 1 ? " yr" : " yrs") + "</button>";
+        '" data-emi-years="' + y + '" aria-pressed="' + (y === 5) + '">' + y + " yrs</button>";
     }).join("");
-    return '<section class="emi-calc" aria-label="EMI calculator">' +
-      '<h4 class="emi-title">EMI Calculator</h4>' +
-      '<div class="emi-row"><span>Car price</span><strong>' + formatPrice(car.price) + "</strong></div>" +
+    return '<section class="emi-calc emi-simple" aria-label="EMI calculator">' +
+      '<div class="emi-simple-head"><h4 class="emi-title">EMI Calculator</h4>' +
+      '<strong id="emi-monthly"></strong></div>' +
       '<label class="emi-label" for="emi-down">Down payment ' +
         '<strong id="emi-down-amt"></strong> <span class="emi-pct" id="emi-down-pct"></span></label>' +
-      '<input type="range" id="emi-down" class="emi-range" min="10" max="80" step="1" value="30" ' +
+      '<input type="range" id="emi-down" class="emi-range" min="10" max="80" step="5" value="30" ' +
         'aria-label="Down payment percentage">' +
-      '<div class="emi-row"><span>Loan amount</span><strong id="emi-loan"></strong></div>' +
-      '<div class="emi-label">Loan tenure</div>' +
-      '<div class="emi-chips" role="group" aria-label="Loan tenure in years">' + chips + "</div>" +
-      '<label class="emi-label" for="emi-rate">Interest rate ' +
-        '<strong id="emi-rate-val"></strong></label>' +
-      '<input type="range" id="emi-rate" class="emi-range" min="10" max="18" step="0.5" value="14" ' +
-        'aria-label="Interest rate percentage">' +
-      '<div class="emi-result"><span>Monthly EMI</span><strong id="emi-monthly"></strong></div>' +
-      '<div class="emi-totals"><span>Total interest <strong id="emi-interest"></strong></span>' +
-        '<span>Total payable <strong id="emi-total"></strong></span></div>' +
-      '<p class="emi-note">EMI is an estimate. Final loan approval, rate and EMI depend on ' +
-        'bank/NBFC and your profile. Loan assistance available — WhatsApp us.</p>' +
+      '<div class="emi-simple-row"><span>Loan <strong id="emi-loan"></strong> · 14% interest</span>' +
+      '<span class="emi-chips" role="group" aria-label="Loan tenure in years">' + chips + "</span></div>" +
+      '<p class="emi-note">Estimate only. Loan assistance available — WhatsApp us.</p>' +
     "</section>";
   }
   function setupEmi(car) {
     var box = modalBody.querySelector(".emi-calc");
     if (!box) return;
     var down = box.querySelector("#emi-down");
-    var rate = box.querySelector("#emi-rate");
     var years = 5;
     function update() {
       var downPct = Number(down.value);
       var downAmt = car.price * downPct / 100;
       var loan = car.price - downAmt;
-      var annualRate = Number(rate.value);
-      var months = years * 12;
-      var emi = calcEmi(loan, annualRate, months);
+      var emi = calcEmi(loan, 14, years * 12);
       box.querySelector("#emi-down-amt").textContent = formatPrice(downAmt);
       box.querySelector("#emi-down-pct").textContent = "(" + downPct + "%)";
       box.querySelector("#emi-loan").textContent = formatPrice(loan);
-      box.querySelector("#emi-rate-val").textContent =
-        annualRate.toFixed(1).replace(/\.0$/, "") + "%";
       box.querySelector("#emi-monthly").textContent = formatPrice(emi) + "/month";
-      box.querySelector("#emi-interest").textContent = formatPrice(emi * months - loan);
-      box.querySelector("#emi-total").textContent = formatPrice(downAmt + emi * months);
     }
     down.addEventListener("input", update);
-    rate.addEventListener("input", update);
     box.querySelectorAll("[data-emi-years]").forEach(function (chip) {
       chip.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -218,7 +200,6 @@
         update();
       });
     });
-    // Calculator taps/drags must never close or reopen the modal.
     ["click", "touchstart", "touchmove", "pointerdown"].forEach(function (ev) {
       box.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true });
     });
