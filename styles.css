@@ -156,6 +156,7 @@ img{max-width:100%;display:block}
 /* Car cards */
 .car-grid{display:grid;grid-template-columns:1fr;gap:22px}
 .car-card{
+  cursor:pointer;
   background:linear-gradient(180deg,var(--surface-2),var(--surface));
   border:1px solid var(--line-soft);border-radius:22px;overflow:hidden;
   box-shadow:0 14px 36px rgba(0,0,0,.45);

@@ -700,6 +700,9 @@
     }
     var opener = e.target.closest("[data-open-car]");
     if (opener) { openCar(opener.getAttribute("data-open-car")); return; }
+    // Whole card opens the car's details (except links like WhatsApp).
+    var card = e.target.closest(".car-card[data-car-id]");
+    if (card && !e.target.closest("a")) { openCar(card.getAttribute("data-car-id")); return; }
     if (e.target.closest("[data-close-modal]")) closeCar();
   });
   document.addEventListener("keydown", function (e) {
