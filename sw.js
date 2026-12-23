@@ -8,7 +8,7 @@
 // - photos.js, gallery/*.js, icons, fonts, images
 //                     : cache-first (big, rarely change), refreshed in bg
 // Bump VERSION when this file's logic changes; old caches are deleted.
-var VERSION = "rm-v4";
+var VERSION = "rm-v5";
 var CACHE = "rehmani-" + VERSION;
 
 self.addEventListener("install", function (event) {

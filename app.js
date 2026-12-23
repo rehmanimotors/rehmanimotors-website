@@ -1922,7 +1922,15 @@
 (function () {
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/sw.js").catch(function () {});
+      navigator.serviceWorker.register("/sw.js").then(function (reg) {
+        reg.update();
+        reg.addEventListener("updatefound", function () {
+          var nw = reg.installing;
+          if (nw) nw.addEventListener("statechange", function () {
+            if (nw.state === "activated" && navigator.serviceWorker.controller) location.reload();
+          });
+        });
+      }).catch(function () {});
     });
   }
   var banner = document.getElementById("install-banner");
