@@ -3,6 +3,15 @@
 // merged into the account on login (see auth.js).
 (function () {
   var WHATSAPP = "919833464845";
+  function normPhone(v){var d=String(v||"").replace(/\D/g,"");
+    if(d.length===12&&d.indexOf("91")===0)d=d.slice(2);
+    if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);
+    return /^[6-9]\d{9}$/.test(d)?"91"+d:"";}
+  function enquiryPhone(car){
+    if(car&&car.dealerType&&car.dealerType!=="own"){
+      var p=normPhone(car.dealerPhone); if(p)return p;}
+    return WHATSAPP;}
+
   var grid = document.getElementById("saved-grid");
   var empty = document.getElementById("saved-empty");
   var total = document.getElementById("saved-total");
@@ -19,7 +28,7 @@
         id: d.id, name: d.title || d.name, year: d.year, price: d.price,
         fuel: d.fuel, transmission: d.transmission, km: d.km, owner: d.owner,
         location: d.location, photo: d.photo || (d.photos && d.photos[0]),
-        dealerName: d.dealerName, dealerType: d.dealerType || "dealer"
+        dealerName: d.dealerName, dealerType: d.dealerType || "dealer", dealerPhone: d.dealerPhone || ""
       };
     });
     return (window.CARS || []).concat(window.DEALER_CARS || [], dealer);
@@ -38,8 +47,13 @@
   function card(car) {
     var img = photoSrc(car);
     var specs = [car.year, car.fuel, car.transmission, car.km, car.owner].filter(Boolean);
-    var wa = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(
-      "Hello Rehmani Motors, I saved the " + car.name + " (" + price(car.price) + "). Please share more details.");
+    var phone = enquiryPhone(car), direct = phone !== WHATSAPP;
+    var wa = "https://wa.me/" + phone + "?text=" + encodeURIComponent(direct
+      ? "Hello " + (car.dealerName || "Sir") + ", I saved the " + car.name +
+        " (" + price(car.price) + ") listed by " + (car.dealerName || "you") +
+        " via Rehmani Motors website. Please share more details."
+      : "Hello Rehmani Motors, I saved the " + car.name + " (" + price(car.price) +
+        "). Please share more details.");
     return '<article class="car-card saved-card">' +
       '<a class="car-photo saved-photo" href="index.html?car=' + encodeURIComponent(car.id) + '">' +
         (img ? '<img src="' + img + '" alt="' + esc(car.name) + '" loading="lazy">' : "") +

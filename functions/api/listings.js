@@ -156,6 +156,7 @@ function shapeListing(row, statusOverride) {
     serviceHistory: row.service_history || "",
     verified: false,
     dealerType: "dealer",
+    dealerPhone: row.dealer_phone || "",
     photo: photos[0] || null,
     photos,
     videoUrl: "",
@@ -167,7 +168,7 @@ function shapeListing(row, statusOverride) {
 }
 
 const LISTING_SELECT = `
-  SELECT l.*, u.dealership_name AS dealership_name, u.area AS area, u.city AS city
+  SELECT l.*, u.dealership_name AS dealership_name, u.area AS area, u.city AS city, u.mobile AS dealer_phone
   FROM dealer_listings l JOIN users u ON u.id = l.dealer_id`;
 
 export async function onRequestGet({ env, request }) {

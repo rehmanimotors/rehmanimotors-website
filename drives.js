@@ -7,6 +7,15 @@
 // View counts are real stored counts from /api/views, never faked.
 (function () {
   var WHATSAPP = "919833464845";
+  function normPhone(v){var d=String(v||"").replace(/\D/g,"");
+    if(d.length===12&&d.indexOf("91")===0)d=d.slice(2);
+    if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);
+    return /^[6-9]\d{9}$/.test(d)?"91"+d:"";}
+  function enquiryPhone(car){
+    if(car&&car.dealerType&&car.dealerType!=="own"){
+      var p=normPhone(car.dealerPhone); if(p)return p;}
+    return WHATSAPP;}
+
   var feed = document.getElementById("drives-feed");
   var emptyEl = document.getElementById("drives-empty");
   var dotsEl = document.getElementById("drives-dots");
@@ -92,8 +101,16 @@
     return m ? m[1] : "";
   }
   function carFor(d) {
-    var all = (window.CARS || []).concat(window.DEALER_CARS || []);
-    for (var i = 0; i < all.length; i++) if (all[i].id === d.carId) return all[i];
+    var all = (window.CARS || []).concat(window.DEALER_CARS || [],
+      window.RM_DEALER_LISTINGS || []);
+    for (var i = 0; i < all.length; i++) if (all[i].id === d.carId) {
+      var c = all[i];
+      if (!c.name && c.title) c = Object.assign({}, c, {
+        name: [c.title, c.variant].filter(Boolean).join(" "),
+        price: c.priceRupees != null ? c.priceRupees : c.price,
+        dealerType: c.dealerType || (c.verified ? "verified" : "dealer") });
+      return c;
+    }
     return null;
   }
   function viewLabel(id) {
@@ -123,9 +140,15 @@
       .catch(function () {});
   }
   function waLink(d) {
-    return "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(
-      "Hello Rehmani Motors, I saw the " + d.title + " (" + (d.priceLabel || "") + ") on Drives. Please share more details.");
+    var car = carFor(d), phone = enquiryPhone(car), direct = phone !== WHATSAPP;
+    return "https://wa.me/" + phone + "?text=" + encodeURIComponent(direct
+      ? "Hello " + (car.dealerName || "Sir") + ", I saw the " + d.title +
+        " (" + (d.priceLabel || "") + ") listed by " + (car.dealerName || "you") +
+        " on Drives via Rehmani Motors website. Please share more details."
+      : "Hello Rehmani Motors, I saw the " + d.title + " (" + (d.priceLabel || "") +
+        ") on Drives. Please share more details.");
   }
+  function callLink(d) { return "tel:+" + enquiryPhone(carFor(d)); }
   function specsLine(d, car) {
     if (!car) return d.location || "BKC, Mumbai";
     return [car.year, car.fuel, car.transmission, car.km, car.owner, car.location || d.location]
@@ -185,7 +208,7 @@
         (d.carId ? '<button type="button" class="rail-btn fav-btn" data-fav-car="' + esc(d.carId) + '" aria-label="Save this car"><span class="rail-icon">♡</span><span>Save</span></button>' : "") +
         '<button type="button" class="rail-btn" data-open-comments="' + esc(d.id) + '" aria-label="' + esc(t("comments")) + '"><span class="rail-icon rail-icon-badge">' + COMMENT + '<span class="rail-badge" data-comment-count="' + esc(d.id) + '" hidden></span></span><span>' + esc(t("comment")) + '</span></button>' +
         '<a class="rail-btn rail-wa" target="_blank" rel="noopener" href="' + waLink(d) + '" aria-label="WhatsApp enquiry"><span class="rail-icon">' + WA + '</span><span>WhatsApp</span></a>' +
-        '<a class="rail-btn" href="tel:+919833464845" aria-label="Call Rehmani Motors"><span class="rail-icon">' + CALL + '</span><span>Call</span></a>' +
+        '<a class="rail-btn" href="' + callLink(d) + '" aria-label="Call seller"><span class="rail-icon">' + CALL + '</span><span>Call</span></a>' +
         '<a class="rail-btn" href="' + viewCar + '" aria-label="View this car"><span class="rail-icon">' + CAR + '</span><span>View Car</span></a>' +
         '<button type="button" class="rail-btn" data-share="' + esc(d.id) + '" data-title="' + esc(d.title) + '" aria-label="Share this video"><span class="rail-icon">' + SHARE + '</span><span>Share</span></button>' +
       '</div></section>';
@@ -569,7 +592,7 @@
           "</div>" +
           '<div class="drive-desc-actions">' +
             '<a class="drive-desc-btn is-wa" target="_blank" rel="noopener" href="' + waLink(d) + '">' + esc(t("whatsapp")) + "</a>" +
-            '<a class="drive-desc-btn" href="tel:+919833464845">' + esc(t("call")) + "</a>" +
+            '<a class="drive-desc-btn" href="' + callLink(d) + '">' + esc(t("call")) + "</a>" +
             '<a class="drive-desc-btn is-primary" href="' + viewCar + '">' + esc(t("viewFull")) + "</a>" +
           "</div>" +
         "</div>" +

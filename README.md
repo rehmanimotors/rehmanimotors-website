@@ -96,11 +96,20 @@ checks the RC/insurance match the car, then adds one entry to the
 checked, `serviceHistory` is `full`/`partial`/`none`). Push to GitHub and
 the site redeploys. Dealer cards reuse the normal card/modal/view-count
 system, show dealer name + area, a service-history badge, and a
-"Verified Dealer" badge when verified. Enquiries always route to Rehmani
-Motors WhatsApp (9833464845) first.
+"Verified Dealer" badge when verified. **Enquiries go DIRECTLY to the
+dealer** (Zeb, 23 Dec 2026): set `dealerPhone` (10-digit or 91-prefixed)
+on the dealer car and every WhatsApp/Call button (card, detail modal,
+Drives rail + description sheet, dealer directory, map popup/list, Saved
+page) opens the dealer's number with a message naming the car, the dealer
+and "via Rehmani Motors website". Own cars keep Rehmani 9833464845, and a
+dealer car without a valid `dealerPhone` falls back to 9833464845 so no
+link is ever broken. Approved dashboard listings automatically carry the
+dealer account's registered mobile as `dealerPhone` (only the phone is
+exposed in the public `/api/listings` payload).
 
-**Privacy:** RC book, insurance, dealer phone numbers and owner documents
-must never be put in this repo or shown publicly — verification only.
+**Privacy:** RC book, insurance and owner documents must never be put in
+this repo or shown publicly — verification only. The dealer contact number
+is used solely for direct buyer enquiries.
 
 ## Drives (car videos), location and service history
 
@@ -203,7 +212,7 @@ in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents neve
   numbered pin per dealer+area, a synced dealer list below, and a
   **Near me** button that centres on the visitor and sorts dealers by
   distance. Pin/list actions: View Cars (filters the grid), Directions
-  (Google Maps), WhatsApp enquiry to Rehmani Motors. If the map cannot
+  (Google Maps), WhatsApp/Call enquiry direct to that dealer (fallback Rehmani Motors). If the map cannot
   load, the dealer list still works.
 - Pin coordinates: set optional `dealerLat` / `dealerLng` on a car entry
   in `cars.js` for an exact dealer pin (works for dealers anywhere in

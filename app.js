@@ -4,6 +4,23 @@
 // /api/views function cookie + a localStorage guard here).
 (function () {
   var WHATSAPP = "919833464845";
+  // Dealer enquiries go DIRECTLY to the dealer (Zeb, 23 Dec 2026) when the
+  // car carries a valid dealerPhone; own cars and dealer cars without a
+  // phone fall back to Rehmani Motors 9833464845.
+  function normPhone(v){
+    var d=String(v||"").replace(/\D/g,"");
+    if(d.length===12&&d.indexOf("91")===0)d=d.slice(2);
+    if(d.length===11&&d.charAt(0)==="0")d=d.slice(1);
+    return /^[6-9]\d{9}$/.test(d)?"91"+d:"";
+  }
+  function enquiryPhone(car){
+    if(car&&car.dealerType&&car.dealerType!=="own"){
+      var p=normPhone(car.dealerPhone); if(p)return p;
+    }
+    return WHATSAPP;
+  }
+  function callLink(car){return "tel:+"+enquiryPhone(car);}
+
   var grid = document.getElementById("car-grid");
   var countEl = document.getElementById("result-count");
   var emptyEl = document.getElementById("empty-note");
@@ -19,7 +36,7 @@
   // Main UI labels only; car data stays in English. Persisted in localStorage.
   var I18N = {
     en: { navCars:"Cars", navDrives:"Drives", navDealers:"Dealers", navBuy:"Buy",
-      navSell:"Sell Your Car", tabSell:"Sell", whatsapp:"WhatsApp",
+      navSell:"Sell Your Car", tabSell:"Sell", whatsapp:"WhatsApp", call:"कॉल", call:"कॉल", call:"Call",
       forDealers:"For Dealers", signIn:"Sign In",
       lowBudget:"Low Budget Cars · Under ₹3.5 Lakh",
       searchPh:"Search car — e.g. 2016 i20 petrol manual",
@@ -40,7 +57,7 @@
       mapUnavailable:"Map could not load — dealer list is below.",
       yourLocation:"You are here", mapNearSorted:"Nearest dealers first" },
     hi: { navCars:"कारें", navDrives:"ड्राइव्स", navDealers:"डीलर", navBuy:"खरीदें",
-      navSell:"कार बेचें", tabSell:"बेचें", whatsapp:"WhatsApp",
+      navSell:"कार बेचें", tabSell:"बेचें", whatsapp:"WhatsApp", call:"कॉल", call:"कॉल", call:"Call",
       forDealers:"डीलरों के लिए", signIn:"साइन इन",
       lowBudget:"कम बजट कारें · ₹3.5 लाख से कम",
       searchPh:"कार खोजें — जैसे 2016 i20 पेट्रोल मैनुअल",
@@ -61,7 +78,7 @@
       mapUnavailable:"मैप लोड नहीं हुआ — डीलर सूची नीचे है।",
       yourLocation:"आप यहाँ हैं", mapNearSorted:"सबसे पास के डीलर पहले" },
     mr: { navCars:"गाड्या", navDrives:"ड्राइव्ह्स", navDealers:"डीलर", navBuy:"खरेदी",
-      navSell:"गाडी विका", tabSell:"विका", whatsapp:"WhatsApp",
+      navSell:"गाडी विका", tabSell:"विका", whatsapp:"WhatsApp", call:"कॉल", call:"कॉल", call:"Call",
       forDealers:"डीलर्ससाठी", signIn:"साइन इन",
       lowBudget:"कमी बजेट गाड्या · ₹3.5 लाखांखाली",
       searchPh:"गाडी शोधा — उदा. 2016 i20 पेट्रोल मॅन्युअल",
@@ -257,6 +274,7 @@
       dealerName: d.dealerName || "",
       dealerArea: d.dealerArea || "",
       dealerType: d.dealerType || (d.verified === true ? "verified" : "dealer"),
+      dealerPhone: d.dealerPhone || "",
       dealerLat: d.dealerLat != null ? d.dealerLat : d.lat,
       dealerLng: d.dealerLng != null ? d.dealerLng : d.lng,
       serviceHistory: d.serviceHistory || "",
@@ -649,13 +667,16 @@
   }
 
   function waLink(car) {
-    var text = encodeURIComponent(
-      "Hello Rehmani Motors, I am interested in the " + title(car) +
-      " (" + formatPrice(car.price) + ")" +
-      (car.isDealer && car.dealerName ? " listed by " + car.dealerName : "") +
-      ". Please share more details."
-    );
-    return "https://wa.me/" + WHATSAPP + "?text=" + text;
+    var direct = enquiryPhone(car) !== WHATSAPP;
+    var text = encodeURIComponent(direct
+      ? "Hello " + (car.dealerName || "Sir") + ", I am interested in the " +
+        title(car) + " (" + formatPrice(car.price) + ") listed by " +
+        (car.dealerName || "you") + " via Rehmani Motors website. Please share more details."
+      : "Hello Rehmani Motors, I am interested in the " + title(car) +
+        " (" + formatPrice(car.price) + ")" +
+        (car.isDealer && car.dealerName ? " listed by " + car.dealerName : "") +
+        ". Please share more details.");
+    return "https://wa.me/" + enquiryPhone(car) + "?text=" + text;
   }
 
   // In-card photo gallery state, kept across re-renders.
@@ -1192,10 +1213,11 @@
       if (!groups[key]) {
         groups[key] = { key: key, name: car.dealerName || "Rehmani Motors",
           area: car.dealerArea || car.location || "", kind: dealerKind(car),
-          count: 0, isOwn: dealerKind(car) === "own" };
+          count: 0, isOwn: dealerKind(car) === "own", phone: "" };
         order.push(key);
       }
       groups[key].count++;
+      if (!groups[key].phone) groups[key].phone = normPhone(car.dealerPhone);
     });
     order.sort(function (a, b) {
       return (groups[b].isOwn ? 1 : 0) - (groups[a].isOwn ? 1 : 0);
@@ -1217,6 +1239,10 @@
           esc(key) + '" data-dealer-name="' + esc(g.name) +
           '" data-dealer-own="' + (g.isOwn ? "1" : "0") + '">' +
           esc(t("viewCars")) + " →</button>" +
+        '<a class="btn btn-wa" target="_blank" rel="noopener" href="' +
+          dealerWaUrl(g) + '">' + esc(t("whatsapp")) + "</a>" +
+        '<a class="btn btn-call" href="' + dealerCallUrl(g) + '">' +
+          esc(t("call") || "Call") + "</a>" +
         "</article>";
     }).join("");
     renderDealerMap();
@@ -1239,12 +1265,13 @@
       if (!groups[key]) {
         groups[key] = { key: key, dealerKey: carDealerKey(car),
           name: car.dealerName || "Rehmani Motors", area: area,
-          kind: dealerKind(car), count: 0,
+          kind: dealerKind(car), count: 0, phone: "",
           isOwn: dealerKind(car) === "own", coords: null, distanceKm: null };
         order.push(key);
       }
       var g = groups[key];
       g.count++;
+      if (!g.phone) g.phone = normPhone(car.dealerPhone);
       var c = carCoords(car);
       if (c && (!g.coords || c.exact)) g.coords = c;
     });
@@ -1273,9 +1300,15 @@
     return "https://www.google.com/maps/dir/?api=1&destination=" + dest;
   }
   function dealerWaUrl(g) {
-    return "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(
-      "Hello Rehmani Motors, I want details of cars at " + g.name +
-      (g.area ? " (" + g.area + ")" : "") + ".");
+    var direct = !g.isOwn && normPhone(g.phone);
+    return "https://wa.me/" + (direct || WHATSAPP) + "?text=" + encodeURIComponent(direct
+      ? "Hello " + g.name + ", I want details of your cars" +
+        (g.area ? " (" + g.area + ")" : "") + " via Rehmani Motors website."
+      : "Hello Rehmani Motors, I want details of cars at " + g.name +
+        (g.area ? " (" + g.area + ")" : "") + ".");
+  }
+  function dealerCallUrl(g) {
+    return "tel:+" + ((!g.isOwn && normPhone(g.phone)) || WHATSAPP);
   }
   function dealerKindBadge(g) {
     return '<span class="dealer-kind kind-' + g.kind + '">' +
@@ -1312,6 +1345,8 @@
             dealerDirectionsUrl(g) + '">' + esc(t("directions")) + "</a>" +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' +
             dealerWaUrl(g) + '">' + esc(t("whatsapp")) + "</a>" +
+          '<a class="btn btn-call" href="' + dealerCallUrl(g) + '">' +
+            esc(t("call") || "Call") + "</a>" +
         "</div></article>";
     }).join("");
     refreshDealerMarkers(groups);
@@ -1335,6 +1370,8 @@
           dealerDirectionsUrl(g) + '">' + esc(t("directions")) + "</a>" +
         '<a class="btn btn-wa" target="_blank" rel="noopener" href="' +
           dealerWaUrl(g) + '">' + esc(t("whatsapp")) + "</a>" +
+        '<a class="btn btn-call" href="' + dealerCallUrl(g) + '">' +
+          esc(t("call") || "Call") + "</a>" +
       "</div></div>";
   }
 
@@ -1599,8 +1636,10 @@
       '<p class="showroom-area">' + PIN + "<span>" +
         esc(locationText({ location: car.dealerArea || car.location })) + "</span></p>" +
       (dealerKind(car) !== "own"
-        ? '<p class="showroom-note">Enquiries come to Rehmani Motors first — ' +
-          "we connect you with the dealer.</p>"
+        ? '<p class="showroom-note">' + (enquiryPhone(car) !== WHATSAPP
+            ? "Enquiry seedha dealer ko jayegi — WhatsApp/Call direct " +
+              esc(car.dealerName || "dealer") + " ko lagega."
+            : "Enquiries come to Rehmani Motors — we connect you with the dealer.") + "</p>"
         : '<p class="showroom-note">Visit us at BKC for inspection and a test drive.</p>') +
       "</div>";
   }
@@ -1646,13 +1685,15 @@
         (highlights ? '<ul class="car-highlights">' + highlights + "</ul>" : "") +
         videoHtml(car) +
         locationHtml(car, car.isDealer
-          ? " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer."
+          ? (enquiryPhone(car) !== WHATSAPP
+              ? " — WhatsApp/Call par enquiry seedha dealer ko jayegi."
+              : " — enquire on WhatsApp and Rehmani Motors will connect you with the dealer.")
           : " — visit us for inspection and a test drive.") +
         emiHtml(car) +
         otherCarsHtml(car) +
         '<div class="car-actions modal-actions">' +
           '<a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(car) + '">WhatsApp Enquiry</a>' +
-          '<a class="btn btn-call" href="tel:+919833464845">Call Now</a>' +
+          '<a class="btn btn-call" href="'+callLink(car)+'">Call Now</a>' +
           favBtn(car, "modal-fav") +
           '<button type="button" class="share-btn modal-share" data-share-car="' +
             esc(car.id) + '" aria-label="Share ' + esc(title(car)) + '">' +

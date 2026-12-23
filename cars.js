@@ -18,6 +18,9 @@
 // "dealerType": "own" (Rehmani Motors' own car), "verified" (partner dealer
 // whose RC + insurance were checked) or "dealer" (partner dealer, not yet
 // verified). Own cars are always "own".
+// "dealerPhone" (dealer cars only): dealer's 10-digit (or 91-prefixed)
+// WhatsApp/Call number. Enquiry goes DIRECTLY to the dealer (Zeb,
+// 23 Dec 2026); without it, enquiry falls back to Rehmani 9833464845.
 // Only fill fields you are sure about — empty fields are simply not shown on the website.
 window.CARS = [
   {
@@ -248,15 +251,19 @@ window.CARS = [
 //      car details (verification only) and adds ONE entry below.
 //   3. Push to GitHub; the website redeploys automatically.
 //
-// PRIVACY RULE: RC book, insurance, dealer phone number and any owner
-// documents must NEVER be added to this file or shown on the public site.
-// Only the dealer name + area are shown publicly. All enquiries route to
-// Rehmani Motors WhatsApp (9833464845) first.
+// PRIVACY RULE: RC book, insurance and any owner documents must NEVER be
+// added to this file or shown on the public site — verification only.
+// Dealer name + area are shown publicly, and dealerPhone is used ONLY so
+// WhatsApp/Call enquiries go DIRECTLY to the dealer (message says "via
+// Rehmani Motors website"). No dealerPhone => fallback Rehmani 9833464845.
 //
 // Fields for each dealer car:
 //   id             slug prefixed "dealer-" (e.g. "dealer-creta-sx-andheri")
 //   dealerName     public dealer/shop name
 //   dealerArea     public area (e.g. "Andheri West, Mumbai")
+//   dealerPhone    dealer's WhatsApp/Call number, 10-digit or 91-prefixed
+//                  (e.g. "9876543210") — enquiry direct to dealer; omit
+//                  only if unknown (then enquiry goes to Rehmani Motors)
 //   dealerLat/Lng  optional exact dealer coordinates for the map pin
 //                  (e.g. dealerLat: 19.113, dealerLng: 72.869); if omitted
 //                  the pin uses the approximate area centre
@@ -282,7 +289,7 @@ window.CARS = [
 //   photo          image URL or data URI, or null for a placeholder
 //   videoUrl       walkaround video URL (YouTube/Instagram/MP4), or "" —
 //                  dealer sends the video file to Zeb, Muse links it here
-//   description    short public description (no phone numbers/documents)
+//   description    short public description (no documents)
 //   status         "available" or "sold" (sold cars are hidden)
 window.DEALER_CARS = [];
 
