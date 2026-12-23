@@ -376,7 +376,8 @@
       .join("");
     var specs = specsHtml(car);
     modalBody.innerHTML =
-      '<div class="modal-photo">' + photoHtml(car, "") +
+      '<div class="modal-photo" data-zoom-car="' + esc(car.id) + '">' + photoHtml(car, "") +
+        (photoSrc(car) ? '<span class="zoom-hint">⤢ Tap photo to zoom</span>' : "") +
         '<span class="car-badge">Available</span>' + verifiedBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</div>" +
@@ -413,6 +414,272 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
+  // ---- Fullscreen photo viewer (lightbox) with zoom ----
+  // Tap the main photo in the detail modal: complete picture on black,
+  // pinch / double-tap / wheel / +/- buttons to zoom, drag to pan,
+  // swipe or arrows to move through all photos of the car.
+  var lb = null; // { el, img, imgs, index, car, scale, tx, ty, pointers, ... }
+
+  function lbClamp() {
+    if (!lb) return;
+    var w = lb.img.offsetWidth, h = lb.img.offsetHeight;
+    var maxX = Math.max(0, (w * lb.scale - window.innerWidth) / 2);
+    var maxY = Math.max(0, (h * lb.scale - window.innerHeight) / 2);
+    lb.tx = Math.max(-maxX, Math.min(maxX, lb.tx));
+    lb.ty = Math.max(-maxY, Math.min(maxY, lb.ty));
+    if (lb.scale <= 1) { lb.tx = 0; lb.ty = 0; }
+  }
+
+  function lbApply(animate) {
+    if (!lb) return;
+    lbClamp();
+    lb.img.style.transition = animate ? "transform .22s ease" : "none";
+    lb.img.style.transform =
+      "translate(" + lb.tx + "px," + lb.ty + "px) scale(" + lb.scale + ")";
+    lb.el.classList.toggle("lb-zoomed", lb.scale > 1.01);
+  }
+
+  function lbResetZoom(animate) {
+    lb.scale = 1; lb.tx = 0; lb.ty = 0;
+    lbApply(animate);
+  }
+
+  // Zoom to newScale keeping the screen point (px,py) fixed over the photo.
+  function lbZoomAt(newScale, px, py, animate) {
+    newScale = Math.max(1, Math.min(4, newScale));
+    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+    var pX = px - cx, pY = py - cy;
+    var ratio = newScale / lb.scale;
+    lb.tx = pX - (pX - lb.tx) * ratio;
+    lb.ty = pY - (pY - lb.ty) * ratio;
+    lb.scale = newScale;
+    lbApply(animate);
+  }
+
+  function lbSyncModal() {
+    var main = modalBody.querySelector(".modal-photo img");
+    if (main && lb.imgs[lb.index]) main.src = lb.imgs[lb.index];
+    var strip = modalBody.querySelector(".modal-gallery");
+    if (strip) {
+      strip.querySelectorAll(".gallery-thumb").forEach(function (t, i) {
+        t.classList.toggle("active", i === lb.index);
+        if (i === lb.index && t.scrollIntoView) {
+          t.scrollIntoView({ block: "nearest", inline: "center" });
+        }
+      });
+    }
+  }
+
+  function lbShow(index) {
+    lb.index = Math.max(0, Math.min(lb.imgs.length - 1, index));
+    lb.img.src = lb.imgs[lb.index];
+    lb.counter.textContent = (lb.index + 1) + " / " + lb.imgs.length;
+    lb.prev.hidden = lb.index <= 0;
+    lb.next.hidden = lb.index >= lb.imgs.length - 1;
+    lbResetZoom(false);
+    lbSyncModal();
+  }
+
+  function lbNav(dir) {
+    var next = lb.index + dir;
+    if (next < 0 || next >= lb.imgs.length) { lbApply(true); return; }
+    lbShow(next);
+  }
+
+  function closeLightbox() {
+    if (!lb) return;
+    lbSyncModal();
+    lb.el.remove();
+    document.body.classList.remove("lightbox-open");
+    var focusBack = lb.focusBack;
+    lb = null;
+    if (focusBack && focusBack.focus) focusBack.focus();
+  }
+
+  function openLightbox(car, imgs, index) {
+    if (lb) closeLightbox();
+    var el = document.createElement("div");
+    el.className = "lightbox";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", "Photos of " + title(car));
+    el.innerHTML =
+      '<div class="lb-stage"><img class="lb-img" alt="' + esc(title(car)) + '" draggable="false"></div>' +
+      '<div class="lb-top">' +
+        '<span class="lb-caption">' + esc(title(car)) + "</span>" +
+        '<span class="lb-counter"></span>' +
+        '<button type="button" class="lb-btn lb-close" aria-label="Close photo viewer">✕</button>' +
+      "</div>" +
+      '<button type="button" class="lb-btn lb-prev" aria-label="Previous photo">‹</button>' +
+      '<button type="button" class="lb-btn lb-next" aria-label="Next photo">›</button>' +
+      '<div class="lb-zoomctl">' +
+        '<button type="button" class="lb-btn lb-zoomout" aria-label="Zoom out">−</button>' +
+        '<button type="button" class="lb-btn lb-zoomin" aria-label="Zoom in">+</button>' +
+      "</div>" +
+      '<p class="lb-hint">Pinch or double-tap to zoom • Swipe for more photos</p>';
+    document.body.appendChild(el);
+    document.body.classList.add("lightbox-open");
+
+    lb = {
+      el: el,
+      stage: el.querySelector(".lb-stage"),
+      img: el.querySelector(".lb-img"),
+      counter: el.querySelector(".lb-counter"),
+      prev: el.querySelector(".lb-prev"),
+      next: el.querySelector(".lb-next"),
+      car: car,
+      imgs: imgs.slice(),
+      index: index || 0,
+      scale: 1, tx: 0, ty: 0,
+      pointers: {},
+      pinchDist: 0,
+      drag: null,
+      lastTap: 0,
+      focusBack: document.activeElement,
+    };
+    lbShow(lb.index);
+    el.querySelector(".lb-close").focus();
+
+    el.querySelector(".lb-close").addEventListener("click", closeLightbox);
+    lb.prev.addEventListener("click", function () { lbNav(-1); });
+    lb.next.addEventListener("click", function () { lbNav(1); });
+    el.querySelector(".lb-zoomin").addEventListener("click", function () {
+      lbZoomAt(lb.scale * 1.5, window.innerWidth / 2, window.innerHeight / 2, true);
+    });
+    el.querySelector(".lb-zoomout").addEventListener("click", function () {
+      lbZoomAt(lb.scale / 1.5, window.innerWidth / 2, window.innerHeight / 2, true);
+    });
+
+    var stage = lb.stage;
+    stage.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      lbZoomAt(lb.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY, false);
+    }, { passive: false });
+
+    stage.addEventListener("pointerdown", function (e) {
+      stage.setPointerCapture(e.pointerId);
+      lb.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var pts = Object.keys(lb.pointers);
+      if (pts.length === 2) {
+        var a = lb.pointers[pts[0]], b = lb.pointers[pts[1]];
+        lb.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        lb.drag = null;
+      } else if (pts.length === 1) {
+        lb.drag = {
+          startX: e.clientX, startY: e.clientY,
+          tx: lb.tx, ty: lb.ty, moved: false,
+          time: Date.now(), target: e.target,
+        };
+      }
+    });
+
+    stage.addEventListener("pointermove", function (e) {
+      if (!lb.pointers[e.pointerId]) return;
+      lb.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var pts = Object.keys(lb.pointers);
+      if (pts.length === 2) {
+        var a = lb.pointers[pts[0]], b = lb.pointers[pts[1]];
+        var dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (lb.pinchDist > 0) {
+          lbZoomAt(lb.scale * (dist / lb.pinchDist),
+            (a.x + b.x) / 2, (a.y + b.y) / 2, false);
+        }
+        lb.pinchDist = dist;
+        return;
+      }
+      if (!lb.drag) return;
+      var dx = e.clientX - lb.drag.startX;
+      var dy = e.clientY - lb.drag.startY;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) lb.drag.moved = true;
+      if (!lb.drag.moved) return;
+      if (lb.scale > 1.01) {
+        lb.tx = lb.drag.tx + dx;
+        lb.ty = lb.drag.ty + dy;
+        lbApply(false);
+      } else {
+        // Swipe feedback while not zoomed.
+        lb.img.style.transition = "none";
+        lb.img.style.transform = "translate(" + dx * 0.55 + "px,0) scale(1)";
+      }
+    });
+
+    function pointerEnd(e) {
+      var wasPinching = Object.keys(lb.pointers).length === 2;
+      delete lb.pointers[e.pointerId];
+      if (wasPinching) {
+        lb.pinchDist = 0;
+        lb.drag = null;
+        if (lb.scale < 1.05) lbResetZoom(true);
+        return;
+      }
+      if (!lb.drag) return;
+      var drag = lb.drag;
+      lb.drag = null;
+      var dx = e.clientX - drag.startX;
+      var dy = e.clientY - drag.startY;
+      if (drag.moved) {
+        if (lb.scale <= 1.01) {
+          if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            lbNav(dx < 0 ? 1 : -1);
+          } else {
+            lbApply(true);
+          }
+        }
+        return;
+      }
+      // A tap (no drag).
+      if (Date.now() - drag.time > 400) return;
+      var now = Date.now();
+      if (now - lb.lastTap < 320) {
+        lb.lastTap = 0;
+        if (lb.scale > 1.01) lbResetZoom(true);
+        else lbZoomAt(2.5, e.clientX, e.clientY, true);
+        return;
+      }
+      lb.lastTap = now;
+      // Single tap on the black backdrop (not the photo) closes,
+      // after a short wait so a double-tap can still zoom.
+      if (drag.target === stage && lb.scale <= 1.01) {
+        var tapAt = now;
+        setTimeout(function () {
+          if (lb && lb.lastTap === tapAt) closeLightbox();
+        }, 330);
+      }
+    }
+    stage.addEventListener("pointerup", pointerEnd);
+    stage.addEventListener("pointercancel", pointerEnd);
+
+    // If the full gallery is still loading, add the rest when it arrives.
+    if (!car.isDealer && !galleryLoaded[car.id]) {
+      loadGallery(car, function (galleryImgs) {
+        if (!lb || lb.car.id !== car.id) return;
+        var hero = photoSrc(car);
+        var all = (hero ? [hero] : []).concat(galleryImgs);
+        if (all.length > lb.imgs.length) {
+          lb.imgs = all;
+          lbShow(lb.index);
+        }
+      });
+    }
+  }
+
+  function openPhotoViewer(carId) {
+    var car = allCars().find(function (c) { return c.id === carId; });
+    if (!car) return;
+    var strip = modalBody.querySelector(".modal-gallery");
+    var main = modalBody.querySelector(".modal-photo img");
+    if (!main) return;
+    var imgs, index = 0;
+    if (strip && strip._imgs && strip._imgs.length) {
+      imgs = strip._imgs;
+      var active = strip.querySelector(".gallery-thumb.active");
+      if (active) index = Number(active.getAttribute("data-gallery-src")) || 0;
+    } else {
+      imgs = [main.src];
+    }
+    openLightbox(car, imgs, index);
+  }
+
   document.addEventListener("click", function (e) {
     var thumb = e.target.closest("[data-gallery-src]");
     if (thumb) {
@@ -426,11 +693,27 @@
       }
       return;
     }
+    var zoomPhoto = e.target.closest("[data-zoom-car]");
+    if (zoomPhoto && e.target.closest(".modal-photo img, .zoom-hint")) {
+      openPhotoViewer(zoomPhoto.getAttribute("data-zoom-car"));
+      return;
+    }
     var opener = e.target.closest("[data-open-car]");
     if (opener) { openCar(opener.getAttribute("data-open-car")); return; }
     if (e.target.closest("[data-close-modal]")) closeCar();
   });
   document.addEventListener("keydown", function (e) {
+    if (lb) {
+      if (e.key === "Escape") closeLightbox();
+      else if (e.key === "ArrowRight") lbNav(1);
+      else if (e.key === "ArrowLeft") lbNav(-1);
+      else if (e.key === "+" || e.key === "=") {
+        lbZoomAt(lb.scale * 1.5, window.innerWidth / 2, window.innerHeight / 2, true);
+      } else if (e.key === "-") {
+        lbZoomAt(lb.scale / 1.5, window.innerWidth / 2, window.innerHeight / 2, true);
+      }
+      return;
+    }
     if (e.key === "Escape") closeCar();
   });
 
