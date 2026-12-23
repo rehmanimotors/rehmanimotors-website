@@ -55,7 +55,7 @@ window.CARS = [
     location: "BKC, Mumbai",
     photo: "bmw",
     videoUrl: "https://youtube.com/shorts/uf3wXKBWDhQ",
-    serviceHistory: "",
+    serviceHistory: "none",
     highlights: ["M3 body kit", "Sunroof", "Re-passing till 2031"],
     seats: 5, bodyType: "Luxury", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
@@ -90,7 +90,7 @@ window.CARS = [
     color: "Red",
     location: "BKC, Mumbai",
     photo: "i20",
-    videoUrl: "",
+    videoUrl: "https://www.instagram.com/reel/DfzhevtzKVe/",
     serviceHistory: "full",
     highlights: ["Complete service history", "Full insurance"],
     seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
@@ -144,8 +144,8 @@ window.CARS = [
     color: "White",
     location: "BKC, Mumbai",
     photo: "ecosport",
-    videoUrl: "",
-    serviceHistory: "",
+    videoUrl: "https://www.instagram.com/reel/Dg7s0dvhxK9/",
+    serviceHistory: "full",
     highlights: ["Brand-new tyres"],
     seats: 5, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
@@ -162,8 +162,8 @@ window.CARS = [
     color: "Prime Blue",
     location: "BKC, Mumbai",
     photo: "ertiga",
-    videoUrl: "",
-    serviceHistory: "",
+    videoUrl: "https://www.instagram.com/reel/Dg4w-YUObFf/",
+    serviceHistory: "full",
     highlights: ["Company-fitted CNG", "7-seater", "Comprehensive insurance till Jun 2027"],
     seats: 7, bodyType: "MUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
@@ -180,8 +180,8 @@ window.CARS = [
     color: "Black",
     location: "Vidyavihar, Mumbai",
     photo: "thar",
-    videoUrl: "",
-    serviceHistory: "",
+    videoUrl: "https://www.instagram.com/reel/DgkvsmZNhe2/",
+    serviceHistory: "full",
     highlights: ["Top variant LX 4x4", "Both keys available"],
     seats: 4, bodyType: "SUV", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
@@ -198,8 +198,8 @@ window.CARS = [
     color: "White",
     location: "BKC, Mumbai",
     photo: "mercedes",
-    videoUrl: "",
-    serviceHistory: "",
+    videoUrl: "https://www.instagram.com/reel/DeMQNm_OAGN/",
+    serviceHistory: "none",
     highlights: ["Full insurance", "Luxury sedan"],
     seats: 5, bodyType: "Luxury", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   },
@@ -216,7 +216,7 @@ window.CARS = [
     color: "Blue",
     location: "BKC, Mumbai",
     photo: "baleno",
-    videoUrl: "",
+    videoUrl: "https://www.instagram.com/reel/DZfeG11KVx0/",
     serviceHistory: "full",
     highlights: ["Complete service record", "Full insurance"],
     seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
@@ -375,5 +375,66 @@ window.DRIVES = [
     priceLabel: "₹1,49,000",
     location: "BKC, Mumbai",
     sold: false
+  },
+  {
+    id: "drives-elite-i20-sportz",
+    title: "2016 Hyundai Elite i20 Sportz",
+    carId: "elite-i20-sportz",
+    videoUrl: "https://www.instagram.com/reel/DfzhevtzKVe/",
+    poster: "i20",
+    priceLabel: "₹3,35,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-ecosport-trend-plus-tdi",
+    title: "2021 Ford EcoSport Trend Plus TDI",
+    carId: "ecosport-trend-plus-tdi",
+    videoUrl: "https://www.instagram.com/reel/Dg7s0dvhxK9/",
+    poster: "ecosport",
+    priceLabel: "₹6,35,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-ertiga-vxi-cng",
+    title: "2021 Maruti Ertiga VXi Company CNG",
+    carId: "ertiga-vxi-cng",
+    videoUrl: "https://www.instagram.com/reel/Dg4w-YUObFf/",
+    poster: "ertiga",
+    priceLabel: "₹8,48,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-thar-lx-4x4",
+    title: "2023 Mahindra Thar LX 4x4",
+    carId: "thar-lx-4x4",
+    videoUrl: "https://www.instagram.com/reel/DgkvsmZNhe2/",
+    poster: "thar",
+    priceLabel: "₹13,25,000",
+    location: "Vidyavihar, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-mercedes-c220d",
+    title: "2016 Mercedes-Benz C-Class C220d",
+    carId: "mercedes-c220d",
+    videoUrl: "https://www.instagram.com/reel/DeMQNm_OAGN/",
+    poster: "mercedes",
+    priceLabel: "₹13,90,000",
+    location: "BKC, Mumbai",
+    sold: false
+  },
+  {
+    id: "drives-baleno-zeta",
+    title: "2017 Maruti Baleno Zeta",
+    carId: "baleno-zeta",
+    videoUrl: "https://www.instagram.com/reel/DZfeG11KVx0/",
+    poster: "baleno",
+    priceLabel: "₹4,15,000",
+    location: "BKC, Mumbai",
+    sold: false
   }
+
 ];
