@@ -1013,15 +1013,10 @@
     });
   }
 
+  // No language toggle: hi-IN recognition understands Hindi, Hinglish and
+  // English car terms, and the matcher handles Devanagari + Roman script,
+  // so customers just speak in whichever language they like.
   var voiceLang = "hi-IN";
-  document.querySelectorAll("[data-voice-lang]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      voiceLang = btn.getAttribute("data-voice-lang");
-      document.querySelectorAll("[data-voice-lang]").forEach(function (b) {
-        b.classList.toggle("active", b === btn);
-      });
-    });
-  });
 
   var recognition = null;
   var listening = false;
@@ -1051,9 +1046,7 @@
       recognition.maxAlternatives = 1;
       recognition.onstart = function () {
         setListening(true);
-        voiceMsg(voiceLang === "hi-IN"
-          ? "Sun raha hu… boliye, jaise: 2016 i20 petrol manual"
-          : "Listening… say e.g. 2016 i20 petrol manual");
+        voiceMsg("Sun raha hu… Hindi ya English me boliye, jaise: 2016 i20 petrol manual");
       };
       recognition.onresult = function (e) {
         var transcript = "";
