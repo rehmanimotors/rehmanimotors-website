@@ -10,6 +10,11 @@
   var budgetSel = document.getElementById("filter-budget");
   var fuelSel = document.getElementById("filter-fuel");
   var sortSel = document.getElementById("filter-sort");
+  var searchInput = document.getElementById("car-search");
+  var searchClear = document.getElementById("search-clear");
+  var voiceBtn = document.getElementById("voice-btn");
+  var voiceStatus = document.getElementById("voice-status");
+  var searchQuery = "";
   var views = {}; // carId -> real stored count from /api/views
 
   var EYE =
@@ -267,12 +272,241 @@
     }
   }
 
+  // ---- Search (typed + voice, Hindi/Hinglish/English) ----
+  // SEARCH-MATCHER-START (pure functions, unit-tested in node)
+  var SEARCH_FILLER = {
+    car:1, cars:1, gaadi:1, gadi:1, chahiye:1, chahie:1, mujhe:1, dikhao:1,
+    dikha:1, show:1, me:1, please:1, hai:1, hain:1, ka:1, ki:1, ke:1, ko:1,
+    ek:1, a:1, an:1, the:1, for:1, with:1, wala:1, wali:1, mein:1, mai:1,
+    search:1, find:1, looking:1, want:1, need:1, buy:1, kharidni:1, leni:1,
+    available:1, koi:1, kuch:1, batao:1, price:1, rate:1, budget:1
+  };
+  var SEARCH_NUMWORDS = {
+    one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9,
+    ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15,
+    sixteen:16, seventeen:17, eighteen:18, nineteen:19, twenty:20,
+    ek:1, do:2, teen:3, char:4, chaar:4, paanch:5, panch:5, chhe:6, chhah:6,
+    saat:7, aath:8, nau:9, dus:10, das:10, gyarah:11, baarah:12, barah:12,
+    terah:13, chaudah:14, pandrah:15, solah:16, satrah:17, atharah:18,
+    unnees:19, bees:20, ikkees:21, baees:22, teees:23
+  };
+  var SEARCH_DEVANAGARI = {
+    "पेट्रोल":"petrol", "डीजल":"diesel", "डिजल":"diesel", "सीएनजी":"cng",
+    "मैनुअल":"manual", "ऑटोमैटिक":"automatic", "ऑटोमेटिक":"automatic",
+    "लाख":"lakh", "अंदर":"andar", "नीचे":"neeche", "ऊपर":"upar",
+    "गाड़ी":"gaadi", "गाडी":"gaadi", "कार":"car", "चाहिए":"chahiye",
+    "दिखाओ":"dikhao", "मुझे":"mujhe", "है":"hai", "का":"ka", "की":"ki",
+    "के":"ke", "से":"se", "तक":"tak", "में":"mein",
+    "एक":"ek", "दो":"do", "तीन":"teen", "चार":"char", "पांच":"paanch",
+    "पाँच":"paanch", "छह":"chhe", "सात":"saat", "आठ":"aath", "नौ":"nau",
+    "दस":"dus", "ग्यारह":"gyarah", "बारह":"baarah", "तेरह":"terah",
+    "चौदह":"chaudah", "पंद्रह":"pandrah", "सोलह":"solah", "सत्रह":"satrah",
+    "अठारह":"atharah", "उन्नीस":"unnees", "बीस":"bees", "हज़ार":"hazaar",
+    "हजार":"hazaar", "आई":"i", "ट्वेंटी":"twenty", "ट्वेन्टी":"twenty",
+    "फॉर्च्यूनर":"fortuner", "फॉर्चूनर":"fortuner", "क्विड":"kwid",
+    "बलेनो":"baleno", "ब्रेज़ा":"brezza", "ब्रेजा":"brezza", "थार":"thar",
+    "अर्टिगा":"ertiga", "इकोस्पोर्ट":"ecosport", "ऑक्टेविया":"octavia",
+    "मर्सिडीज":"mercedes", "मर्सिडीज़":"mercedes", "हुंडई":"hyundai",
+    "हुंडे":"hyundai", "मारुति":"maruti", "टोयोटा":"toyota",
+    "महिंद्रा":"mahindra", "रेनो":"renault", "फोर्ड":"ford", "स्कोडा":"skoda",
+    "सफेद":"white", "काला":"black", "काली":"black", "लाल":"red",
+    "नीला":"blue", "नीली":"blue", "नारंगी":"orange"
+  };
+
+  function normalizeSearchText(raw) {
+    var s = " " + String(raw || "").toLowerCase() + " ";
+    Object.keys(SEARCH_DEVANAGARI).forEach(function (k) {
+      s = s.split(k).join(" " + SEARCH_DEVANAGARI[k] + " ");
+    });
+    s = s.replace(/₹/g, " rs ")
+      .replace(/(\d),(\d)/g, "$1$2").replace(/(\d),(\d)/g, "$1$2")
+      .replace(/[^a-z0-9.\- ]+/g, " ")
+      .replace(/\bi\s*[- ]?\s*20\b/g, " i20 ")
+      .replace(/\bi\s+twenty\b/g, " i20 ")
+      .replace(/\b4\s*x\s*4\b/g, " 4x4 ")
+      .replace(/\s+/g, " ").trim();
+    return s;
+  }
+
+  // "two thousand sixteen" / "do hazaar solah" / "twenty sixteen" -> 2016
+  function spokenYears(s) {
+    function num(w) {
+      if (/^\d+$/.test(w)) return Number(w);
+      return SEARCH_NUMWORDS[w] || null;
+    }
+    s = s.replace(/\b(two|do)\s+(thousand|hazaar|hazar)\s+([a-z]+|\d+)\b/g,
+      function (m, a, b, c) {
+        var n = num(c);
+        return n !== null && n < 100 ? " " + (2000 + n) + " " : m;
+      });
+    s = s.replace(/\btwenty\s+([a-z]+)\b/g, function (m, c) {
+      var n = SEARCH_NUMWORDS[c];
+      return n !== undefined && n < 30 ? " " + (2000 + n) + " " : m;
+    });
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function parseSearch(raw) {
+    var s = spokenYears(normalizeSearchText(raw));
+    var minPrice = null, maxPrice = null;
+    function lakhVal(tok) {
+      if (/^\d+(\.\d+)?$/.test(tok)) return Number(tok) * 100000;
+      var n = SEARCH_NUMWORDS[tok];
+      return n !== undefined ? n * 100000 : null;
+    }
+    // Range: "5 se 8 lakh", "5 to 8 lakh", "5-8 lakh"
+    s = s.replace(/(\S+)\s*(?:se|to|-)\s*(\S+)\s*(?:lakh|lac|lacs)\b/g,
+      function (m, a, b) {
+        var lo = lakhVal(a), hi = lakhVal(b);
+        if (lo !== null && hi !== null) { minPrice = lo; maxPrice = hi; return " "; }
+        return m;
+      });
+    // Under: "under 3 lakh", "3 lakh ke andar/neeche/tak"
+    s = s.replace(/\b(?:under|below|andar|neeche|max|maximum)\s+(\S+)\s*(?:lakh|lac|lacs)?\b/g,
+      function (m, a) {
+        var v = lakhVal(a);
+        if (v !== null) { maxPrice = v; return " "; }
+        return m;
+      });
+    s = s.replace(/(\S+)\s*(?:lakh|lac|lacs)\s*(?:ke\s+)?(?:andar|neeche|tak|below|under)\b/g,
+      function (m, a) {
+        var v = lakhVal(a);
+        if (v !== null) { maxPrice = v; return " "; }
+        return m;
+      });
+    // Above: "above 12 lakh", "12 lakh se upar/zyada"
+    s = s.replace(/\b(?:above|over|upar|zyada|jada)\s+(\S+)\s*(?:lakh|lac|lacs)?\b/g,
+      function (m, a) {
+        var v = lakhVal(a);
+        if (v !== null) { minPrice = v; return " "; }
+        return m;
+      });
+    s = s.replace(/(\S+)\s*(?:lakh|lac|lacs)\s*(?:se\s+)?(?:upar|zyada|jada|above|over)\b/g,
+      function (m, a) {
+        var v = lakhVal(a);
+        if (v !== null) { minPrice = v; return " "; }
+        return m;
+      });
+    // Bare amount: "5 lakh" or "500000" means budget up to that
+    if (minPrice === null && maxPrice === null) {
+      s = s.replace(/(\S+)\s*(?:lakh|lac|lacs)\b/g, function (m, a) {
+        var v = lakhVal(a);
+        if (v !== null) { maxPrice = v; return " "; }
+        return m;
+      });
+      s = s.replace(/\b(\d{5,7})\b/g, function (m, a) {
+        var v = Number(a);
+        if (v >= 50000 && v <= 5000000) { maxPrice = v; return " "; }
+        return m;
+      });
+    }
+    // Phrases -> single terms
+    s = s.replace(/\b7\s*seater\b/g, " 7seater ")
+      .replace(/\bseven\s+seater\b/g, " 7seater ")
+      .replace(/\b(first|1st|single)\s+owner\b/g, " 1stowner ")
+      .replace(/\b(second|2nd)\s+owner\b/g, " 2ndowner ")
+      .replace(/\bservice\s+history\b/g, " servicehistory ")
+      .replace(/\s+/g, " ").trim();
+    var terms = s.split(" ").filter(function (t) {
+      return t && !SEARCH_FILLER[t] && t !== "lakh" && t !== "rs" && t !== "se";
+    });
+    return { terms: terms, minPrice: minPrice, maxPrice: maxPrice,
+             active: terms.length > 0 || minPrice !== null || maxPrice !== null };
+  }
+
+  var SEARCH_SYNONYMS = {
+    automatic: ["automatic", "amt", "auto", "dsg"],
+    auto: ["automatic", "amt", "auto", "dsg"],
+    amt: ["automatic", "amt", "auto", "dsg"],
+    manual: ["manual"],
+    suv: ["suv"],
+    hatchback: ["hatchback"],
+    sedan: ["sedan"],
+    "7seater": ["7seater", "7-seater", "seven seater"],
+    white: ["white"], black: ["black"], red: ["red"], blue: ["blue"],
+    orange: ["orange"]
+  };
+  // Body-type tags inferred from model names present in the data.
+  function carSearchFields(car) {
+    var name = String(car.name || "").toLowerCase();
+    var tags = "";
+    if (/fortuner|thar|brezza|ecosport/.test(name)) tags += " suv";
+    if (/kwid|i20|baleno/.test(name)) tags += " hatchback";
+    if (/octavia|bmw|mercedes|c-class/.test(name)) tags += " sedan";
+    if (/ertiga|fortuner/.test(name)) tags += " 7seater 7-seater";
+    if (car.serviceHistory === "full") tags += " servicehistory full service history";
+    return [
+      { text: name + " " + String(car.dealerName || "").toLowerCase(), weight: 6 },
+      { text: String(car.year || ""), weight: 5 },
+      { text: String(car.fuel || "").toLowerCase(), weight: 4 },
+      { text: String(car.transmission || "").toLowerCase(), weight: 4 },
+      { text: String(car.owner || "").toLowerCase().replace(/\s+/g, ""), weight: 3 },
+      { text: String(car.color || "").toLowerCase(), weight: 3 },
+      { text: tags, weight: 3 },
+      { text: String(car.location || "").toLowerCase() + " " +
+              String(car.dealerArea || "").toLowerCase(), weight: 2 },
+      { text: ((car.highlights || []).join(" ") + " " +
+              String(car.description || "")).toLowerCase(), weight: 1 }
+    ];
+  }
+
+  function scoreCarForSearch(car, parsed) {
+    if (parsed.minPrice !== null && car.price < parsed.minPrice) return -1;
+    if (parsed.maxPrice !== null && car.price > parsed.maxPrice) return -1;
+    if (!parsed.terms.length) return { score: 0, matched: 0 };
+    var fields = carSearchFields(car);
+    var score = 0, matched = 0;
+    parsed.terms.forEach(function (term) {
+      var variants = SEARCH_SYNONYMS[term] || [term];
+      var best = 0;
+      fields.forEach(function (f) {
+        if (!f.text) return;
+        variants.forEach(function (v) {
+          if (f.text.indexOf(v) !== -1 && f.weight > best) best = f.weight;
+        });
+      });
+      score += best;
+      if (best > 0) matched++;
+    });
+    return { score: score, matched: matched };
+  }
+
+  // Returns matching cars, best match first. Budget phrases are hard
+  // filters; term matches are score-ranked (a term matching nothing does
+  // not zero out the whole result, but pure nonsense returns []).
+  function searchCars(cars, rawQuery) {
+    var parsed = parseSearch(rawQuery);
+    if (!parsed.active) return cars.slice();
+    var scored = [];
+    cars.forEach(function (car, i) {
+      var r = scoreCarForSearch(car, parsed);
+      if (r !== -1 && (parsed.terms.length === 0 || r.matched > 0)) {
+        scored.push({ car: car, score: r.score, matched: r.matched, idx: i });
+      }
+    });
+    if (!scored.length) return [];
+    if (parsed.terms.length) {
+      // Keep only the tier matching the most search terms (all terms when
+      // some car matches all; otherwise the best partial tier).
+      var maxMatched = Math.max.apply(null,
+        scored.map(function (x) { return x.matched; }));
+      scored = scored.filter(function (x) { return x.matched === maxMatched; });
+    }
+    scored.sort(function (a, b) {
+      return b.score - a.score || a.idx - b.idx;
+    });
+    return scored.map(function (x) { return x.car; });
+  }
+  // SEARCH-MATCHER-END
+
+
   function render() {
     var cars = (window.CARS || []).filter(function (car) {
       var fuelOk = fuelSel.value === "all" ||
         (car.fuel && car.fuel.toLowerCase().indexOf(fuelSel.value.toLowerCase()) !== -1);
       return inBudget(car, budgetSel.value) && fuelOk;
     });
+    if (searchQuery) cars = searchCars(cars, searchQuery);
 
     if (sortSel.value === "low") cars.sort(function (a, b) { return a.price - b.price; });
     if (sortSel.value === "high") cars.sort(function (a, b) { return b.price - a.price; });
@@ -292,9 +526,15 @@
     var dealerGrid = document.getElementById("dealer-car-grid");
     var dealerEmpty = document.getElementById("dealer-empty");
     if (!dealerGrid) return;
-    var cars = dealerCars();
+    var all = dealerCars();
+    var cars = all.filter(function (car) {
+      var fuelOk = fuelSel.value === "all" ||
+        (car.fuel && car.fuel.toLowerCase().indexOf(fuelSel.value.toLowerCase()) !== -1);
+      return inBudget(car, budgetSel.value) && fuelOk;
+    });
+    if (searchQuery) cars = searchCars(cars, searchQuery);
     dealerGrid.innerHTML = cars.map(carCard).join("");
-    if (dealerEmpty) dealerEmpty.hidden = cars.length > 0;
+    if (dealerEmpty) dealerEmpty.hidden = all.length > 0;
     observeReveals();
   }
 
@@ -742,8 +982,106 @@
   }
 
   [budgetSel, fuelSel, sortSel].forEach(function (sel) {
-    sel.addEventListener("change", render);
+    sel.addEventListener("change", function () { render(); renderDealer(); });
   });
+
+  // ---- Search bar (text + voice) ----
+  function applySearch(value, scroll) {
+    searchQuery = String(value || "").trim();
+    if (searchClear) searchClear.hidden = !searchQuery;
+    render();
+    renderDealer();
+    if (scroll && searchQuery) {
+      var gridEl = document.getElementById("car-grid");
+      if (gridEl) gridEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+  if (searchInput) {
+    searchInput.addEventListener("input", function () {
+      applySearch(searchInput.value, false);
+    });
+    searchInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); applySearch(searchInput.value, true); }
+    });
+  }
+  if (searchClear) {
+    searchClear.addEventListener("click", function () {
+      if (searchInput) searchInput.value = "";
+      if (voiceStatus) voiceStatus.textContent = "";
+      applySearch("", false);
+      if (searchInput) searchInput.focus();
+    });
+  }
+
+  var voiceLang = "hi-IN";
+  document.querySelectorAll("[data-voice-lang]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      voiceLang = btn.getAttribute("data-voice-lang");
+      document.querySelectorAll("[data-voice-lang]").forEach(function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+    });
+  });
+
+  var recognition = null;
+  var listening = false;
+  function setListening(on) {
+    listening = on;
+    if (voiceBtn) {
+      voiceBtn.classList.toggle("listening", on);
+      voiceBtn.setAttribute("aria-label", on ? "Stop listening" : "Search by speaking");
+    }
+  }
+  function voiceMsg(text) {
+    if (voiceStatus) voiceStatus.textContent = text;
+  }
+  if (voiceBtn) {
+    voiceBtn.addEventListener("click", function () {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        voiceMsg("Voice search is not supported in this browser — please type. " +
+          "(Is browser me voice search nahi hai, type karke search karein.)");
+        if (searchInput) searchInput.focus();
+        return;
+      }
+      if (listening && recognition) { recognition.stop(); return; }
+      recognition = new SR();
+      recognition.lang = voiceLang;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = function () {
+        setListening(true);
+        voiceMsg(voiceLang === "hi-IN"
+          ? "Sun raha hu… boliye, jaise: 2016 i20 petrol manual"
+          : "Listening… say e.g. 2016 i20 petrol manual");
+      };
+      recognition.onresult = function (e) {
+        var transcript = "";
+        for (var i = 0; i < e.results.length; i++) {
+          transcript += e.results[i][0].transcript;
+        }
+        transcript = transcript.trim();
+        if (searchInput) searchInput.value = transcript;
+        applySearch(transcript, false);
+        if (e.results[e.results.length - 1].isFinal) {
+          voiceMsg("");
+          applySearch(transcript, true);
+        }
+      };
+      recognition.onerror = function (e) {
+        setListening(false);
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+          voiceMsg("Mic permission band hai — browser me mic allow karein, ya type karke search karein.");
+        } else if (e.error === "no-speech") {
+          voiceMsg("Kuch suna nahi — mic dabakar phir se boliye.");
+        } else if (e.error !== "aborted") {
+          voiceMsg("Voice search me dikkat aayi — type karke search karein.");
+        }
+      };
+      recognition.onend = function () { setListening(false); };
+      try { recognition.start(); } catch (err) { setListening(false); }
+    });
+  }
 
   var statCars = document.getElementById("stat-cars");
   if (statCars) statCars.textContent = (window.CARS || []).length;

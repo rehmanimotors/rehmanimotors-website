@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261223d">
+<link rel="stylesheet" href="styles.css?v=20261223f">
 </head>
 <body>
 
@@ -58,6 +58,27 @@
       <h2>Available Cars</h2>
       <div class="section-rule"></div>
       <p>Tap any car to see full details. The eye count shows how many people have viewed each car.</p>
+    </div>
+
+    <div class="search-wrap" role="search">
+      <div class="search-bar">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="car-search" type="search" autocomplete="off" enterkeyhint="search"
+          placeholder="Search car — e.g. 2016 i20 petrol manual"
+          aria-label="Search cars by name, year, fuel, transmission or budget">
+        <button type="button" id="search-clear" class="search-clear" aria-label="Clear search" hidden>&times;</button>
+        <button type="button" id="voice-btn" class="voice-btn" aria-label="Search by speaking">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+        </button>
+      </div>
+      <div class="search-meta">
+        <span class="search-hint">Type karein ya mic dabakar boliye — Hindi / English dono chalega</span>
+        <span class="voice-lang" role="group" aria-label="Voice language">
+          <button type="button" data-voice-lang="hi-IN" class="active">हिंदी</button>
+          <button type="button" data-voice-lang="en-IN">English</button>
+        </span>
+      </div>
+      <p class="voice-status" id="voice-status" aria-live="polite"></p>
     </div>
 
     <div class="filters" role="group" aria-label="Filter cars">
@@ -352,7 +373,7 @@
 
 <script src="photos.js?v=20261223e"></script>
 <script src="cars.js?v=20261223b"></script>
-<script src="app.js?v=20261223d"></script>
+<script src="app.js?v=20261223f"></script>
 <script src="forms.js?v=20261223b"></script>
 </body>
 </html>
