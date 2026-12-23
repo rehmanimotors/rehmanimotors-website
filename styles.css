@@ -747,3 +747,21 @@ body.lightbox-open{overflow:hidden}
 .voice-fab svg{width:27px;height:27px}
 .voice-fab.listening{background:linear-gradient(145deg,#f87171,#dc2626);color:#fff;animation:voice-pulse 1.1s ease-in-out infinite}
 @media(min-width:900px){.voice-fab{bottom:28px;right:28px}}
+
+/* Mobile: 2 car cards per row (Zeb, 23 Dec 2026) */
+@media (max-width:639px){
+  .car-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+  .car-card{border-radius:16px}
+  .car-body{padding:12px;gap:7px}
+  .car-name{font-size:15px;line-height:1.3}
+  .car-price{font-size:18px}
+  .car-price small{font-size:11px}
+  .car-emi{font-size:11.5px}
+  .car-specs{gap:5px}
+  .car-specs span{font-size:11px;padding:4px 8px}
+  .car-desc,.car-highlights{display:none}
+  .car-location{font-size:12px}
+  .car-actions{grid-template-columns:1fr;gap:7px;padding-top:4px}
+  .car-actions .btn{padding:10px 6px;font-size:13px;border-radius:11px}
+  .car-badge,.car-views{font-size:11px;padding:4px 8px}
+}
