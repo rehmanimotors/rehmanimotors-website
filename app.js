@@ -152,22 +152,37 @@
       '<span class="ph-note">Photos on WhatsApp</span></div>';
   }
 
-  // Photo gallery: extra photos live in gallery/<car-id>.js and are
-  // lazy-loaded only when that car's detail view opens (keeps homepage fast).
+  // Photo gallery: extra photos live in gallery/<car-id>.js plus numbered
+  // chunk files gallery/<car-id>-2.js, -3.js, ... (each chunk stays small).
+  // Lazy-loaded only when that car's detail view opens (keeps homepage fast).
+  // The first chunk declares the total chunk count in CAR_GALLERY_META.
   var galleryLoading = {};
+  var galleryLoaded = {};
   function loadGallery(car, done) {
-    if (window.CAR_GALLERY && window.CAR_GALLERY[car.id]) { done(window.CAR_GALLERY[car.id]); return; }
+    if (galleryLoaded[car.id]) { done((window.CAR_GALLERY && window.CAR_GALLERY[car.id]) || []); return; }
     if (galleryLoading[car.id]) { galleryLoading[car.id].push(done); return; }
     galleryLoading[car.id] = [done];
-    var script = document.createElement("script");
-    script.src = "gallery/" + car.id + ".js";
-    script.onload = script.onerror = function () {
+    function finish() {
       var cbs = galleryLoading[car.id] || [];
       delete galleryLoading[car.id];
+      galleryLoaded[car.id] = true;
       var imgs = (window.CAR_GALLERY && window.CAR_GALLERY[car.id]) || [];
       cbs.forEach(function (cb) { cb(imgs); });
-    };
-    document.head.appendChild(script);
+    }
+    function loadChunk(n, total) {
+      if (n > total) { finish(); return; }
+      var script = document.createElement("script");
+      script.async = false;
+      script.src = "gallery/" + car.id + (n === 1 ? "" : "-" + n) + ".js?v=full1";
+      script.onload = script.onerror = function () {
+        if (n === 1) {
+          total = (window.CAR_GALLERY_META && window.CAR_GALLERY_META[car.id]) || 1;
+        }
+        loadChunk(n + 1, total);
+      };
+      document.head.appendChild(script);
+    }
+    loadChunk(1, 1);
   }
 
   function galleryHtml(car) {
