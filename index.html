@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261224r">
+<link rel="stylesheet" href="styles.css?v=20261224s">
 <style>
 /* Intro splash — branded entry screen, once per session */
 #rm-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;color:#fff;background:radial-gradient(120% 90% at 50% 0%,#8b7cf6 0%,#5b5bd6 45%,#3730a3 100%);transition:opacity .45s ease,visibility .45s}
@@ -37,7 +37,7 @@
 #rm-splash .rm-sub{margin-top:14px;font-weight:600;letter-spacing:.08em;font-size:13px;text-transform:uppercase;opacity:.9;animation:rmUp .6s .5s ease both}
 #rm-splash .rm-enter{margin-top:30px;border:0;border-radius:999px;padding:13px 34px;font:800 15px Inter,system-ui,sans-serif;color:#3730a3;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:pointer;animation:rmUp .6s .65s ease both}
 #rm-splash .rm-bar{margin-top:26px;width:120px;height:4px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}
-#rm-splash .rm-bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;animation:rmFill 2.2s linear both}
+#rm-splash .rm-bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;animation:rmFill 3.8s linear both}
 @keyframes rmPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes rmUp{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
 @keyframes rmFill{to{width:100%}}
@@ -70,7 +70,7 @@
   el.addEventListener('click',dismiss);
   document.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key==='Escape') dismiss(); });
   var reduced=window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(dismiss, reduced?600:2200);
+  setTimeout(dismiss, reduced?600:3800);
 })();
 </script>
 
@@ -506,10 +506,10 @@
 
 <div class="rm-toast" id="rm-toast" role="status" aria-live="polite" hidden></div>
 
-<script src="photos.js?v=20261224r"></script>
-<script src="cars.js?v=20261224r"></script>
-<script src="app.js?v=20261224r"></script>
-<script src="forms.js?v=20261224r"></script>
-<script src="auth.js?v=20261224r"></script>
+<script src="photos.js?v=20261224s"></script>
+<script src="cars.js?v=20261224s"></script>
+<script src="app.js?v=20261224s"></script>
+<script src="forms.js?v=20261224s"></script>
+<script src="auth.js?v=20261224s"></script>
 </body>
 </html>
