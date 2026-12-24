@@ -35,7 +35,7 @@
   // ---- Language (EN / हिन्दी / मराठी) ----
   // Main UI labels only; car data stays in English. Persisted in localStorage.
   var I18N = {
-    en: { navCars:"Cars", navDrives:"Drives", navDealers:"Dealers", navBuy:"Buy",
+    en: { navCars:"Cars", navDrives:"Drives", navDealers:"Dealers", navBuy:"Specific Requirement",
       navSell:"Sell Your Car", tabSell:"Sell", whatsapp:"WhatsApp", call:"कॉल", call:"कॉल", call:"Call",
       forDealers:"For Dealers", signIn:"Sign In",
       lowBudget:"Low Budget Cars · Under ₹3.5 Lakh",
@@ -56,7 +56,7 @@
       directions:"Directions", mapLoading:"Map loading…",
       mapUnavailable:"Map could not load — dealer list is below.",
       yourLocation:"You are here", mapNearSorted:"Nearest dealers first" },
-    hi: { navCars:"कारें", navDrives:"ड्राइव्स", navDealers:"डीलर", navBuy:"खरीदें",
+    hi: { navCars:"कारें", navDrives:"ड्राइव्स", navDealers:"डीलर", navBuy:"अपनी रिक्वायरमेंट",
       navSell:"कार बेचें", tabSell:"बेचें", whatsapp:"WhatsApp", call:"कॉल", call:"कॉल", call:"Call",
       forDealers:"डीलरों के लिए", signIn:"साइन इन",
       lowBudget:"कम बजट कारें · ₹3.5 लाख से कम",
@@ -77,7 +77,7 @@
       directions:"रास्ता", mapLoading:"मैप लोड हो रहा है…",
       mapUnavailable:"मैप लोड नहीं हुआ — डीलर सूची नीचे है।",
       yourLocation:"आप यहाँ हैं", mapNearSorted:"सबसे पास के डीलर पहले" },
-    mr: { navCars:"गाड्या", navDrives:"ड्राइव्ह्स", navDealers:"डीलर", navBuy:"खरेदी",
+    mr: { navCars:"गाड्या", navDrives:"ड्राइव्ह्स", navDealers:"डीलर", navBuy:"तुमची रिक्वायरमेंट",
       navSell:"गाडी विका", tabSell:"विका", whatsapp:"WhatsApp", call:"कॉल", call:"कॉल", call:"Call",
       forDealers:"डीलर्ससाठी", signIn:"साइन इन",
       lowBudget:"कमी बजेट गाड्या · ₹3.5 लाखांखाली",
