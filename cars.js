@@ -18,6 +18,7 @@
 // "dealerType": "own" (Rehmani Motors' own car), "verified" (partner dealer
 // whose RC + insurance were checked) or "dealer" (partner dealer, not yet
 // verified). Own cars are always "own".
+// "freshArrival": true shows a "★ Fresh Arrival" NEW badge on card + detail.
 // "dealerPhone" (dealer cars only): dealer's 10-digit (or 91-prefixed)
 // WhatsApp/Call number. Enquiry goes DIRECTLY to the dealer (Zeb,
 // 23 Dec 2026); without it, enquiry falls back to Rehmani 9833464845.
@@ -238,6 +239,25 @@ window.CARS = [
     serviceHistory: "full",
     highlights: ["Complete service record", "Full insurance", "Super tight car", "Mint condition"],
     seats: 4, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
+  },
+  {
+    id: "elite-i20-asta-cng",
+    name: "Hyundai Elite i20 Asta CNG",
+    year: "2017",
+    price: 435000,
+    priceNote: "Almost final, slightly negotiable",
+    fuel: "Petrol / CNG",
+    transmission: "Manual",
+    km: "54,000 km",
+    owner: "2nd Owner",
+    color: "White",
+    location: "BKC, Mumbai",
+    photo: "i20-asta-cng",
+    videoUrl: "",
+    serviceHistory: "full",
+    freshArrival: true,
+    highlights: ["CNG registered on RC", "Fresh CNG kit — only 3-4k km on CNG", "New touchscreen installed", "2 keys", "Insurance valid till Apr 2027", "Complete service record", "Super tight car, mint condition"],
+    seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   }
 ];
 

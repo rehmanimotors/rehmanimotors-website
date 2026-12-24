@@ -235,6 +235,12 @@ img{max-width:100%;display:block}
   font-size:11.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;
   padding:6px 12px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.4);
 }
+.car-badge-fresh{
+  position:absolute;top:50px;left:14px;z-index:2;
+  background:linear-gradient(145deg,#ff5a6e,#e63b57);color:#ffffff;
+  font-size:11.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
+  padding:6px 12px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.4);
+}
 .car-views{
   position:absolute;right:14px;bottom:14px;z-index:2;
   display:inline-flex;align-items:center;gap:7px;

@@ -425,6 +425,37 @@
   }
   // FILTER-END
 
+  // Card order shuffle (Zeb, 24 Dec 2026): bottom/middle cars should also
+  // sometimes come on top. One random seed per browser session (tab), so
+  // order changes on a fresh visit but never jumps while browsing,
+  // filtering or opening cars. Explicit sort choices and search relevance
+  // override the shuffle.
+  var shuffleSeed = (function () {
+    try {
+      var v = sessionStorage.getItem("rm-shuffle-seed");
+      if (!v) {
+        v = String(Math.random()).slice(2) + "-" +
+          new Date().toISOString().slice(0, 10);
+        sessionStorage.setItem("rm-shuffle-seed", v);
+      }
+      return v;
+    } catch (e) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  })();
+  function shuffleKey(id) {
+    var str = shuffleSeed + ":" + id, h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function freshBadge(car) {
+    return car.freshArrival
+      ? '<span class="car-badge-fresh">★ Fresh Arrival</span>' : "";
+  }
+
   function sortCars(cars) {
     var list = cars.slice();
     var big = Number.MAX_SAFE_INTEGER;
@@ -441,6 +472,12 @@
       case "near": list.sort(function (a, b) {
         return (a._distanceKm == null ? big : a._distanceKm) -
                (b._distanceKm == null ? big : b._distanceKm); }); break;
+      default: // "featured": shuffle, unless search relevance is in play
+        if (!searchQuery) {
+          list.sort(function (a, b) {
+            return shuffleKey(a.id) - shuffleKey(b.id); });
+        }
+        break;
     }
     return list;
   }
@@ -759,7 +796,7 @@
         ? '<img src="' + src + '" alt="' + esc(title(car)) +
           ' for sale at Rehmani Motors, BKC Mumbai" loading="lazy">'
         : photoHtml(car, "")) +
-      '<span class="car-badge">' + esc(t("available")) + "</span>" +
+      '<span class="car-badge">' + esc(t("available")) + "</span>" + freshBadge(car) +
       verifiedBadge(car) + playBadge(car) +
       favBtn(car) +
       (showArrows
@@ -1667,7 +1704,7 @@
     modalBody.innerHTML =
       '<div class="modal-photo" data-zoom-car="' + esc(car.id) + '">' + photoHtml(car, "") +
         (photoSrc(car) ? '<span class="zoom-hint">⤢ Tap photo to zoom</span>' : "") +
-        '<span class="car-badge">Available</span>' + verifiedBadge(car) +
+        '<span class="car-badge">Available</span>' + freshBadge(car) + verifiedBadge(car) +
         '<span class="car-views" data-views-for="' + esc(car.id) + '">' + viewLabel(car.id) + "</span>" +
       "</div>" +
       galleryHtml(car) +
