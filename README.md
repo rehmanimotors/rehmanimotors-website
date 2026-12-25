@@ -241,3 +241,45 @@ in `videoUrl`, adds a `window.DRIVES` entry, and uploads the car; documents neve
   car's photo, price + EMI-from, specs, location, dealer/service badges,
   highlights and WhatsApp / Call / View Full Car buttons. The video
   pauses while a sheet is open (Instagram embeds cannot be paused).
+
+## Seller photos (pending approval) + shareable form links (25 Dec 2026)
+
+**Shareable links for Instagram / WhatsApp:**
+- Requirement form: <https://rehmanimotors.com/requirement> (`requirement.html`)
+- Sell form: <https://rehmanimotors.com/sell> (`sell.html`)
+Both are mobile-first pages with proper OG/meta tags, reusing the exact
+homepage forms (`forms.js` → `/api/leads`). The homepage `#buy` / `#sell`
+sections work as before.
+
+**Seller photo upload:** the Sell form accepts up to **6 car photos**
+(JPG/PNG/WebP only), compressed in the browser to ≤1200px / ≤250 KB each
+like dealer listings. The server re-validates mime, decoded size and image
+magic bytes — no other file types are accepted. Spam guards: same-origin
+check, honeypot field, 2.4 MB body cap, 8 submissions / 10 min per IP
+(IP stored only as a hash).
+
+**Photos are private and pending — never public.** They are stored in the
+`seller_photos` table in the same D1 database with status `pending` and are
+not shown anywhere on the website. Zeb reviews them first:
+
+- **Admin page:** <https://rehmanimotors.com/admin.html> (admin key) shows
+  "Seller Photos Waiting Approval" at the top with the photos and
+  **Approve Photos** / **Reject & Delete Photos** buttons. Approving keeps
+  the photos as an approved seller submission (still private, attached to
+  the lead). Rejecting deletes the photo data from D1 immediately; the lead
+  details stay so Zeb can still call the seller.
+- **API (admin key header `x-admin-key`):**
+  - `GET /api/leads?pendingPhotos=1` — pending submissions **with photos**.
+    Muse's lead check uses this to show Zeb the photos on WhatsApp for
+    approval (Muse cannot message Zeb instantly on each submission).
+  - `PATCH /api/leads?id=<leadId>&action=approve|reject` — approve/reject.
+  - `GET /api/leads` — all leads with `photoStatus` / `photoCount`.
+  - `DELETE /api/leads?id=<leadId>` — deletes lead + photos.
+- The POST response also returns a one-time `submissionToken` (stored only
+  as a hash) so a seller can check status (`GET /api/leads?id=&token=`) or
+  delete their own submission (`DELETE /api/leads?id=&token=`).
+
+**Limit:** photos live as data URLs in D1 (like dealer listings). If seller
+volume grows, move approved photos to Cloudflare R2. Approved photos do not
+auto-create a public listing — Zeb/Muse still add the car to `cars.js`
+after checking the car and documents.

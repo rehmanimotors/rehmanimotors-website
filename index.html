@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261224s">
+<link rel="stylesheet" href="styles.css?v=20261225a">
 <style>
 /* Intro splash — branded entry screen, once per session */
 #rm-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;color:#fff;background:radial-gradient(120% 90% at 50% 0%,#8b7cf6 0%,#5b5bd6 45%,#3730a3 100%);transition:opacity .45s ease,visibility .45s}
@@ -340,6 +340,9 @@
             <textarea name="notes" rows="3" placeholder="Colour preference, automatic/manual, sunroof, etc."></textarea>
           </label>
         </div>
+        <label class="hp-field" aria-hidden="true">Website
+          <input name="website" type="text" tabindex="-1" autocomplete="off">
+        </label>
         <p class="form-error" role="alert" hidden></p>
         <p class="form-success" role="status" hidden>Thank you! We will call you back shortly.</p>
         <button class="btn btn-gold btn-wide" type="submit">Submit Requirement</button>
@@ -354,10 +357,10 @@
       <p class="kicker">Sell</p>
       <h2>Sell Your Car</h2>
       <div class="section-rule"></div>
-      <p>Want to sell your car? Get a fair price with free inspection at BKC and same-day payment on deal closure.</p>
+      <p>Want to sell your car? Add details and car photos for a better price. Photos are reviewed by Rehmani Motors first and never shown publicly without approval. Free inspection at BKC, same-day payment on deal closure.</p>
     </div>
     <ol class="steps">
-      <li><strong>Fill the form</strong><span>Car model, year, kilometres and expected price.</span></li>
+      <li><strong>Fill the form</strong><span>Car details, expected price and up to 6 car photos.</span></li>
       <li><strong>We call you</strong><span>We discuss your car and fix inspection time.</span></li>
       <li><strong>Free inspection</strong><span>We check the car and make you an offer.</span></li>
     </ol>
@@ -426,10 +429,18 @@
               <option>This week</option>
             </select>
           </label>
+          <label class="form-wide">Car Photos (optional, up to 6)
+            <input name="sellPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+            <span class="field-note">Front, side, back and interior photos help us give a better price. Photos are reviewed by Rehmani Motors first and are never shown publicly without approval. Only car photos, please.</span>
+          </label>
+          <div class="photo-previews form-wide" aria-live="polite"></div>
           <label class="form-wide">Anything Else (optional)
             <textarea name="notes" rows="3" placeholder="Service history, insurance, condition, etc."></textarea>
           </label>
         </div>
+        <label class="hp-field" aria-hidden="true">Website
+          <input name="website" type="text" tabindex="-1" autocomplete="off">
+        </label>
         <p class="form-error" role="alert" hidden></p>
         <p class="form-success" role="status" hidden>Thank you! We will call you back shortly.</p>
         <button class="btn btn-gold btn-wide" type="submit">Submit — Sell My Car</button>
@@ -506,10 +517,10 @@
 
 <div class="rm-toast" id="rm-toast" role="status" aria-live="polite" hidden></div>
 
-<script src="photos.js?v=20261224s"></script>
-<script src="cars.js?v=20261224s"></script>
-<script src="app.js?v=20261224s"></script>
-<script src="forms.js?v=20261224s"></script>
-<script src="auth.js?v=20261224s"></script>
+<script src="photos.js?v=20261225a"></script>
+<script src="cars.js?v=20261225a"></script>
+<script src="app.js?v=20261225a"></script>
+<script src="forms.js?v=20261225a"></script>
+<script src="auth.js?v=20261225a"></script>
 </body>
 </html>

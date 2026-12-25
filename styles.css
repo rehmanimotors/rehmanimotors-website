@@ -1417,3 +1417,17 @@ body.drive-sheet-open{overflow:hidden}
 
 /* Specific Requirement tab label wraps neatly */
 .tabbar a span:last-child{line-height:1.15;text-align:center}
+
+/* Seller photo upload + honeypot (25 Dec 2026) */
+.lead-form .field-note{font-size:13px;font-weight:500;color:var(--muted);line-height:1.5}
+.lead-form input[type="file"]{padding:12px 15px;background:#f4f5fd}
+.photo-previews{display:flex;gap:10px;flex-wrap:wrap}
+.photo-previews:empty{display:none}
+.photo-previews img{width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line-soft)}
+.hp-field{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+.share-form-wrap{max-width:860px;margin:0 auto;padding:28px 16px 48px}
+.share-form-head{text-align:center;margin-bottom:22px}
+.share-form-head .brand{font-weight:900;letter-spacing:.12em;color:var(--gold);font-size:15px;text-transform:uppercase}
+.share-form-head h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:10px 0}
+.share-form-head p{color:var(--muted);font-size:16px;line-height:1.6;max-width:620px;margin:0 auto}
+.share-form-links{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}

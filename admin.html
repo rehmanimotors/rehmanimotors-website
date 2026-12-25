@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Leads (Admin)</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261225a">
 <style>
   body{padding-bottom:30px}
   .admin-wrap{max-width:900px;margin:0 auto;padding:24px 16px}
@@ -32,6 +32,12 @@
   .views-table th.count{text-align:right}
   .views-table tr:last-child td{border-bottom:0}
   .msg.error{color:#ff9aa8;font-weight:600}
+  .pending-photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .pending-photos img{width:150px;height:112px;object-fit:cover;border-radius:12px;border:1px solid var(--line-soft)}
+  .btn-approve{background:#16a34a;color:#fff;border:0;cursor:pointer;font:inherit;font-weight:800}
+  .btn-reject{background:transparent;border:1px solid #e11d48;color:#e11d48;cursor:pointer;font:inherit;font-weight:800}
+  .photo-status{font-weight:800}
+
 </style>
 </head>
 <body>
@@ -45,6 +51,7 @@
     <button class="btn btn-dark" type="submit">Show Leads</button>
   </form>
   <p class="msg" id="msg">Enter your admin key to see Buy and Sell leads from rehmanimotors.com.</p>
+  <div id="pending-photos"></div>
   <div id="car-views"></div>
   <div id="leads"></div>
 </div>
@@ -88,7 +95,8 @@
         detail("Expected price", d.expectedPrice) +
         detail("Loan running", d.loanRunning) +
         detail("Inspection", d.inspection) +
-        detail("Notes", d.notes);
+        detail("Notes", d.notes) +
+        detail("Photos", lead.photoStatus ? (lead.photoStatus + (lead.photoCount ? " (" + lead.photoCount + ")" : "")) : "");
     }
     var when = lead.created_at ? new Date(lead.created_at.replace(" ", "T") + "Z").toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "";
     return '<article class="lead-card">' +
@@ -114,6 +122,46 @@
       (sell.length ? sell.map(leadCard).join("") : '<p class="msg">No sell leads yet.</p>') +
       '<h2 class="group">Buy Leads (' + buy.length + ")</h2>" +
       (buy.length ? buy.map(leadCard).join("") : '<p class="msg">No buy leads yet.</p>');
+  }
+
+
+  function pendingCard(item) {
+    var d = item.data || {};
+    var photos = (item.photos || []).filter(function (src) {
+      return /^data:image\/(jpeg|png|webp);base64,/.test(src);
+    }).map(function (src) {
+      return '<img src="' + src + '" alt="Seller car photo (private, pending approval)">';
+    }).join("");
+    return '<article class="lead-card">' +
+      '<div class="lead-top"><span class="lead-name">' + esc(item.name) + ' — ' + esc(d.car || "Car") + '</span>' +
+      '<span class="lead-time">PENDING PHOTOS</span></div>' +
+      '<div class="lead-details">' +
+        detail("WhatsApp", item.whatsapp) + detail("Location", item.location) +
+        detail("Year", d.year) + detail("Kilometres", d.km) +
+        detail("Expected price", d.expectedPrice) + detail("Notes", d.notes) +
+      "</div>" +
+      '<div class="pending-photos">' + photos + "</div>" +
+      '<p class="msg">These photos are private and not shown on the website. Approve only if they are genuine car photos.</p>' +
+      '<div class="lead-actions">' +
+        '<button class="btn btn-approve" type="button" data-photo-action="approve" data-lead-id="' + esc(item.id) + '">Approve Photos</button>' +
+        '<button class="btn btn-reject" type="button" data-photo-action="reject" data-lead-id="' + esc(item.id) + '">Reject &amp; Delete Photos</button>' +
+        '<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/91' + esc(item.whatsapp) + '">WhatsApp Seller</a>' +
+      "</div></article>";
+  }
+
+  function loadPending() {
+    var key = keyInput.value.trim();
+    fetch("/api/leads?pendingPhotos=1", { headers: { "x-admin-key": key } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        var box = document.getElementById("pending-photos");
+        if (!body || !body.pending) { box.innerHTML = ""; return; }
+        box.innerHTML =
+          '<h2 class="group">Seller Photos Waiting Approval (' + body.pending.length + ")</h2>" +
+          (body.pending.length ? body.pending.map(pendingCard).join("")
+                               : '<p class="msg">No seller photos waiting. New Sell-form photos will appear here first — they are never public.</p>');
+      })
+      .catch(function () { /* section stays empty */ });
   }
 
   function loadViews() {
@@ -153,6 +201,7 @@
     if (!key) { msg.textContent = "Please enter the admin key."; msg.className = "msg error"; return; }
     sessionStorage.setItem("rm_admin_key", key);
     loadViews();
+    loadPending();
     msg.textContent = "Loading leads…";
     msg.className = "msg";
     fetch("/api/leads", { headers: { "x-admin-key": key } })
@@ -173,6 +222,36 @@
         container.innerHTML = "";
       });
   }
+
+
+  document.getElementById("pending-photos").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-photo-action]");
+    if (!btn) return;
+    var action = btn.getAttribute("data-photo-action");
+    var id = btn.getAttribute("data-lead-id");
+    var question = action === "approve"
+      ? "Approve these seller photos? They stay private with the lead."
+      : "Reject and permanently delete these photos? The lead details will stay.";
+    if (!window.confirm(question)) return;
+    btn.disabled = true;
+    btn.textContent = "Working…";
+    fetch("/api/leads?id=" + encodeURIComponent(id) + "&action=" + action, {
+      method: "PATCH",
+      headers: { "x-admin-key": keyInput.value.trim() },
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (!res.ok) throw new Error(body.error || "Could not update photos.");
+          return body;
+        });
+      })
+      .then(function () { load(); })
+      .catch(function (err) {
+        btn.disabled = false;
+        msg.textContent = err.message;
+        msg.className = "msg error";
+      });
+  });
 
   container.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-delete-id]");
