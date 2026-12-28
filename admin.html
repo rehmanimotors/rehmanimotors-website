@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v11-20261228">
+<meta name="rm-admin-version" content="admin-v12-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -227,6 +227,7 @@
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="customers"><span class="ico">👥</span>Customer Records</button>
+      <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
       <button class="nav-btn" type="button" data-section="profile"><span class="ico">🏢</span>Rehmani Motors</button>
     </nav>
@@ -257,7 +258,8 @@
     invSearch: "", invEditingId: null, invPhotos: [],
     transferSearch: "", transferFilter: "pending", transferEditingId: null,
     importRows: null, importFileName: "", importReport: "",
-    deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: ""
+    deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
+    insurance: [], insSearch: "", insFilter: "all", insEditingId: null
   };
 
   function esc(s) {
@@ -401,7 +403,8 @@
         .catch(function () { return { views: {} }; }),
       api("/api/inventory?admin=1").catch(function () { return { cars: [], statuses: {} }; }),
       api("/api/transfers").catch(function () { return { transfers: [] }; }),
-      api("/api/delivery-notes").catch(function () { return { notes: [] }; })
+      api("/api/delivery-notes").catch(function () { return { notes: [] }; }),
+      api("/api/insurance").catch(function () { return { insurance: [] }; })
     ]).then(function (r) {
       state.leads = r[0].leads || [];
       state.pending = r[1].pending || [];
@@ -411,6 +414,7 @@
       state.invStatuses = r[4].statuses || {};
       state.transfers = r[5].transfers || [];
       state.deliveryNotes = r[6].notes || [];
+      state.insurance = r[7].insurance || [];
     });
   }
   function verifyAndLoad(key) {
@@ -424,7 +428,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = "";
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = "";
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -568,6 +572,13 @@
             " liye hue " + years + " saal ho gaye! Hum par bharosa karne ke liye dhanyavaad. Koi bhi car-related madad chahiye ho to hum hamesha haazir hain. — Rehmani Motors, BKC" });
       }
     });
+    insuranceRows().forEach(function (r) {
+      if (r.source !== "standalone") return; // customer-linked already added above
+      if (r.days !== null && r.days <= 30) events.push({ kind: "🛡 Insurance expiring",
+        c: { name: r.name, phone: r.phone }, days: r.days,
+        sub: [r.car, r.car_number, "Expiry " + fmtDate(r.expiry)].filter(Boolean).join(" • "),
+        wa: insuranceWaText(r) });
+    });
     return events.sort(function (x, y) { return x.days - y.days; });
   }
   function eventCard(ev) {
@@ -627,6 +638,9 @@
       stat(pendingTransfers.length ? "hot" : "", pendingTransfers.length, "📄 Pending Transfers",
         "RC transfer / documents baki", "transfers") +
       stat("", availableCount, "🚘 Cars Available", "Inventory me manage karo", "inventory") +
+      stat(insuranceRows().some(function (r) { return r.days !== null && r.days <= 1; }) ? "hot" : "",
+        insuranceRows().filter(function (r) { return r.days !== null && r.days >= 0 && r.days <= 30; }).length,
+        "🛡 Insurance Expiring", "Next 30 days", "insurance") +
       "</div>";
     html += '<p class="hint" style="margin-top:12px">Hot/Warm auto-classified: Hot = buy enquiry in last 7 days with budget &amp; number; Warm = 8–30 days old (or recent without budget).</p>';
 
@@ -1030,6 +1044,140 @@
       '" data-name="' + esc(t.car_number || t.car_name || "record") + '">Delete</button>' +
       "</div></article>";
   }
+
+  /* ---------------- insurance ----------------
+     One merged list: Customer Records insurance_expiry (auto, incl. dates
+     saved via Delivery Note internal box) + standalone insurance records
+     (people who did not buy a car from us). Deduped by phone + expiry. */
+  function insuranceWaText(r) {
+    return "Hello " + r.name + ", Rehmani Motors se reminder — aapki car" +
+      (r.car ? " (" + r.car + ")" : "") + (r.car_number ? " " + r.car_number : "") +
+      " ki insurance " + fmtDate(r.expiry) +
+      " ko expire ho rahi hai. Renewal ke liye humse sampark karein, hum madad kar denge. Call/WhatsApp: 9833464845";
+  }
+  function insuranceRows() {
+    var rows = [], seen = {};
+    state.customers.forEach(function (c) {
+      if (!c.insurance_expiry) return;
+      var key = digits(c.phone) + "|" + c.insurance_expiry;
+      seen[key] = true;
+      rows.push({ source: "customer", id: c.id, name: c.name, phone: c.phone || "",
+        car: c.car_bought || "", car_number: c.car_number || "",
+        expiry: c.insurance_expiry, days: daysUntil(c.insurance_expiry), notes: "" });
+    });
+    (state.insurance || []).forEach(function (r) {
+      var key = digits(r.phone) + "|" + r.insurance_expiry;
+      if (digits(r.phone) && seen[key]) return; // same person+date already from Customer Records
+      rows.push({ source: "standalone", id: r.id, name: r.name, phone: r.phone || "",
+        car: r.car_model || "", car_number: r.car_number || "",
+        expiry: r.insurance_expiry, days: daysUntil(r.insurance_expiry), notes: r.notes || "" });
+    });
+    return rows.sort(function (a, b) {
+      return (a.days === null ? 99999 : a.days) - (b.days === null ? 99999 : b.days);
+    });
+  }
+  function insuranceCard(r) {
+    var cls = r.days !== null && r.days <= 1 ? "alert" : r.days !== null && r.days <= 7 ? "soon" : "";
+    var daysTxt = r.days === null ? "" : r.days < 0 ? "EXPIRED " + Math.abs(r.days) + " day(s) pehle"
+      : r.days === 0 ? "AAJ expire" : r.days === 1 ? "KAL expire" : r.days + " days baki";
+    var tag = r.source === "customer"
+      ? '<span class="tag">Customer Records se auto</span>'
+      : '<span class="tag">Insurance customer</span>';
+    var actions = (r.phone ? waBtn(r.phone, "WhatsApp Reminder", insuranceWaText(r)) + callBtn(r.phone) : "") +
+      (r.source === "customer"
+        ? '<button class="btn btn-edit btn-small" type="button" data-ins-customer-edit="' + esc(r.id) + '">Customer Records me Edit</button>'
+        : '<button class="btn btn-edit btn-small" type="button" data-ins-edit="' + esc(r.id) + '">Edit</button>' +
+          '<button class="btn btn-delete btn-small" type="button" data-ins-delete="' + esc(r.id) +
+          '" data-name="' + esc(r.name) + '">Delete</button>');
+    return '<article class="card ' + cls + '"><div class="card-top"><span class="card-name">🛡 ' +
+      esc(r.name) + '</span><span class="card-time">' + esc(daysTxt) + "</span></div>" +
+      '<div class="details">' + detail("Mobile", r.phone) + detail("Car", r.car) +
+      detail("Car number", r.car_number) + detail("Insurance expiry", fmtDate(r.expiry)) +
+      detail("Notes", r.notes) + tag + "</div>" +
+      '<div class="actions">' + actions + "</div></article>";
+  }
+  function renderInsurance() {
+    var all = insuranceRows();
+    var q = state.insSearch.trim().toLowerCase();
+    var list = all.filter(function (r) {
+      if (state.insFilter === "30" && !(r.days !== null && r.days >= 0 && r.days <= 30)) return false;
+      if (state.insFilter === "expired" && !(r.days !== null && r.days < 0)) return false;
+      if (!q) return true;
+      return [r.name, r.phone, r.car, r.car_number].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    var soon = all.filter(function (r) { return r.days !== null && r.days >= 0 && r.days <= 30; }).length;
+    var expired = all.filter(function (r) { return r.days !== null && r.days < 0; }).length;
+    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Customer Records / Delivery Note me jo date save ki, wo yahan automatic dikhti hai. Jo customer humse car nahi liya, usko neeche wale form se add karo.");
+    html += '<form id="insurance-form" class="card"><h2 class="group" style="margin-top:0">' +
+      (state.insEditingId ? "Edit Insurance Record" : "➕ Add Insurance Customer (car humse nahi li)") +
+      '</h2><div class="crm-grid">' +
+      '<label>Customer name<input name="name" placeholder="e.g. Ramesh Gupta"></label>' +
+      '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
+      '<label>Car number (optional)<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase"></label>' +
+      '<label>Car model (optional)<input name="car_model" placeholder="e.g. Maruti Swift"></label>' +
+      dateField("Insurance expiry date", "insurance_expiry") +
+      '<label>Notes<input name="notes" placeholder="e.g. renewal humse karana hai"></label>' +
+      '</div><div class="actions">' +
+      '<button class="btn btn-primary btn-small" type="submit" id="insurance-save" style="width:auto;margin:0">' +
+      (state.insEditingId ? "Save Changes" : "Add Insurance Record") + '</button>' +
+      (state.insEditingId ? '<button class="btn btn-edit btn-small" type="button" id="insurance-cancel">Cancel edit</button>' : "") +
+      '</div><p class="msg" id="insurance-msg"></p></form>';
+    html += '<div class="filter-row">' +
+      [["all", "All (" + all.length + ")"], ["30", "30 din me expire (" + soon + ")"],
+       ["expired", "Expired (" + expired + ")"]].map(function (f) {
+        return '<button class="chip' + (state.insFilter === f[0] ? " active" : "") +
+          '" type="button" data-ins-filter="' + f[0] + '">' + f[1] + "</button>";
+      }).join("") + "</div>";
+    html += '<input class="search" id="ins-search" type="search" placeholder="Search name, number, car, car number..." value="' + esc(state.insSearch) + '">';
+    html += '<h2 class="group">Insurance Expiry — sabse pehle expire hone wali upar (' + list.length + ")</h2>";
+    html += list.length ? list.map(insuranceCard).join("")
+      : '<p class="msg">Abhi koi insurance record nahi. Customer Records ya Delivery Note me insurance expiry date bharne se yahan automatic aa jayega, ya upar form se alag insurance customer add karo.</p>';
+    return html;
+  }
+  function bindInsurance() {
+    bindSearch("ins-search", "insSearch");
+    var form = document.getElementById("insurance-form");
+    if (!form) return;
+    if (state.insEditingId) {
+      var r = (state.insurance || []).filter(function (x) { return x.id === state.insEditingId; })[0];
+      if (r) ["name","phone","car_number","car_model","insurance_expiry","notes"]
+        .forEach(function (k) { if (form.elements[k]) form.elements[k].value = r[k] || ""; });
+      form.scrollIntoView({ behavior: "smooth" });
+    }
+    var cancel = document.getElementById("insurance-cancel");
+    if (cancel) cancel.addEventListener("click", function () {
+      state.insEditingId = null; render();
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var data = {};
+      ["name","phone","car_number","car_model","insurance_expiry","notes"]
+        .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
+      var msg = document.getElementById("insurance-msg");
+      var dateErr = validateDateSelects(form);
+      if (dateErr) { msg.textContent = dateErr; msg.className = "msg error"; return; }
+      if (!data.insurance_expiry) {
+        msg.textContent = "Insurance expiry date select karo (Day, Month, Year teeno).";
+        msg.className = "msg error"; return;
+      }
+      var btn = document.getElementById("insurance-save");
+      btn.disabled = true; btn.textContent = "Saving…";
+      api(state.insEditingId ? "/api/insurance?id=" + encodeURIComponent(state.insEditingId) : "/api/insurance", {
+        method: state.insEditingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function () {
+        state.insEditingId = null;
+        return loadAll();
+      }).then(render).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        btn.disabled = false;
+        btn.textContent = state.insEditingId ? "Save Changes" : "Add Insurance Record";
+        msg.textContent = err.message; msg.className = "msg error";
+      });
+    });
+  }
+
   function renderTransfers() {
     var q = state.transferSearch.trim().toLowerCase();
     var list = state.transfers.filter(function (t) {
@@ -1127,6 +1275,9 @@
     var bt = document.getElementById("badge-transfer");
     var pendT = state.transfers.filter(function (t) { return t.status !== "done"; }).length;
     if (bt) { bt.textContent = pendT; bt.classList.toggle("hidden", !pendT); }
+    var bins = document.getElementById("badge-insurance");
+    var insSoon = insuranceRows().filter(function (r) { return r.days !== null && r.days <= 30; }).length;
+    if (bins) { bins.textContent = insSoon; bins.classList.toggle("hidden", !insSoon); }
     var bi = document.getElementById("badge-inv");
     var avail = (window.CARS || []).filter(function (c) {
       return (state.invStatuses[c.id] || "available") === "available";
@@ -1144,6 +1295,7 @@
       state.section === "inventory" ? renderInventory() :
       state.section === "transfers" ? renderTransfers() :
       state.section === "customers" ? renderCustomers() :
+      state.section === "insurance" ? renderInsurance() :
       state.section === "delivery" ? renderDelivery() :
       state.section === "profile" ? renderProfile() :
       renderDashboard();
@@ -1745,6 +1897,7 @@
     bindDelivery();
     bindInventory();
     bindTransfers();
+    bindInsurance();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("crm-search", "crmSearch");
@@ -1902,6 +2055,31 @@
           window.alert("Is browser me photo share nahi ho sakta — photo download ho gayi hai, WhatsApp me attach karke bhej do.");
         }
       }, "image/png");
+      return;
+    }
+
+    var insFilter = e.target.closest("[data-ins-filter]");
+    if (insFilter) { state.insFilter = insFilter.getAttribute("data-ins-filter"); render(); return; }
+    var insEdit = e.target.closest("[data-ins-edit]");
+    if (insEdit) {
+      state.insEditingId = Number(insEdit.getAttribute("data-ins-edit"));
+      state.section = "insurance"; render(); window.scrollTo(0, 0); return;
+    }
+    var insCustEdit = e.target.closest("[data-ins-customer-edit]");
+    if (insCustEdit) {
+      state.editingId = Number(insCustEdit.getAttribute("data-ins-customer-edit"));
+      state.section = "customers"; render(); window.scrollTo(0, 0); return;
+    }
+    var insDel = e.target.closest("[data-ins-delete]");
+    if (insDel) {
+      if (!window.confirm("Delete " + (insDel.getAttribute("data-name") || "this customer") +
+        " ka insurance record permanently?")) return;
+      insDel.disabled = true;
+      api("/api/insurance?id=" + encodeURIComponent(insDel.getAttribute("data-ins-delete")), { method: "DELETE" })
+        .then(function () {
+          if (state.insEditingId === Number(insDel.getAttribute("data-ins-delete"))) state.insEditingId = null;
+          return loadAll();
+        }).then(render).catch(reloadOrLogout);
       return;
     }
 
