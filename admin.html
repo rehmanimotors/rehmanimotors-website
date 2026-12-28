@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin (Leads + Customer Records)</title>
-<meta name="rm-admin-version" content="crm-v1-20261228">
-<link rel="stylesheet" href="styles.css?v=20261228crm">
+<meta name="rm-admin-version" content="crm-v2-20261228">
+<link rel="stylesheet" href="styles.css?v=20261228crm2">
 <style>
   body{padding-bottom:30px}
   .admin-wrap{max-width:900px;margin:0 auto;padding:24px 16px}
@@ -227,8 +227,6 @@
     '<label>Date of birth (birthday)<input name="dob" type="date"></label>' +
     '<label>Car bought<input name="car_bought" placeholder="e.g. Honda City ZX 2018"></label>' +
     '<label>Purchase / delivery date<input name="purchase_date" type="date"></label>' +
-    '<label>Insurance company<input name="insurance_company"></label>' +
-    '<label>Policy number<input name="policy_number"></label>' +
     '<label>Insurance expiry date<input name="insurance_expiry" type="date"></label>' +
     '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2"></textarea></label>' +
     '</div><div class="lead-actions">' +
@@ -271,7 +269,7 @@
     html += insurance.length ? insurance.map(function (x) {
       var c = x.c;
       return alertCard("Insurance " + whenLabel(x.days), c,
-        [c.car_bought, c.car_number, c.insurance_company, c.policy_number ? "Policy " + c.policy_number : "", "Expiry " + fmtDate(c.insurance_expiry)].filter(Boolean).join(" • "),
+        [c.car_bought, c.car_number, "Expiry " + fmtDate(c.insurance_expiry)].filter(Boolean).join(" • "),
         "Hello " + c.name + ", Rehmani Motors se reminder — aapki car" + (c.car_bought ? " (" + c.car_bought + ")" : "") + (c.car_number ? " " + c.car_number : "") + " ki insurance " + fmtDate(c.insurance_expiry) + " ko expire ho rahi hai. Renewal ke liye humse sampark karein, hum madad kar denge. Call/WhatsApp: 9833464845",
         x.days <= 1 ? "crm-alert" : "crm-soon");
     }).join("") : '<p class="msg">Next 30 days mein koi insurance expiry nahi.</p>';
@@ -303,7 +301,6 @@
         detail("Phone", c.phone) + detail("Car", c.car_bought) +
         detail("Date of birth", c.dob ? fmtDate(c.dob) : "") +
         detail("Purchase / delivery", c.purchase_date ? fmtDate(c.purchase_date) : "") +
-        detail("Insurance", [c.insurance_company, c.policy_number].filter(Boolean).join(" • ")) +
         detail("Insurance expiry", c.insurance_expiry ? fmtDate(c.insurance_expiry) : "") +
         (c.aadhaar ? '<b>Aadhaar:</b> <span data-aadhaar="' + esc(c.id) + '">' + esc(maskAadhaar(c.aadhaar)) + '</span> ' +
           '<button class="btn btn-small btn-edit" type="button" data-reveal="' + esc(c.id) + '">Show</button><br>' : "") +
@@ -337,7 +334,7 @@
     var c = customers.filter(function (x) { return x.id === editingId; })[0];
     var form = document.getElementById("crm-form");
     if (!c || !form) return;
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_company","policy_number","insurance_expiry","notes"]
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"]
       .forEach(function (k) { if (form.elements[k]) form.elements[k].value = c[k] || ""; });
     document.getElementById("crm-save").textContent = "Save Changes";
     document.getElementById("crm-cancel").style.display = "";
@@ -348,7 +345,7 @@
     e.preventDefault();
     var form = e.target;
     var data = {};
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_company","policy_number","insurance_expiry","notes"]
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"]
       .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
     var aadhaarDigits = data.aadhaar.replace(/\D/g, "");
     var crmMsg = document.getElementById("crm-msg");

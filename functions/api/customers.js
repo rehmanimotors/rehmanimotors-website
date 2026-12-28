@@ -2,7 +2,7 @@
 // Admin only: every method requires x-admin-key matching env.ADMIN_KEY
 // (same check as /api/leads). Never public. Stores customer name, phone,
 // car registration number, Aadhaar number, date of birth, car bought,
-// purchase/delivery date, insurance policy + expiry, notes in D1.
+// purchase/delivery date, insurance expiry date, notes in D1.
 // Aadhaar values are never logged.
 
 function json(body, status = 200) {
@@ -39,8 +39,6 @@ async function ensureTable(db) {
       dob TEXT NOT NULL DEFAULT '',
       car_bought TEXT NOT NULL DEFAULT '',
       purchase_date TEXT NOT NULL DEFAULT '',
-      insurance_company TEXT NOT NULL DEFAULT '',
-      policy_number TEXT NOT NULL DEFAULT '',
       insurance_expiry TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -71,8 +69,6 @@ function parseBody(body) {
     dob: s("dob", 10),
     car_bought: s("car_bought", 160),
     purchase_date: s("purchase_date", 10),
-    insurance_company: s("insurance_company", 120),
-    policy_number: s("policy_number", 80),
     insurance_expiry: s("insurance_expiry", 10),
     notes: s("notes", 1000),
   };
@@ -91,7 +87,7 @@ async function readJson(request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad");
   return body;
 }
-const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_company","policy_number","insurance_expiry","notes"];
+const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
