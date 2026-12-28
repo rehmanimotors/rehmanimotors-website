@@ -69,6 +69,9 @@ async function ensureTables(db) {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_lead_rate_ip
        ON lead_rate (ip_hash, created_at)`),
   ]);
+  for (const col of ["lead_status TEXT", "admin_notes TEXT"]) {
+    try { await db.prepare(`ALTER TABLE leads ADD COLUMN ${col}`).run(); } catch {}
+  }
 }
 function validatePhotos(photos) {
   if (photos === undefined || photos === null) return { photos: [] };
@@ -181,6 +184,7 @@ function parseLead(row) {
     location: row.location, data, created_at: row.created_at,
     photoStatus: row.photo_status || (row.type === "sell" ? "none" : undefined),
     photoCount: row.photo_count || 0,
+    lead_status: row.lead_status || "", admin_notes: row.admin_notes || "",
   };
 }
 
@@ -220,7 +224,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   const { results } = await env.DB.prepare(
-    `SELECT l.id, l.type, l.name, l.whatsapp, l.location, l.data, l.created_at,
+    `SELECT l.id, l.type, l.name, l.whatsapp, l.location, l.data, l.created_at, l.lead_status, l.admin_notes,
             s.status AS photo_status, s.photo_count
      FROM leads l LEFT JOIN seller_photos s ON s.lead_id = l.id
      ORDER BY l.id DESC LIMIT 200`
@@ -236,9 +240,19 @@ export async function onRequestPatch({ request, env }) {
   const id = Number(url.searchParams.get("id"));
   const action = url.searchParams.get("action");
   if (!Number.isInteger(id) || id <= 0) return json({ error: "Invalid lead id." }, 400);
+  await ensureTables(env.DB);
+  if (action === "update") {
+    let body; try { body = await request.json(); } catch { return json({ error: "Invalid request." }, 400); }
+    const status = String(body.lead_status ?? "").toLowerCase();
+    if (!["", "hot", "warm", "cold"].includes(status)) return json({ error: "Status hot, warm, cold ya auto hona chahiye." }, 400);
+    const notes = String(body.admin_notes ?? "").slice(0, 2000);
+    const r = await env.DB.prepare("UPDATE leads SET lead_status = ?, admin_notes = ? WHERE id = ?")
+      .bind(status || null, notes, id).run();
+    if (!(r.meta?.changes)) return json({ error: "Lead not found." }, 404);
+    return json({ ok: true, id, lead_status: status, admin_notes: notes });
+  }
   if (action !== "approve" && action !== "reject") return json({ error: "Invalid action." }, 400);
 
-  await ensureTables(env.DB);
   const row = await env.DB.prepare(
     "SELECT status FROM seller_photos WHERE lead_id = ?"
   ).bind(id).first();

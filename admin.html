@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v27-20261229">
+<meta name="rm-admin-version" content="admin-v28-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -124,6 +124,10 @@
   .tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:900;letter-spacing:.04em}
   .tag-hot{background:rgba(225,29,72,.12);color:var(--red)}
   .tag-warm{background:rgba(217,119,6,.14);color:var(--amber)}
+  .tag-cold{background:rgba(100,116,139,.15);color:#475569}
+  .lead-edit{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-start}
+  .lead-edit select{padding:9px;border-radius:10px;border:1px solid var(--line-soft);font-weight:800}
+  .lead-edit textarea{flex:1;min-width:180px;padding:9px;border-radius:10px;border:1px solid var(--line-soft);font:inherit}
   .tag-sell{background:rgba(124,58,237,.13);color:var(--violet)}
   .tag-buy{background:var(--tint);color:var(--indigo)}
   .tag-pending{background:rgba(217,119,6,.14);color:var(--amber)}
@@ -474,6 +478,7 @@
   // Auto-classification (labelled in the UI): Hot = buy enquiry in the last
   // 7 days with budget + number; Warm = 8–30 days old, or recent without budget.
   function leadClass(lead) {
+    if (lead.lead_status) return lead.lead_status; // Zeb ka manual Hot/Warm/Cold
     if (lead.type !== "buy") return "";
     var age = leadAgeDays(lead), d = lead.data || {};
     if (age <= 7 && d.budget && digits(lead.whatsapp)) return "hot";
@@ -589,13 +594,21 @@
         detail("Inspection", d.inspection) + detail("Notes", d.notes) +
         detail("Photos", lead.photoStatus ? lead.photoStatus + (lead.photoCount ? " (" + lead.photoCount + ")" : "") : "");
     }
-    var tag = lead.type === "sell" ? '<span class="tag tag-sell">SELLER</span>'
-      : cls === "hot" ? '<span class="tag tag-hot">🔥 HOT</span>'
+    var tag = (lead.type === "sell" ? '<span class="tag tag-sell">SELLER</span> ' : "")
+      + (cls === "hot" ? '<span class="tag tag-hot">🔥 HOT</span>'
       : cls === "warm" ? '<span class="tag tag-warm">WARM</span>'
-      : '<span class="tag tag-buy">BUY</span>';
+      : cls === "cold" ? '<span class="tag tag-cold">❄ COLD</span>'
+      : lead.type === "buy" ? '<span class="tag tag-buy">BUY</span>' : "");
     return '<article class="card"><div class="card-top"><span class="card-name">' + esc(lead.name) +
       " " + tag + '</span><span class="card-time">' + esc(leadWhen(lead)) + "</span></div>" +
       '<div class="details">' + detail("WhatsApp", lead.whatsapp) + detail("Location", lead.location) + details + "</div>" +
+      '<div class="lead-edit"><select data-lead-status="' + esc(lead.id) + '" aria-label="Lead status">' +
+      '<option value=""' + (!lead.lead_status ? " selected" : "") + '>Auto</option>' +
+      '<option value="hot"' + (lead.lead_status === "hot" ? " selected" : "") + '>🔥 Hot</option>' +
+      '<option value="warm"' + (lead.lead_status === "warm" ? " selected" : "") + '>Warm</option>' +
+      '<option value="cold"' + (lead.lead_status === "cold" ? " selected" : "") + '>❄ Cold</option></select>' +
+      '<textarea data-lead-notes="' + esc(lead.id) + '" rows="2" placeholder="Notes — call par kya baat hui, update likho...">' + esc(lead.admin_notes || "") + '</textarea>' +
+      '<button class="btn btn-approve btn-small" type="button" data-save-lead="' + esc(lead.id) + '">Save</button></div>' +
       '<div class="actions">' + waBtn(lead.whatsapp) + callBtn(lead.whatsapp) +
       '<button class="btn btn-delete btn-small" type="button" data-delete-lead="' + esc(lead.id) +
       '" data-name="' + esc(lead.name) + '">Delete</button></div></article>';
@@ -760,7 +773,7 @@
   function renderDashboard() {
     var buy = state.leads.filter(function (l) { return l.type === "buy"; });
     var sell = state.leads.filter(function (l) { return l.type === "sell"; });
-    var hot = buy.filter(function (l) { return leadClass(l) === "hot"; });
+    var hot = state.leads.filter(function (l) { return leadClass(l) === "hot"; });
     var warm = buy.filter(function (l) { return leadClass(l) === "warm"; });
     var events = upcomingEvents();
     var pendingTransfers = transferRows().filter(function (t) { return t.status !== "done"; });
@@ -776,7 +789,7 @@
     var html = head("Dashboard", "Rehmani Motors • BKC, Mumbai • Buy Cars With Service History");
     html += dashboardStrips();
     html += '<div class="stats">' +
-      stat("hot", hot.length, "🔥 Hot Leads", "Last 7 days, budget + number", "requirements") +
+      stat("hot", hot.length, "🔥 Hot Leads", "Inko call karo — neeche list hai", "requirements") +
       stat("warm", warm.length, "Warm Leads", "8–30 days old enquiries", "requirements") +
       stat("", sell.length, "Sellers", state.pending.length + " photo approval pending", "sellers") +
       stat("", buy.length, "Buy Enquiries", "All requirements", "requirements") +
@@ -789,9 +802,9 @@
         insuranceRows().filter(function (r) { return r.days !== null && r.days >= 0 && r.days <= 30; }).length,
         "🛡 Insurance Expiring", "Next 30 days", "insurance") +
       "</div>";
-    html += '<p class="hint" style="margin-top:12px">Hot/Warm auto-classified: Hot = buy enquiry in last 7 days with budget &amp; number; Warm = 8–30 days old (or recent without budget).</p>';
+    html += '<p class="hint" style="margin-top:12px">Hot/Warm/Cold aap khud har lead par edit kar sakte hain (Auto par chhoda to system khud decide karega). Notes me call update likhkar Save karo.</p>';
 
-    html += '<h2 class="group">🔥 Hot Leads (' + hot.length + ")</h2>";
+    html += "<h2 class=\"group\">🔥 Hot Leads — Inko Call Karo (" + hot.length + ")</h2>";
     html += hot.length ? hot.slice(0, 10).map(leadCard).join("")
       : '<p class="msg">No hot leads right now. New buy enquiries will appear here.</p>';
     html += '<h2 class="group">Warm Leads (' + warm.length + ")</h2>";
@@ -3295,6 +3308,18 @@
       api("/api/leads?id=" + encodeURIComponent(photo.getAttribute("data-lead-id")) + "&action=" + action,
         { method: "PATCH" })
         .then(loadAll).then(render).catch(reloadOrLogout);
+      return;
+    }
+    var saveLead = e.target.closest("[data-save-lead]");
+    if (saveLead) {
+      var lid = saveLead.getAttribute("data-save-lead");
+      var sel = document.querySelector('[data-lead-status="' + lid + '"]');
+      var ta = document.querySelector('[data-lead-notes="' + lid + '"]');
+      saveLead.disabled = true; saveLead.textContent = "Saving…";
+      api("/api/leads?id=" + encodeURIComponent(lid) + "&action=update", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lead_status: sel ? sel.value : "", admin_notes: ta ? ta.value : "" })
+      }).then(loadAll).then(render).catch(reloadOrLogout);
       return;
     }
     var del = e.target.closest("[data-delete-lead]");
