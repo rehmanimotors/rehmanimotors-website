@@ -122,6 +122,22 @@ export async function onRequestPost({ request, env }) {
   const { transfer, error } = parseBody(body);
   if (error) return json({ error }, 400);
   await ensureTable(env.DB);
+  // Duplicate prevention: same person updates latest record, older removed.
+  {
+    const { results } = await env.DB.prepare(
+      `SELECT id FROM transfers WHERE ? <> '' AND customer_phone = ? AND ? <> '' AND car_number = ? ORDER BY updated_at DESC, id DESC`
+    ).bind(transfer.customer_phone, transfer.customer_phone, transfer.car_number, transfer.car_number).all();
+    if (results && results.length) {
+      const keepId = results[0].id;
+      await env.DB.prepare(
+        `UPDATE transfers SET ${COLS.map(k => k + " = ?").join(", ")},
+         updated_at = datetime('now') WHERE id = ?`
+      ).bind(...COLS.map(k => transfer[k]), keepId).run();
+      for (const dup of results.slice(1))
+        await env.DB.prepare("DELETE FROM transfers WHERE id = ?").bind(dup.id).run();
+      return json({ ok: true, id: keepId, updated: true, duplicatesRemoved: results.length - 1 });
+    }
+  }
   const r = await env.DB.prepare(
     `INSERT INTO transfers (${COLS.join(", ")}) VALUES (${COLS.map(() => "?").join(", ")})`
   ).bind(...COLS.map(k => transfer[k])).run();

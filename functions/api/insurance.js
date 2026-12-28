@@ -84,6 +84,22 @@ export async function onRequestPost({ request, env }) {
   const { record, error } = parseBody(body);
   if (error) return json({ error }, 400);
   await ensureTable(env.DB);
+  // Duplicate prevention: same person updates latest record, older removed.
+  {
+    const { results } = await env.DB.prepare(
+      `SELECT id FROM insurance_records WHERE (? <> '' AND phone = ?) OR (? = '' AND lower(trim(name)) = lower(trim(?)) AND insurance_expiry = ?) ORDER BY updated_at DESC, id DESC`
+    ).bind(record.phone, record.phone, record.phone, record.name, record.insurance_expiry).all();
+    if (results && results.length) {
+      const keepId = results[0].id;
+      await env.DB.prepare(
+        `UPDATE insurance_records SET ${COLS.map(k => k + " = ?").join(", ")},
+         updated_at = datetime('now') WHERE id = ?`
+      ).bind(...COLS.map(k => record[k]), keepId).run();
+      for (const dup of results.slice(1))
+        await env.DB.prepare("DELETE FROM insurance_records WHERE id = ?").bind(dup.id).run();
+      return json({ ok: true, id: keepId, updated: true, duplicatesRemoved: results.length - 1 });
+    }
+  }
   const r = await env.DB.prepare(
     `INSERT INTO insurance_records (${COLS.join(", ")}) VALUES (${COLS.map(() => "?").join(", ")})`
   ).bind(...COLS.map(k => record[k])).run();

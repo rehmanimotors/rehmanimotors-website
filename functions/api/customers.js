@@ -157,6 +157,38 @@ export async function onRequestPost({ request, env }) {
   const { customer, error } = parseBody(body);
   if (error) return json({ error }, 400);
   await ensureTable(env.DB);
+  // Duplicate prevention: same person (same phone + same car / DOB / name)
+  // updates the LATEST existing record instead of creating a second one,
+  // and older duplicates of that person are removed.
+  if (customer.phone) {
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM customers WHERE phone = ? ORDER BY updated_at DESC, id DESC`
+    ).bind(customer.phone).all();
+    const norm = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+    const matches = (results || []).filter((x) =>
+      (customer.car_number && x.car_number && x.car_number === customer.car_number) ||
+      (customer.dob && x.dob && x.dob === customer.dob) ||
+      norm(x.name) === norm(customer.name));
+    if (matches.length) {
+      const keep = matches[0];
+      const merged = { ...customer };
+      for (const k of ["car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"])
+        if (!merged[k] && keep[k]) merged[k] = keep[k];
+      if (!merged.sold_price && keep.sold_price) merged.sold_price = keep.sold_price;
+      await env.DB.prepare(
+        `UPDATE customers SET ${COLS.map((k) => k + " = ?").join(", ")}, updated_at = datetime('now') WHERE id = ?`
+      ).bind(...COLS.map((k) => merged[k]), keep.id).run();
+      for (const dup of matches.slice(1)) {
+        try { await env.DB.prepare(
+          "UPDATE delivery_notes SET customer_id = ? WHERE customer_id = ?").bind(keep.id, dup.id).run();
+        } catch {}
+        await env.DB.prepare("DELETE FROM transfers WHERE customer_id = ?").bind(dup.id).run();
+        await env.DB.prepare("DELETE FROM customers WHERE id = ?").bind(dup.id).run();
+      }
+      await syncTransfer(env.DB, keep.id, merged, keep.transfer_done, keep.notes);
+      return json({ ok: true, id: keep.id, updated: true, duplicatesRemoved: matches.length - 1 });
+    }
+  }
   const result = await env.DB.prepare(
     `INSERT INTO customers (${COLS.join(", ")}) VALUES (${COLS.map(() => "?").join(", ")})`
   ).bind(...COLS.map((k) => customer[k])).run();

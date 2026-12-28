@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v22-20261228">
+<meta name="rm-admin-version" content="admin-v23-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -206,6 +206,19 @@
   .chip{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;
     font-weight:800;font-size:14px;color:var(--indigo)}
   .chip.active{background:var(--indigo);color:#fff}
+  .todo-card{display:flex;gap:13px;align-items:flex-start}
+  .todo-check{width:34px;height:34px;flex:0 0 34px;border-radius:50%;border:2.5px solid var(--line);
+    background:#fff;font-size:19px;font-weight:900;color:#fff;line-height:1;margin-top:2px}
+  .todo-check.done{background:#16a34a;border-color:#16a34a}
+  .todo-main{flex:1;min-width:0}
+  .todo-title{font-weight:900;font-size:16.5px;word-break:break-word}
+  .todo-title.done{text-decoration:line-through;color:var(--muted)}
+  .tag-urgent{background:#dc2626;color:#fff}
+  .tag-high{background:rgba(217,119,6,.16);color:var(--amber)}
+  .tag-normal{background:var(--tint);color:var(--indigo)}
+  .tag-low{background:rgba(91,95,122,.14);color:var(--muted)}
+  .tag-assignee{background:rgba(124,58,237,.13);color:var(--violet)}
+  .todo-overdue{color:var(--red);font-weight:900}
 
   @media(max-width:820px){
     .app{flex-direction:column}
@@ -260,6 +273,7 @@
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
+      <button class="nav-btn" type="button" data-section="todos"><span class="ico">✅</span>To-Do List<span class="badge hidden" id="badge-todo"></span></button>
     </nav>
   </aside>
   <main class="main" id="main"></main>
@@ -287,6 +301,7 @@
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
     insurance: [], insSearch: "", insFilter: "all", insEditingId: null,
     birthdays: [], bdaySearch: "", bdayFilter: "all", bdayEditingId: null,
+    todos: [], todoSearch: "", todoFilter: "pending", todoEditingId: null,
     openForms: {} // section forms hidden behind a top button by default
   };
 
@@ -296,6 +311,49 @@
     });
   }
   function digits(s) { return String(s || "").replace(/\D/g, ""); }
+  /* Duplicate fix: same person ek hi baar dikhega — normalized phone se
+     pehchano (phone na ho to naam + date), LATEST timestamp wala record
+     rakho, purana duplicate chhupa do. */
+  function normPhone(s) {
+    var d = digits(s);
+    if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
+    if (d.length === 11 && d.indexOf("0") === 0) d = d.slice(1);
+    return d;
+  }
+  function normName(s) { return String(s || "").trim().toLowerCase().replace(/\s+/g, " "); }
+  function rowTs(r) {
+    var t = Date.parse(String((r && (r.updated_at || r.created_at)) || "").replace(" ", "T") + "Z");
+    return isNaN(t) ? 0 : t;
+  }
+  function dedupeLatest(rows, keyFn) {
+    var byKey = {}, order = [];
+    rows.forEach(function (r) {
+      var k = keyFn(r);
+      if (!k) { order.push(r); return; }
+      var prev = byKey[k];
+      if (!prev) { byKey[k] = r; order.push(r); return; }
+      var newer = rowTs(r) > rowTs(prev) ||
+        (rowTs(r) === rowTs(prev) && Number(r.id || 0) > Number(prev.id || 0));
+      if (newer) { order[order.indexOf(prev)] = r; byKey[k] = r; }
+    });
+    return order;
+  }
+  function dedupedCustomers() {
+    return dedupeLatest(state.customers || [], function (c) {
+      var ph = normPhone(c.phone);
+      if (ph) return "p:" + ph;
+      return "n:" + normName(c.name) + "|" + (c.dob || c.car_number || "");
+    });
+  }
+  function transferRows() {
+    return dedupeLatest(state.transfers || [], function (t) {
+      var ph = normPhone(t.customer_phone);
+      var car = String(t.car_number || "").toUpperCase().replace(/\s+/g, "");
+      if (ph && car) return "p:" + ph + "|" + car;
+      if (t.customer_id) return "c:" + t.customer_id;
+      return "n:" + normName(t.customer_name) + "|" + car;
+    });
+  }
   /* Forms stay hidden behind a top button; saved lists show directly.
      Editing forces the form open; after save/cancel it closes again. */
   function formOpen(key, editing) { return !!(editing || state.openForms[key]); }
@@ -446,7 +504,8 @@
       api("/api/delivery-notes").catch(function () { return { notes: [] }; }),
       api("/api/insurance").catch(function () { return { insurance: [] }; }),
       api("/api/birthdays").catch(function () { return { birthdays: [] }; }),
-      api("/api/inventory-costing").catch(function () { return { costing: [] }; })
+      api("/api/inventory-costing").catch(function () { return { costing: [] }; }),
+      api("/api/todos").catch(function () { return { todos: [] }; })
     ]).then(function (r) {
       state.leads = r[0].leads || [];
       state.pending = r[1].pending || [];
@@ -459,6 +518,7 @@
       state.insurance = r[7].insurance || [];
       state.birthdays = r[8].birthdays || [];
       state.costing = r[9].costing || [];
+      state.todos = r[10].todos || [];
     });
   }
   function verifyAndLoad(key) {
@@ -472,7 +532,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null;
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null; state.todos = []; state.todoEditingId = null;
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -591,7 +651,7 @@
   }
   function upcomingEvents() {
     var events = [];
-    state.customers.forEach(function (c) {
+    dedupedCustomers().forEach(function (c) {
       var b = daysUntilAnnual(c.dob);
       if (b && b.days <= 30) events.push({ kind: "🎂 Birthday", c: c, days: b.days,
         sub: fmtDate(c.dob),
@@ -670,7 +730,8 @@
   function dashboardStrips() {
     var ins = insuranceRows().filter(function (r) { return r.days !== null && r.days <= 30; });
     var bday = birthdayRows().filter(function (r) { return r.days !== null && r.days <= 30; });
-    var pend = state.transfers.filter(function (t) { return t.status !== "done"; });
+    var pend = transferRows().filter(function (t) { return t.status !== "done"; });
+    var todoPend = todoRows().filter(function (t) { return !t.done; });
     return '<div class="mini-strips">' +
       miniStrip("🛡 Insurance Expiring — 30 days", "insurance",
         ins.map(function (r) {
@@ -689,6 +750,13 @@
           return "<b>" + esc(t.customer_name || "Customer") + "</b> — " +
             esc([t.car_name, t.car_number].filter(Boolean).join(" ") || "car");
         }), "Koi transfer pending nahi 🎉", false) +
+      miniStrip("✅ To-Do — Pending Kaam", "todos",
+        todoPend.map(function (t) {
+          return "<b>" + esc(t.title) + "</b> — " + esc(t.assigned_to || "Zeb") +
+            (t.due_date ? " • " + esc(fmtDate(t.due_date)) + (t.due_time ? " " + esc(fmtTime12(t.due_time)) : "") : "") +
+            (todoOverdue(t) ? " (OVERDUE)" : "");
+        }), "Koi kaam pending nahi 🎉",
+        todoPend.some(function (t) { return todoOverdue(t); })) +
       "</div>";
   }
 
@@ -698,7 +766,7 @@
     var hot = buy.filter(function (l) { return leadClass(l) === "hot"; });
     var warm = buy.filter(function (l) { return leadClass(l) === "warm"; });
     var events = upcomingEvents();
-    var pendingTransfers = state.transfers.filter(function (t) { return t.status !== "done"; });
+    var pendingTransfers = transferRows().filter(function (t) { return t.status !== "done"; });
     var availableCount = (window.CARS || []).filter(function (c) {
       return (state.invStatuses[c.id] || "available") === "available";
     }).length + state.invCars.filter(function (c) { return c.status === "available"; }).length;
@@ -1262,6 +1330,7 @@
       (t.status !== "done"
         ? '<button class="btn btn-approve btn-small" type="button" data-transfer-done="' + esc(t.id) + '">Mark Done</button>' : "") +
       '<button class="btn btn-delete btn-small" type="button" data-transfer-delete="' + esc(t.id) +
+      '" data-linked="' + (t.customer_id ? "1" : "") +
       '" data-name="' + esc(t.car_number || t.car_name || "record") + '">Delete</button>' +
       "</div></article>";
   }
@@ -1277,21 +1346,24 @@
       " ko expire ho rahi hai. Renewal ke liye humse sampark karein, hum madad kar denge. Call/WhatsApp: 9833464845";
   }
   function insuranceRows() {
-    var rows = [], seen = {};
-    state.customers.forEach(function (c) {
+    var rows = [];
+    dedupedCustomers().forEach(function (c) {
       if (!c.insurance_expiry) return;
-      var key = digits(c.phone) + "|" + c.insurance_expiry;
-      seen[key] = true;
       rows.push({ source: "customer", id: c.id, name: c.name, phone: c.phone || "",
         car: c.car_bought || "", car_number: c.car_number || "",
-        expiry: c.insurance_expiry, days: daysUntil(c.insurance_expiry), notes: "" });
+        expiry: c.insurance_expiry, days: daysUntil(c.insurance_expiry), notes: "",
+        updated_at: c.updated_at, created_at: c.created_at });
     });
     (state.insurance || []).forEach(function (r) {
-      var key = digits(r.phone) + "|" + r.insurance_expiry;
-      if (digits(r.phone) && seen[key]) return; // same person+date already from Delivery Note
       rows.push({ source: "standalone", id: r.id, name: r.name, phone: r.phone || "",
         car: r.car_model || "", car_number: r.car_number || "",
-        expiry: r.insurance_expiry, days: daysUntil(r.insurance_expiry), notes: r.notes || "" });
+        expiry: r.insurance_expiry, days: daysUntil(r.insurance_expiry), notes: r.notes || "",
+        updated_at: r.updated_at, created_at: r.created_at });
+    });
+    // Same person do baar nahi — latest timestamp wala hi dikhega.
+    rows = dedupeLatest(rows, function (r) {
+      var ph = normPhone(r.phone);
+      return ph ? "p:" + ph : "n:" + normName(r.name) + "|" + r.expiry;
     });
     return rows.sort(function (a, b) {
       return (a.days === null ? 99999 : a.days) - (b.days === null ? 99999 : b.days);
@@ -1306,7 +1378,9 @@
       : '<span class="tag">Insurance customer</span>';
     var actions = (r.phone ? waBtn(r.phone, "WhatsApp Reminder", insuranceWaText(r)) + callBtn(r.phone) : "") +
       (r.source === "customer"
-        ? linkedNoteBtn(r.id)
+        ? linkedNoteBtn(r.id) +
+          '<button class="btn btn-delete btn-small" type="button" data-ins-customer-delete="' + esc(r.id) +
+          '" data-name="' + esc(r.name) + '">Delete</button>'
         : '<button class="btn btn-edit btn-small" type="button" data-ins-edit="' + esc(r.id) + '">Edit</button>' +
           '<button class="btn btn-delete btn-small" type="button" data-ins-delete="' + esc(r.id) +
           '" data-name="' + esc(r.name) + '">Delete</button>');
@@ -1409,22 +1483,25 @@
     return "Hello " + r.name + ", Rehmani Motors ki taraf se aapko janamdin ki bahut bahut shubhkamnayein! Aapka saal khushiyon bhara ho.";
   }
   function birthdayRows() {
-    var rows = [], seen = {};
-    state.customers.forEach(function (c) {
+    var rows = [];
+    dedupedCustomers().forEach(function (c) {
       if (!c.dob) return;
-      var key = digits(c.phone) + "|" + c.dob;
-      seen[key] = true;
       var a = daysUntilAnnual(c.dob);
       rows.push({ source: "customer", id: c.id, name: c.name, phone: c.phone || "",
         car: c.car_bought || "", car_number: c.car_number || "",
-        dob: c.dob, days: a ? a.days : null, notes: "" });
+        dob: c.dob, days: a ? a.days : null, notes: "",
+        updated_at: c.updated_at, created_at: c.created_at });
     });
     (state.birthdays || []).forEach(function (r) {
-      var key = digits(r.phone) + "|" + r.dob;
-      if (digits(r.phone) && seen[key]) return;
       var a = daysUntilAnnual(r.dob);
       rows.push({ source: "standalone", id: r.id, name: r.name, phone: r.phone || "",
-        car: "", car_number: "", dob: r.dob, days: a ? a.days : null, notes: r.notes || "" });
+        car: "", car_number: "", dob: r.dob, days: a ? a.days : null, notes: r.notes || "",
+        updated_at: r.updated_at, created_at: r.created_at });
+    });
+    // Same person do baar nahi — latest timestamp wala hi dikhega.
+    rows = dedupeLatest(rows, function (r) {
+      var ph = normPhone(r.phone);
+      return ph ? "p:" + ph : "n:" + normName(r.name) + "|" + r.dob;
     });
     return rows.sort(function (a, b) {
       return (a.days === null ? 99999 : a.days) - (b.days === null ? 99999 : b.days);
@@ -1439,7 +1516,9 @@
       : '<span class="tag">Birthday record</span>';
     var actions = (r.phone ? waBtn(r.phone, "WhatsApp Wish", birthdayWaText(r)) + callBtn(r.phone) : "") +
       (r.source === "customer"
-        ? linkedNoteBtn(r.id)
+        ? linkedNoteBtn(r.id) +
+          '<button class="btn btn-delete btn-small" type="button" data-bday-customer-delete="' + esc(r.id) +
+          '" data-name="' + esc(r.name) + '">Delete</button>'
         : '<button class="btn btn-edit btn-small" type="button" data-bday-edit="' + esc(r.id) + '">Edit</button>' +
           '<button class="btn btn-delete btn-small" type="button" data-bday-delete="' + esc(r.id) +
           '" data-name="' + esc(r.name) + '">Delete</button>');
@@ -1530,14 +1609,14 @@
 
   function renderTransfers() {
     var q = state.transferSearch.trim().toLowerCase();
-    var list = state.transfers.filter(function (t) {
+    var list = transferRows().filter(function (t) {
       if (state.transferFilter === "pending" && t.status === "done") return false;
       if (state.transferFilter === "done" && t.status !== "done") return false;
       if (!q) return true;
       return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
-    var pend = state.transfers.filter(function (t) { return t.status !== "done"; }).length;
+    var pend = transferRows().filter(function (t) { return t.status !== "done"; }).length;
     var html = head("Transfer / Documents", "RC transfer hua ya nahi, kaunsa document customer se lena hai / customer ko dena hai — sab yahan. Private hai.");
     html += formToggleRow(formToggleBtn("transfers", "➕ Add Transfer Record — Form kholo", state.transferEditingId));
     html += '<form id="transfer-form" class="card' + (formOpen("transfers", state.transferEditingId) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">' +
@@ -1617,6 +1696,190 @@
     });
   }
 
+  /* ---------------- To-Do List ----------------
+     Team kaam: koi bhi (admin login se) task add karke Zeb / Hannan /
+     Team / kisi naam ko assign kar sakta hai, due date+time aur tag ke
+     saath. Ho jaye to gol checkmark dabao. */
+  function fmtTime12(v) {
+    if (!v) return "";
+    var p = v.split(":"), h = Number(p[0]), ap = h >= 12 ? "PM" : "AM";
+    return (h % 12 || 12) + ":" + p[1] + " " + ap;
+  }
+  function todoDueTs(t) {
+    if (!t.due_date) return null;
+    var p = t.due_date.split("-");
+    var tp = (t.due_time || "23:59").split(":");
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]),
+      Number(tp[0] || 23), Number(tp[1] || 59)).getTime();
+  }
+  function todoOverdue(t) {
+    if (t.done) return false;
+    var ts = todoDueTs(t);
+    return ts !== null && ts < Date.now();
+  }
+  function todoRows() {
+    var pri = { urgent: 0, high: 1, normal: 2, low: 3 };
+    return (state.todos || []).slice().sort(function (a, b) {
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      var ta = todoDueTs(a), tb = todoDueTs(b);
+      if (ta !== null || tb !== null) {
+        if (ta === null) return 1;
+        if (tb === null) return -1;
+        if (ta !== tb) return ta - tb;
+      }
+      var pa = pri[a.priority] != null ? pri[a.priority] : 2;
+      var pb = pri[b.priority] != null ? pri[b.priority] : 2;
+      if (pa !== pb) return pa - pb;
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+  }
+  function todoCard(t) {
+    var overdue = todoOverdue(t);
+    var dueTxt = t.due_date
+      ? fmtDate(t.due_date) + (t.due_time ? " • " + fmtTime12(t.due_time) : "")
+      : "";
+    var priLabel = { urgent: "🔴 URGENT", high: "🟠 High", normal: "Normal", low: "Low" }[t.priority] || "Normal";
+    return '<article class="card' + (overdue ? " alert" : "") + '"><div class="todo-card">' +
+      '<button class="todo-check' + (t.done ? " done" : "") + '" type="button" data-todo-toggle="' + esc(t.id) +
+      '" title="' + (t.done ? "Wapas pending karo" : "Kaam ho gaya — checkmark karo") + '">' +
+      (t.done ? "✓" : "") + "</button>" +
+      '<div class="todo-main"><div class="todo-title' + (t.done ? " done" : "") + '">' + esc(t.title) + "</div>" +
+      '<div class="details">' +
+      '<span class="tag tag-assignee">👤 ' + esc(t.assigned_to || "Zeb") + "</span> " +
+      '<span class="tag tag-' + esc(t.priority || "normal") + '">' + priLabel + "</span>" +
+      (t.tagged ? ' <span class="tag tag-buy">@' + esc(t.tagged) + "</span>" : "") +
+      (dueTxt ? '<br><b>Due:</b> ' + (overdue
+        ? '<span class="todo-overdue">' + esc(dueTxt) + " — OVERDUE ⚠️</span>"
+        : esc(dueTxt)) : "") +
+      (t.done ? "<br><b>Status:</b> ✅ Ho gaya" : "") +
+      (t.notes ? "<br>" + esc(t.notes).replace(/\n/g, "<br>") : "") +
+      '</div><div class="actions">' +
+      '<button class="btn ' + (t.done ? "btn-edit" : "btn-approve") + ' btn-small" type="button" data-todo-toggle="' +
+      esc(t.id) + '">' + (t.done ? "↩ Wapas Pending" : "✓ Ho Gaya") + "</button>" +
+      '<button class="btn btn-edit btn-small" type="button" data-todo-edit="' + esc(t.id) + '">Edit</button>' +
+      '<button class="btn btn-delete btn-small" type="button" data-todo-delete="' + esc(t.id) +
+      '" data-name="' + esc(t.title) + '">Delete</button>' +
+      "</div></div></div></article>";
+  }
+  function renderTodos() {
+    var all = todoRows();
+    var pend = all.filter(function (t) { return !t.done; });
+    var done = all.filter(function (t) { return t.done; });
+    var q = state.todoSearch.trim().toLowerCase();
+    var list = all.filter(function (t) {
+      if (state.todoFilter === "pending" && t.done) return false;
+      if (state.todoFilter === "done" && !t.done) return false;
+      if (["Zeb", "Hannan", "Team"].indexOf(state.todoFilter) !== -1 &&
+          normName(t.assigned_to) !== normName(state.todoFilter)) return false;
+      if (!q) return true;
+      return [t.title, t.assigned_to, t.tagged, t.notes].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    var editing = state.todoEditingId
+      ? (state.todos || []).filter(function (x) { return x.id === state.todoEditingId; })[0] : null;
+    var assignees = ["Zeb", "Hannan", "Team"];
+    if (editing && editing.assigned_to && assignees.indexOf(editing.assigned_to) === -1)
+      assignees.push(editing.assigned_to);
+    var html = head("✅ To-Do List", "Team ke kaam ek jagah — task add karo, Zeb / Hannan / Team ya kisi ko bhi assign karo, due date-time aur tag lagao. Kaam ho jaye to gol checkmark dabao.");
+    html += formToggleRow(formToggleBtn("todos", "➕ Naya Kaam Add Karo — Form kholo", state.todoEditingId));
+    html += '<form id="todo-form" class="card' + (formOpen("todos", state.todoEditingId) ? "" : " hidden") + '">' +
+      '<h2 class="group" style="margin-top:0">' + (editing ? "✏️ Kaam Edit Karo" : "➕ Naya Kaam") +
+      '</h2><div class="crm-grid">' +
+      '<label style="grid-column:1/-1">Kaam kya hai? *<input name="title" placeholder="e.g. Vrushab ko call karke Grand i10 ki photos mangao"></label>' +
+      '<label>Kisko assign karna hai?<select name="assigned_to">' +
+      assignees.map(function (a) {
+        return '<option value="' + esc(a) + '"' +
+          (editing && editing.assigned_to === a ? " selected" : "") + ">" + esc(a) + "</option>";
+      }).join("") + '<option value="__custom">Koi aur naam…</option></select></label>' +
+      '<label>Ya naam likho (assign)<input name="assigned_custom" placeholder="e.g. Gulam Uncle"></label>' +
+      dateField("Due date", "due_date") +
+      '<label>Due time<input name="due_time" type="time"></label>' +
+      '<label>Priority<select name="priority">' +
+      '<option value="normal">Normal</option><option value="urgent">🔴 Urgent</option>' +
+      '<option value="high">🟠 High</option><option value="low">Low</option></select></label>' +
+      '<label>Tag karo (@naam)<input name="tagged" placeholder="e.g. Hannan"></label>' +
+      '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2" placeholder="Kaam ki detail..."></textarea></label>' +
+      '</div><div class="actions">' +
+      '<button class="btn btn-primary btn-small" type="submit" id="todo-save" style="width:auto;margin:0">' +
+      (editing ? "Save Changes" : "✅ Kaam Add Karo") + "</button>" +
+      (editing ? '<button class="btn btn-edit btn-small" type="button" id="todo-cancel">Cancel edit</button>' : "") +
+      '</div><p class="msg" id="todo-msg"></p></form>';
+    html += '<div class="filter-row">' +
+      [["pending", "⏳ Pending (" + pend.length + ")"], ["done", "✅ Ho Gaya (" + done.length + ")"],
+       ["all", "All (" + all.length + ")"], ["Zeb", "👤 Zeb"], ["Hannan", "👤 Hannan"], ["Team", "👥 Team"]]
+      .map(function (f) {
+        return '<button class="chip' + (state.todoFilter === f[0] ? " active" : "") +
+          '" type="button" data-todo-filter="' + f[0] + '">' + f[1] + "</button>";
+      }).join("") + "</div>";
+    html += '<input class="search" id="todo-search" type="search" placeholder="Search kaam, naam, tag..." value="' + esc(state.todoSearch) + '">';
+    html += '<h2 class="group">Kaam (' + list.length + ")</h2>";
+    html += list.length ? list.map(todoCard).join("")
+      : '<p class="msg">Yahan koi kaam nahi. Upar ➕ button dabakar pehla kaam add karo — apne liye ya team ko assign karke.</p>';
+    return html;
+  }
+  function bindTodos() {
+    bindSearch("todo-search", "todoSearch");
+    var form = document.getElementById("todo-form");
+    if (!form) return;
+    if (state.todoEditingId) {
+      var t = (state.todos || []).filter(function (x) { return x.id === state.todoEditingId; })[0];
+      if (t) {
+        form.elements.title.value = t.title || "";
+        form.elements.assigned_to.value = t.assigned_to || "Zeb";
+        form.elements.due_date.value = t.due_date || "";
+        form.elements.due_time.value = t.due_time || "";
+        form.elements.priority.value = t.priority || "normal";
+        form.elements.tagged.value = t.tagged || "";
+        form.elements.notes.value = t.notes || "";
+      }
+      form.scrollIntoView({ behavior: "smooth" });
+    }
+    var cancel = document.getElementById("todo-cancel");
+    if (cancel) cancel.addEventListener("click", function () {
+      state.todoEditingId = null; state.openForms.todos = false; render();
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var msg = document.getElementById("todo-msg");
+      var dateErr = validateDateSelects(form);
+      if (dateErr) { msg.textContent = dateErr; msg.className = "msg error"; return; }
+      var custom = form.elements.assigned_custom.value.trim();
+      var assigned = custom || form.elements.assigned_to.value;
+      if (assigned === "__custom") {
+        msg.textContent = "Jisko assign karna hai uska naam likho.";
+        msg.className = "msg error"; return;
+      }
+      var editing = state.todoEditingId
+        ? (state.todos || []).filter(function (x) { return x.id === state.todoEditingId; })[0] : null;
+      var data = {
+        title: form.elements.title.value.trim(),
+        assigned_to: assigned,
+        tagged: form.elements.tagged.value.trim().replace(/^@+/, ""),
+        due_date: form.elements.due_date.value.trim(),
+        due_time: form.elements.due_time.value.trim(),
+        priority: form.elements.priority.value,
+        notes: form.elements.notes.value.trim(),
+        done: editing ? (editing.done ? 1 : 0) : 0
+      };
+      if (!data.title) { msg.textContent = "Kaam kya hai, wo likho."; msg.className = "msg error"; return; }
+      var btn = document.getElementById("todo-save");
+      btn.disabled = true; btn.textContent = "Saving…";
+      api(state.todoEditingId ? "/api/todos?id=" + encodeURIComponent(state.todoEditingId) : "/api/todos", {
+        method: state.todoEditingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function () {
+        state.todoEditingId = null; state.openForms.todos = false;
+        if (state.todoFilter === "done") state.todoFilter = "pending";
+        return loadAll();
+      }).then(render).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        btn.disabled = false;
+        btn.textContent = state.todoEditingId ? "Save Changes" : "✅ Kaam Add Karo";
+        msg.textContent = err.message; msg.className = "msg error";
+      });
+    });
+  }
+
   function updateBadges() {
     var buy = state.leads.filter(function (l) { return l.type === "buy"; }).length;
     var sell = state.leads.filter(function (l) { return l.type === "sell"; }).length;
@@ -1624,7 +1887,7 @@
     bb.textContent = buy; bb.classList.toggle("hidden", !buy);
     bs.textContent = sell; bs.classList.toggle("hidden", !sell);
     var bt = document.getElementById("badge-transfer");
-    var pendT = state.transfers.filter(function (t) { return t.status !== "done"; }).length;
+    var pendT = transferRows().filter(function (t) { return t.status !== "done"; }).length;
     if (bt) { bt.textContent = pendT; bt.classList.toggle("hidden", !pendT); }
     var bins = document.getElementById("badge-insurance");
     var insSoon = insuranceRows().filter(function (r) { return r.days !== null && r.days <= 30; }).length;
@@ -1637,6 +1900,9 @@
       return (state.invStatuses[c.id] || "available") === "available";
     }).length + state.invCars.filter(function (c) { return c.status === "available"; }).length;
     if (bi) { bi.textContent = avail; bi.classList.toggle("hidden", !avail); }
+    var btodo = document.getElementById("badge-todo");
+    var todoPend = (state.todos || []).filter(function (t) { return !t.done; }).length;
+    if (btodo) { btodo.textContent = todoPend; btodo.classList.toggle("hidden", !todoPend); }
   }
   function render() {
     document.querySelectorAll("#nav .nav-btn").forEach(function (b) {
@@ -1651,6 +1917,7 @@
       state.section === "insurance" ? renderInsurance() :
       state.section === "birthdays" ? renderBirthdays() :
       state.section === "delivery" ? renderDelivery() :
+      state.section === "todos" ? renderTodos() :
       state.section === "profile" ? renderProfile() :
       renderDashboard();
     bindSection();
@@ -2383,12 +2650,28 @@
     bindTransfers();
     bindInsurance();
     bindBirthdays();
+    bindTodos();
     bindChangePassword();
     bindClearSections();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("dn-search", "dnSearch");
     syncDateSelects(main); // edit fills set hidden values; reflect in dropdowns
+  }
+  // Insurance/Birthday card delete for Delivery-Note-linked customers:
+  // clear only that one field on the customer record, note stays safe.
+  function clearCustomerField(customerId, field) {
+    var c = (state.customers || []).filter(function (x) { return x.id === customerId; })[0];
+    if (!c) { loadAll().then(render).catch(reloadOrLogout); return; }
+    var data = {};
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
+     "insurance_expiry","sold_price","notes","transfer_done"]
+      .forEach(function (k) { data[k] = c[k] == null ? "" : c[k]; });
+    data[field] = "";
+    api("/api/customers?id=" + encodeURIComponent(customerId), {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }).then(loadAll).then(render).catch(reloadOrLogout);
   }
   function reloadOrLogout(err) {
     if (err && err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -2414,7 +2697,7 @@
       var fkey = formToggle.getAttribute("data-form-toggle");
       var editingMap = { inventory: "invEditingId",
         transfers: "transferEditingId", insurance: "insEditingId",
-        birthdays: "bdayEditingId", delivery: "dnEditingId" };
+        birthdays: "bdayEditingId", delivery: "dnEditingId", todos: "todoEditingId" };
       var isOpen = formOpen(fkey, editingMap[fkey] ? state[editingMap[fkey]]
         : fkey === "import" ? state.importRows : null);
       if (isOpen) {
@@ -2428,7 +2711,7 @@
         render();
         var formIds = { inventory: "inv-form",
           transfers: "transfer-form", insurance: "insurance-form",
-          birthdays: "birthday-form", delivery: "dn-form" };
+          birthdays: "birthday-form", delivery: "dn-form", todos: "todo-form" };
         var fel = formIds[fkey] ? document.getElementById(formIds[fkey]) : null;
         if (fel) {
           fel.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2508,6 +2791,51 @@
           window.alert("Is browser me photo share nahi ho sakta — photo download ho gayi hai, WhatsApp me attach karke bhej do.");
         }
       }, "image/png");
+      return;
+    }
+
+    var insCustDel = e.target.closest("[data-ins-customer-delete]");
+    if (insCustDel) {
+      if (!window.confirm((insCustDel.getAttribute("data-name") || "Customer") +
+        " ka insurance record Insurance tab se delete karein?\n\nYe Delivery Note se linked hai — delivery note aur birthday/transfer record nahi udega, sirf insurance expiry hat jayegi.")) return;
+      insCustDel.disabled = true;
+      clearCustomerField(Number(insCustDel.getAttribute("data-ins-customer-delete")), "insurance_expiry");
+      return;
+    }
+    var bdayCustDel = e.target.closest("[data-bday-customer-delete]");
+    if (bdayCustDel) {
+      if (!window.confirm((bdayCustDel.getAttribute("data-name") || "Customer") +
+        " ka birthday record Birthdays tab se delete karein?\n\nYe Delivery Note se linked hai — delivery note aur insurance/transfer record nahi udega, sirf date of birth hat jayegi.")) return;
+      bdayCustDel.disabled = true;
+      clearCustomerField(Number(bdayCustDel.getAttribute("data-bday-customer-delete")), "dob");
+      return;
+    }
+    var todoFilter = e.target.closest("[data-todo-filter]");
+    if (todoFilter) { state.todoFilter = todoFilter.getAttribute("data-todo-filter"); render(); return; }
+    var todoToggle = e.target.closest("[data-todo-toggle]");
+    if (todoToggle) {
+      todoToggle.disabled = true;
+      api("/api/todos?id=" + encodeURIComponent(todoToggle.getAttribute("data-todo-toggle")), {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ toggle_done: true })
+      }).then(loadAll).then(render).catch(reloadOrLogout);
+      return;
+    }
+    var todoEdit = e.target.closest("[data-todo-edit]");
+    if (todoEdit) {
+      state.todoEditingId = Number(todoEdit.getAttribute("data-todo-edit"));
+      state.openForms.todos = true;
+      state.section = "todos"; render(); window.scrollTo(0, 0); return;
+    }
+    var todoDel = e.target.closest("[data-todo-delete]");
+    if (todoDel) {
+      if (!window.confirm("Delete kaam: " + (todoDel.getAttribute("data-name") || "") + " — permanently?")) return;
+      todoDel.disabled = true;
+      api("/api/todos?id=" + encodeURIComponent(todoDel.getAttribute("data-todo-delete")), { method: "DELETE" })
+        .then(function () {
+          if (state.todoEditingId === Number(todoDel.getAttribute("data-todo-delete"))) state.todoEditingId = null;
+          return loadAll();
+        }).then(render).catch(reloadOrLogout);
       return;
     }
 
@@ -2629,7 +2957,10 @@
     }
     var tDel = e.target.closest("[data-transfer-delete]");
     if (tDel) {
-      if (!window.confirm("Delete transfer record " + (tDel.getAttribute("data-name") || "") + " permanently?")) return;
+      if (!window.confirm("Delete transfer record " + (tDel.getAttribute("data-name") || "") + " permanently?" +
+        (tDel.getAttribute("data-linked")
+          ? "\n\nYe Delivery Note se linked hai — delivery note nahi udega, sirf transfer record delete hoga. Note dobara save karne par transfer record wapas ban sakta hai."
+          : ""))) return;
       tDel.disabled = true;
       api("/api/transfers?id=" + encodeURIComponent(tDel.getAttribute("data-transfer-delete")), { method: "DELETE" })
         .then(function () { state.transferEditingId = null; return loadAll(); })
