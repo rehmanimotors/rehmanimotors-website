@@ -45,3 +45,36 @@ export async function setAdminPassword(env,password){
     ON CONFLICT(id) DO UPDATE SET salt=excluded.salt,hash=excluded.hash,updated_at=datetime('now')`)
     .bind(salt,hash).run();
 }
+
+// --- Costing security code (separate from admin password) ---
+// Stored only as salted PBKDF2 hash in costing_auth; plaintext never stored/logged.
+async function ensureCostingTable(db){
+  await db.prepare(`CREATE TABLE IF NOT EXISTS costing_auth (
+    id INTEGER PRIMARY KEY CHECK (id=1), salt TEXT NOT NULL, hash TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+}
+export async function costingCodeSet(env){
+  if(!env.DB) return false;
+  await ensureCostingTable(env.DB);
+  const row=await env.DB.prepare("SELECT id FROM costing_auth WHERE id=1").first();
+  return !!row;
+}
+export async function verifyCostingCode(provided,env){
+  if(!provided||provided.length>512||!env.DB) return false;
+  await ensureCostingTable(env.DB);
+  const row=await env.DB.prepare("SELECT salt,hash FROM costing_auth WHERE id=1").first();
+  if(!row||!row.salt||!row.hash) return false;
+  return timingEq(await pbkdf2(provided,row.salt),row.hash);
+}
+export async function costingOk(request,env){
+  return verifyCostingCode(request.headers.get("x-costing-code")||"",env);
+}
+export async function setCostingCode(env,code){
+  if(!env.DB) throw new Error("Database not set up");
+  await ensureCostingTable(env.DB);
+  const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+  const hash=await pbkdf2(code,salt);
+  await env.DB.prepare(`INSERT INTO costing_auth (id,salt,hash,updated_at) VALUES (1,?,?,datetime('now'))
+    ON CONFLICT(id) DO UPDATE SET salt=excluded.salt,hash=excluded.hash,updated_at=datetime('now')`)
+    .bind(salt,hash).run();
+}

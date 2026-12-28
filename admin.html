@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v25-20261229">
+<meta name="rm-admin-version" content="admin-v26-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -268,6 +268,7 @@
       <button class="nav-btn" type="button" data-section="requirements"><span class="ico">✎</span>Enquiry / Requirement<span class="badge hidden" id="badge-buy"></span></button>
       <button class="nav-btn" type="button" data-section="sellers"><span class="ico">🚗</span>Sellers<span class="badge hidden" id="badge-sell"></span></button>
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
+      <button class="nav-btn" type="button" data-section="costing"><span class="ico">🔐</span>Costing</button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
@@ -295,6 +296,7 @@
     invCars: [], invStatuses: {}, transfers: [],
     crmSearch: "", reqSearch: "", sellerSearch: "", editingId: null,
     invSearch: "", invEditingId: null, invPhotos: [], costing: [], costOpenKey: null,
+    costCode: "", costUnlocked: false, costCodeSet: null, costChecking: false, costSearch: "", costChangeOpen: false, costMsg: "",
     transferSearch: "", transferFilter: "pending", transferEditingId: null,
     importRows: null, importFileName: "", importReport: "",
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
@@ -485,7 +487,7 @@
     opts.headers = Object.assign({ "x-admin-key": state.key }, opts.headers || {});
     return fetch(path, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
-        if (res.status === 401) { var e = new Error("unauthorized"); e.status = 401; throw e; }
+        if (res.status === 401) { var e = new Error(body.error || "unauthorized"); e.status = 401; throw e; }
         if (!res.ok) throw new Error(body.error || "Something went wrong. Please try again.");
         return body;
       });
@@ -503,7 +505,6 @@
       api("/api/delivery-notes").catch(function () { return { notes: [] }; }),
       api("/api/insurance").catch(function () { return { insurance: [] }; }),
       api("/api/birthdays").catch(function () { return { birthdays: [] }; }),
-      api("/api/inventory-costing").catch(function () { return { costing: [] }; }),
       api("/api/todos").catch(function () { return { todos: [] }; })
     ]).then(function (r) {
       state.leads = r[0].leads || [];
@@ -516,8 +517,7 @@
       state.deliveryNotes = r[6].notes || [];
       state.insurance = r[7].insurance || [];
       state.birthdays = r[8].birthdays || [];
-      state.costing = r[9].costing || [];
-      state.todos = r[10].todos || [];
+      state.todos = r[9].todos || [];
     });
   }
   function verifyAndLoad(key) {
@@ -531,7 +531,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null; state.todos = []; state.todoEditingId = null;
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null; state.costCode = ""; state.costUnlocked = false; state.costCodeSet = null; state.costChangeOpen = false; state.todos = []; state.todoEditingId = null;
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -1188,7 +1188,7 @@
         var btn = form.querySelector('button[type="submit"]');
         btn.disabled = true; btn.textContent = "Saving…";
         api("/api/inventory-costing", { method: "POST",
-          headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+          headers: { "Content-Type": "application/json", "x-costing-code": state.costCode }, body: JSON.stringify(data)
         }).then(function () {
           if (!markSold) return null;
           return form.getAttribute("data-car-kind") === "added"
@@ -1198,12 +1198,183 @@
             : api("/api/inventory", { method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ action: "status", carId: data.car_key, status: "sold" }) });
-        }).then(function () { state.costOpenKey = null; return loadAll(); })
+        }).then(function () { state.costOpenKey = null; return loadAll().then(loadCosting); })
           .then(render).catch(function (err) {
+            if (err.status === 401 && /Costing locked/.test(err.message)) { lockCosting("Costing lock ho gaya — security code dobara daalo."); return; }
             if (err.status === 401) { logout("Session expired. Please login again."); return; }
             btn.disabled = false; btn.textContent = "Costing Save Karo";
             msg.textContent = err.message; msg.className = "msg error";
           });
+      });
+    });
+  }
+
+  /* ---------------- Costing (🔐 separate security code) ---------------- */
+  function lockCosting(msg) {
+    state.costCode = ""; state.costUnlocked = false; state.costing = [];
+    state.costOpenKey = null; state.costChangeOpen = false;
+    state.costMsg = msg || "";
+    if (state.section === "costing") render();
+  }
+  function loadCosting() {
+    return api("/api/inventory-costing", { headers: { "x-costing-code": state.costCode } })
+      .then(function (r) { state.costing = r.costing || []; });
+  }
+  function checkCostingCodeSet() {
+    if (state.costChecking || state.costCodeSet !== null) return;
+    state.costChecking = true;
+    api("/api/costing-auth").then(function (r) {
+      state.costCodeSet = !!r.codeSet; state.costChecking = false;
+      if (state.section === "costing") render();
+    }).catch(function (err) {
+      state.costChecking = false;
+      if (err.status === 401) { logout("Session expired. Please login again."); return; }
+      state.costMsg = err.message;
+      if (state.section === "costing") render();
+    });
+  }
+  function allCarsList() {
+    var staticCars = (window.CARS || []).map(function (c) {
+      return { kind: "static", id: c.id, name: (c.year ? c.year + " " : "") + c.name,
+        sub: [c.fuel, c.transmission, c.km, c.location].filter(Boolean).join(" • "),
+        price: c.price, status: state.invStatuses[c.id] || "available", photo: "" };
+    });
+    var added = state.invCars.map(function (c) {
+      return { kind: "added", dbId: c.dbId, id: c.id, name: (c.year ? c.year + " " : "") + c.name,
+        sub: [c.fuel, c.transmission, c.km, c.location].filter(Boolean).join(" • "),
+        price: c.price, status: c.status || "available", photo: (c.photos && c.photos[0]) || "" };
+    });
+    return added.concat(staticCars);
+  }
+  function renderCosting() {
+    var html = head("🔐 Costing", "Purchase price, kharcha aur profit — sirf aapke liye. Team ko ye nahi dikhega.");
+    if (!state.costUnlocked) {
+      if (state.costCodeSet === null) {
+        checkCostingCodeSet();
+        return html + '<div class="card"><p class="msg">🔐 Costing lock check ho raha hai…</p></div>';
+      }
+      if (!state.costCodeSet) {
+        return html + '<div class="card"><h2 class="group" style="margin-top:0">🔐 Pehli baar security code set karo</h2>' +
+          '<p class="hint">Ye code admin password se <b>alag</b> rakho. Costing kholne ke liye har baar yehi code lagega. Code bhool gaye to costing nahi khulegi — yaad rakhna.</p>' +
+          '<form id="cost-set-form" class="crm-grid">' +
+          '<label>Naya security code<input type="password" name="code" autocomplete="new-password" required placeholder="Kam se kam 4 characters"></label>' +
+          '<label>Confirm code<input type="password" name="confirm" autocomplete="new-password" required></label>' +
+          '<div><button class="btn btn-primary" type="submit" style="width:100%">Code Set Karke Costing Kholo</button></div>' +
+          '</form><p class="msg error" id="cost-auth-msg">' + esc(state.costMsg) + '</p></div>';
+      }
+      return html + '<div class="card"><h2 class="group" style="margin-top:0">🔐 Costing Locked</h2>' +
+        '<p class="hint">Purchase price, kharcha aur profit dekhne ke liye apna security code daalo.</p>' +
+        '<form id="cost-unlock-form" class="crm-grid">' +
+        '<label>Security code<input type="password" name="code" autocomplete="current-password" required autofocus></label>' +
+        '<div><button class="btn btn-primary" type="submit" style="width:100%">🔓 Unlock Costing</button></div>' +
+        '</form><p class="msg error" id="cost-auth-msg">' + esc(state.costMsg) + '</p></div>';
+    }
+    var q = state.costSearch.trim().toLowerCase();
+    var all = allCarsList().filter(function (c) {
+      return !q || c.name.toLowerCase().indexOf(q) !== -1;
+    });
+    var totPurchase = 0, totKharcha = 0, totProfit = 0, soldCount = 0;
+    state.costing.forEach(function (r) {
+      var t = costingTotals(r);
+      totPurchase += t.purchase; totKharcha += t.kharcha;
+      if (t.sold) { totProfit += t.profit; soldCount++; }
+    });
+    html += '<div class="card"><div class="cost-line">🧾 <b>Total Purchase:</b> ' + fmtINR(totPurchase) +
+      ' • <b>Total Kharcha:</b> ' + fmtINR(totKharcha) +
+      '<br><span class="cost-total">Sab gaadiyan abhi tak ' + fmtINR(totPurchase + totKharcha) + ' ki padi hain</span>' +
+      (soldCount ? '<br><b>Biki hui ' + soldCount + ' gaadiyon ka ' +
+        (totProfit >= 0 ? "profit " : "loss ") + fmtINR(Math.abs(totProfit)) + '</b>' : "") +
+      '</div><div class="actions">' +
+      '<button class="btn btn-edit btn-small" type="button" id="cost-change-toggle">' +
+      (state.costChangeOpen ? "✕ Code change band karo" : "🔑 Security Code Change Karo") + '</button>' +
+      '<button class="btn btn-delete btn-small" type="button" id="cost-lock-btn">🔒 Lock Karo</button>' +
+      '</div>' +
+      (state.costChangeOpen
+        ? '<form id="cost-change-form" class="crm-grid" style="margin-top:12px">' +
+          '<label>Current code<input type="password" name="current" autocomplete="current-password" required></label>' +
+          '<label>Naya code<input type="password" name="code" autocomplete="new-password" required></label>' +
+          '<label>Confirm naya code<input type="password" name="confirm" autocomplete="new-password" required></label>' +
+          '<div><button class="btn btn-primary" type="submit" style="width:100%">Code Change Karo</button></div>' +
+          '</form>'
+        : "") +
+      '<p class="msg" id="cost-auth-msg">' + esc(state.costMsg) + '</p></div>';
+    html += '<input class="search" id="cost-search" type="search" placeholder="Search car..." value="' + esc(state.costSearch) + '">';
+    html += '<h2 class="group">Sab Gaadiyan (' + all.length + ')</h2>';
+    html += all.length ? all.map(function (c) {
+      return '<article class="card"><div class="card-top"><span class="card-name">' + esc(c.name) +
+        " " + statusTag(c.status) + '</span><span class="card-time">Asking ' + esc(fmtPrice(c.price)) + "</span></div>" +
+        '<div class="details">' + esc(c.sub) + "</div>" + costingSection(c) + "</article>";
+    }).join("") : '<p class="msg">Koi car nahi mili.</p>';
+    return html;
+  }
+  function costingAuthPost(payload) {
+    return fetch("/api/costing-auth", { method: "POST",
+      headers: { "Content-Type": "application/json", "x-admin-key": state.key },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok) { var e = new Error(body.error || "Kuch galat hua. Dobara try karo."); e.status = res.status; throw e; }
+        return body;
+      });
+    });
+  }
+  function bindCostingAuth() {
+    bindSearch("cost-search", "costSearch");
+    var setForm = document.getElementById("cost-set-form");
+    if (setForm) setForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = setForm.elements.code.value, confirm = setForm.elements.confirm.value;
+      var msg = document.getElementById("cost-auth-msg");
+      if (code.length < 4) { msg.textContent = "Security code kam se kam 4 characters ka rakho."; return; }
+      if (code !== confirm) { msg.textContent = "Code aur confirm code match nahi kar rahe."; return; }
+      var btn = setForm.querySelector('button[type="submit"]');
+      btn.disabled = true; btn.textContent = "Set ho raha hai…";
+      costingAuthPost({ action: "set", code: code, confirm: confirm }).then(function () {
+        state.costCode = code; state.costCodeSet = true; state.costUnlocked = true; state.costMsg = "";
+        return loadCosting();
+      }).then(render).catch(function (err) {
+        btn.disabled = false; btn.textContent = "Code Set Karke Costing Kholo";
+        msg.textContent = err.message;
+      });
+    });
+    var unlockForm = document.getElementById("cost-unlock-form");
+    if (unlockForm) unlockForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = unlockForm.elements.code.value;
+      var msg = document.getElementById("cost-auth-msg");
+      var btn = unlockForm.querySelector('button[type="submit"]');
+      btn.disabled = true; btn.textContent = "Check ho raha hai…";
+      costingAuthPost({ action: "verify", code: code }).then(function () {
+        state.costCode = code; state.costUnlocked = true; state.costMsg = "";
+        return loadCosting();
+      }).then(render).catch(function (err) {
+        btn.disabled = false; btn.textContent = "🔓 Unlock Costing";
+        msg.textContent = err.message;
+      });
+    });
+    var lockBtn = document.getElementById("cost-lock-btn");
+    if (lockBtn) lockBtn.addEventListener("click", function () { lockCosting(""); });
+    var changeToggle = document.getElementById("cost-change-toggle");
+    if (changeToggle) changeToggle.addEventListener("click", function () {
+      state.costChangeOpen = !state.costChangeOpen; state.costMsg = ""; render();
+    });
+    var changeForm = document.getElementById("cost-change-form");
+    if (changeForm) changeForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var current = changeForm.elements.current.value;
+      var code = changeForm.elements.code.value, confirm = changeForm.elements.confirm.value;
+      var msg = document.getElementById("cost-auth-msg");
+      if (code.length < 4) { msg.textContent = "Security code kam se kam 4 characters ka rakho."; msg.className = "msg error"; return; }
+      if (code !== confirm) { msg.textContent = "Naya code aur confirm code match nahi kar rahe."; msg.className = "msg error"; return; }
+      var btn = changeForm.querySelector('button[type="submit"]');
+      btn.disabled = true; btn.textContent = "Change ho raha hai…";
+      costingAuthPost({ action: "change", current: current, code: code, confirm: confirm }).then(function () {
+        state.costCode = code; state.costChangeOpen = false;
+        state.costMsg = "✅ Security code change ho gaya. Ab naya code hi chalega.";
+        render();
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = "Code Change Karo";
+        msg.textContent = err.message; msg.className = "msg error";
       });
     });
   }
@@ -1257,7 +1428,7 @@
           ? '<button class="btn btn-edit btn-small" type="button" data-inv-edit="' + esc(c.dbId) + '">Edit</button>' +
             '<button class="btn btn-delete btn-small" type="button" data-inv-delete="' + esc(c.dbId) + '" data-name="' + esc(c.name) + '">Delete</button>'
           : "") +
-        "</div>" + costingSection(c) + "</article>";
+        "</div></article>";
     }).join("") : '<p class="msg">Koi car nahi mili.</p>';
     return html;
   }
@@ -1912,6 +2083,7 @@
       state.section === "requirements" ? renderRequirements() :
       state.section === "sellers" ? renderSellers() :
       state.section === "inventory" ? renderInventory() :
+      state.section === "costing" ? renderCosting() :
       state.section === "transfers" ? renderTransfers() :
       state.section === "insurance" ? renderInsurance() :
       state.section === "birthdays" ? renderBirthdays() :
@@ -2707,6 +2879,7 @@
     bindDelivery();
     bindInventory();
     bindCosting();
+    bindCostingAuth();
     bindTransfers();
     bindInsurance();
     bindBirthdays();
@@ -2952,9 +3125,12 @@
       if (!window.confirm("Is car ki costing permanently delete karein?")) return;
       costDel.disabled = true;
       api("/api/inventory-costing?car_key=" + encodeURIComponent(costDel.getAttribute("data-cost-delete")),
-        { method: "DELETE" })
-        .then(function () { state.costOpenKey = null; return loadAll(); })
-        .then(render).catch(reloadOrLogout);
+        { method: "DELETE", headers: { "x-costing-code": state.costCode } })
+        .then(function () { state.costOpenKey = null; return loadCosting(); })
+        .then(render).catch(function (err) {
+          if (err.status === 401 && /Costing locked/.test(err.message)) { lockCosting("Costing lock ho gaya — security code dobara daalo."); return; }
+          reloadOrLogout(err);
+        });
       return;
     }
     var invStatus = e.target.closest("[data-inv-status]");

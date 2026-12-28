@@ -1,9 +1,10 @@
-import { adminOk as sharedAdminOk } from "./_admin-auth.js";
+import { adminOk as sharedAdminOk, costingOk } from "./_admin-auth.js";
 // /api/inventory-costing — PRIVATE car costing records. Admin only.
 // One record per car keyed by car_key (static car id or added-car slug):
 // buying date, car name/number, purchase price, expense entries
 // (petrol/diesel, CNG, mechanic, painter, extra...), selling details.
 // Total costing + profit/loss are computed in the admin UI; never public.
+// Requires BOTH admin key AND separate costing security code (x-costing-code).
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -94,6 +95,7 @@ const COLS = ["car_key","car_name","car_number","buying_date","purchase_price",
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
   if (!(await adminOk(request, env))) return json({ error: "Unauthorized" }, 401);
+  if (!(await costingOk(request, env))) return json({ error: "Costing locked. Security code daalo." }, 401);
   await ensureTable(env.DB);
   const { results } = await env.DB.prepare(
     `SELECT id, ${COLS.join(", ")}, created_at, updated_at FROM inventory_costing
@@ -104,6 +106,7 @@ export async function onRequestPost({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
   if (!originOk(request)) return json({ error: "Invalid request." }, 403);
   if (!(await adminOk(request, env))) return json({ error: "Unauthorized" }, 401);
+  if (!(await costingOk(request, env))) return json({ error: "Costing locked. Security code daalo." }, 401);
   let body;
   try { body = await readJson(request); } catch { return json({ error: "Invalid request." }, 400); }
   const { record, error } = parseBody(body);
@@ -120,6 +123,7 @@ export async function onRequestDelete({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
   if (!originOk(request)) return json({ error: "Invalid request." }, 403);
   if (!(await adminOk(request, env))) return json({ error: "Unauthorized" }, 401);
+  if (!(await costingOk(request, env))) return json({ error: "Costing locked. Security code daalo." }, 401);
   const key = String(new URL(request.url).searchParams.get("car_key") || "");
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(key)) return json({ error: "Invalid car." }, 400);
   await ensureTable(env.DB);
