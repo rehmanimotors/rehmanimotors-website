@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v10-20261228">
+<meta name="rm-admin-version" content="admin-v11-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -159,6 +159,9 @@
   .switch-row.transfer-done{border-color:#86efac;background:rgba(22,163,74,.08)}
   .switch-row.transfer-pending .switch-lbl{color:#b91c1c}
   .switch-row.transfer-done .switch-lbl{color:#15803d}
+  .date-selects{display:grid;grid-template-columns:1fr 1.4fr 1.1fr;gap:6px;margin-top:5px}
+  .date-selects select{width:100%;margin-top:0;padding:12px 8px;border:1px solid var(--line-soft);
+    border-radius:12px;font-size:15px;background:#fff;color:var(--ink);font:inherit;min-width:0}
   .dn-internal{background:#fff7ed;border:1px dashed #f59e0b;border-radius:14px;padding:14px}
   .dn-preview{width:100%;max-width:640px;display:block;margin:14px auto;border:1px solid var(--line-soft);
     border-radius:12px;box-shadow:var(--shadow)}
@@ -263,6 +266,88 @@
     });
   }
   function digits(s) { return String(s || "").replace(/\D/g, ""); }
+
+  /* ---------- Day / Month / Year date selectors ----------
+     Stored value stays YYYY-MM-DD in a hidden input with the original
+     field name, so all save/load code keeps working unchanged. */
+  var DATE_MONTHS = ["January","February","March","April","May","June",
+    "July","August","September","October","November","December"];
+  function dateField(label, name, value) {
+    var nowY = new Date().getFullYear();
+    var p = /^\d{4}-\d{2}-\d{2}$/.test(value || "") ? value.split("-") : ["", "", ""];
+    var dayOpts = '<option value="">Day</option>';
+    for (var d = 1; d <= 31; d++) {
+      var dv = String(d).padStart(2, "0");
+      dayOpts += '<option value="' + dv + '"' + (p[2] === dv ? " selected" : "") + ">" + d + "</option>";
+    }
+    var monOpts = '<option value="">Month</option>';
+    DATE_MONTHS.forEach(function (m, i) {
+      var mv = String(i + 1).padStart(2, "0");
+      monOpts += '<option value="' + mv + '"' + (p[1] === mv ? " selected" : "") + ">" + m + "</option>";
+    });
+    var yearOpts = '<option value="">Year</option>';
+    for (var y = nowY + 10; y >= 1940; y--) {
+      yearOpts += '<option value="' + y + '"' + (p[0] === String(y) ? " selected" : "") + ">" + y + "</option>";
+    }
+    return '<label>' + esc(label) +
+      '<input type="hidden" name="' + name + '" value="' + esc(value || "") + '">' +
+      '<span class="date-selects" data-date-field="' + name + '">' +
+      '<select data-date-part="day" aria-label="' + esc(label) + ' day">' + dayOpts + "</select>" +
+      '<select data-date-part="month" aria-label="' + esc(label) + ' month">' + monOpts + "</select>" +
+      '<select data-date-part="year" aria-label="' + esc(label) + ' year">' + yearOpts + "</select>" +
+      "</span></label>";
+  }
+  function isRealDate(y, m, d) {
+    if (!y || !m || !d) return false;
+    var dt = new Date(Number(y), Number(m) - 1, Number(d));
+    return dt.getFullYear() === Number(y) && dt.getMonth() === Number(m) - 1 && dt.getDate() === Number(d);
+  }
+  function syncDateSelects(root) {
+    (root || main).querySelectorAll("[data-date-field]").forEach(function (wrap) {
+      var name = wrap.getAttribute("data-date-field");
+      var form = wrap.closest("form");
+      var hidden = form ? form.elements[name] : null;
+      if (!hidden) return;
+      var p = /^\d{4}-\d{2}-\d{2}$/.test(hidden.value || "") ? hidden.value.split("-") : ["", "", ""];
+      wrap.querySelector('[data-date-part="day"]').value = p[2];
+      wrap.querySelector('[data-date-part="month"]').value = p[1];
+      wrap.querySelector('[data-date-part="year"]').value = p[0];
+    });
+  }
+  function bindDateSelects(root) {
+    (root || main).querySelectorAll("[data-date-field]").forEach(function (wrap) {
+      if (wrap.dataset.bound) return;
+      wrap.dataset.bound = "1";
+      wrap.addEventListener("change", function () {
+        var name = wrap.getAttribute("data-date-field");
+        var form = wrap.closest("form");
+        var hidden = form ? form.elements[name] : null;
+        if (!hidden) return;
+        var d = wrap.querySelector('[data-date-part="day"]').value;
+        var m = wrap.querySelector('[data-date-part="month"]').value;
+        var y = wrap.querySelector('[data-date-part="year"]').value;
+        hidden.value = (y && m && d) ? y + "-" + m + "-" + d : "";
+      });
+    });
+    syncDateSelects(root);
+  }
+  // Returns an error message if any date selector in the form is
+  // half-filled or an impossible date (e.g. 31 February), else "".
+  function validateDateSelects(form) {
+    var err = "";
+    form.querySelectorAll("[data-date-field]").forEach(function (wrap) {
+      if (err) return;
+      var d = wrap.querySelector('[data-date-part="day"]').value;
+      var m = wrap.querySelector('[data-date-part="month"]').value;
+      var y = wrap.querySelector('[data-date-part="year"]').value;
+      if (!d && !m && !y) return; // blank is allowed
+      var label = (wrap.closest("label") || {}).textContent || "Date";
+      label = label.replace(/Day.*$/, "").trim() || "Date";
+      if (!d || !m || !y) err = label + ": Day, Month aur Year teeno select karo, ya teeno blank chhod do.";
+      else if (!isRealDate(y, m, d)) err = label + ": ye date sahi nahi hai (" + Number(d) + " " + DATE_MONTHS[Number(m) - 1] + " " + y + " hota hi nahi). Sahi date select karo.";
+    });
+    return err;
+  }
   function detail(label, value) {
     return value ? "<b>" + esc(label) + ":</b> " + esc(value) + "<br>" : "";
   }
@@ -690,10 +775,10 @@
       '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
       '<label>Car number (registration)<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase"></label>' +
       '<label>Aadhaar number (12 digits, optional)<input name="aadhaar" inputmode="numeric" autocomplete="off" placeholder="Leave blank if not available"></label>' +
-      '<label>Date of birth (birthday)<input name="dob" type="date"></label>' +
+      dateField("Date of birth (birthday)", "dob") +
       '<label>Car bought<input name="car_bought" placeholder="e.g. Honda City ZX 2018"></label>' +
-      '<label>Purchase / delivery date<input name="purchase_date" type="date"></label>' +
-      '<label>Insurance expiry date<input name="insurance_expiry" type="date"></label>' +
+      dateField("Purchase / delivery date", "purchase_date") +
+      dateField("Insurance expiry date", "insurance_expiry") +
       '<label>Price — car sold at (₹)<input name="sold_price" inputmode="numeric" placeholder="e.g. 613000"></label>' +
       '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2"></textarea></label>' +
       '<div class="switch-row transfer-pending" id="crm-transfer-row" style="grid-column:1/-1"><span class="switch">' +
@@ -965,9 +1050,9 @@
       '<label>Transfer status<select name="status">' +
       '<option value="not_started">Not started</option><option value="pending" selected>Pending</option>' +
       '<option value="submitted">Submitted to RTO</option><option value="done">Done</option></select></label>' +
-      '<label>Sale / delivery date<input name="sale_date" type="date"></label>' +
-      '<label>RTO submitted date<input name="submitted_date" type="date"></label>' +
-      '<label>Transfer done date<input name="done_date" type="date"></label>' +
+      dateField("Sale / delivery date", "sale_date") +
+      dateField("RTO submitted date", "submitted_date") +
+      dateField("Transfer done date", "done_date") +
       '<label style="grid-column:1/-1">Customer se lena hai (pending documents)<textarea name="docs_to_take" rows="2" placeholder="e.g. Aadhaar copy, PAN, address proof"></textarea></label>' +
       '<label style="grid-column:1/-1">Customer ko dena hai<textarea name="docs_to_give" rows="2" placeholder="e.g. RC book, insurance copy, NOC"></textarea></label>' +
       '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2" placeholder="e.g. Abhishek Agent ko diya hai, Gulam Uncle se follow-up"></textarea></label>' +
@@ -1009,6 +1094,11 @@
       ["car_number","car_name","customer_name","customer_phone","status","sale_date",
         "submitted_date","done_date","docs_to_take","docs_to_give","notes"]
         .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
+      var tDateErr = validateDateSelects(form);
+      if (tDateErr) {
+        var tMsg = document.getElementById("transfer-msg");
+        tMsg.textContent = tDateErr; tMsg.className = "msg error"; return;
+      }
       var btn = document.getElementById("transfer-save");
       var msg = document.getElementById("transfer-msg");
       btn.disabled = true; btn.textContent = "Saving…";
@@ -1138,6 +1228,7 @@
 
   /* ---------------- Delivery Note ---------------- */
   function dnField(label, name, attrs, value) {
+    if ((attrs || "").indexOf('type="date"') !== -1) return dateField(label, name, value);
     return '<label>' + esc(label) + '<input name="' + name + '" ' + (attrs || "") +
       ' value="' + esc(value || "") + '"></label>';
   }
@@ -1498,6 +1589,8 @@
       });
     }
     function validate(c) {
+      var dErr = validateDateSelects(form);
+      if (dErr) return dErr;
       if (!c.note.buyerName) return "Buyer name bharna zaroori hai.";
       if (!c.note.model) return "Make & Model bharna zaroori hai.";
       var phone = digits(c.note.buyerMobile);
@@ -1647,6 +1740,7 @@
   }
 
   function bindSection() {
+    bindDateSelects(main);
     bindImport();
     bindDelivery();
     bindInventory();
@@ -1665,6 +1759,7 @@
       if (state.editingId) fillCrmForm(form);
       syncCrmTransferBadge();
     }
+    syncDateSelects(main); // edit fills set hidden values; reflect in dropdowns
   }
   function syncCrmTransferBadge() {
     var sw = document.getElementById("crm-transfer-switch");
@@ -1695,6 +1790,8 @@
       .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
     data.transfer_done = !!(form.elements.transfer_done && form.elements.transfer_done.checked);
     var crmMsg = document.getElementById("crm-msg");
+    var dateErr = validateDateSelects(form);
+    if (dateErr) { crmMsg.textContent = dateErr; crmMsg.className = "msg error"; return; }
     var priceRaw = String(data.sold_price || "").replace(/[₹,\s]/g, "");
     if (priceRaw && !/^\d+(\.\d+)?$/.test(priceRaw)) {
       crmMsg.textContent = "Price sirf number me daalo (e.g. 613000), ya blank chhod do.";
