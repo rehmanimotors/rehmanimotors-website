@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v9-20261228">
+<meta name="rm-admin-version" content="admin-v10-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -145,7 +145,7 @@
     border-radius:12px;background:var(--tint)}
   .switch{position:relative;width:58px;height:32px;flex:0 0 58px}
   .switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:2}
-  .switch .track{position:absolute;inset:0;border-radius:999px;background:#c7cbe8;transition:background .2s}
+  .switch .track{position:absolute;inset:0;border-radius:999px;background:#dc2626;transition:background .2s}
   .switch .track:after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;
     background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .2s}
   .switch input:checked + .track{background:#16a34a}
@@ -153,6 +153,12 @@
   .switch input:disabled{cursor:wait}
   .switch-lbl{font-weight:850;font-size:15px;color:var(--ink)}
   .switch-sub{color:var(--muted);font-size:13px;font-weight:600}
+  .tag-transfer-pending{background:#dc2626;color:#fff;border:1px solid #b91c1c;padding:5px 12px}
+  .tag-transfer-done{background:#16a34a;color:#fff;border:1px solid #15803d;padding:5px 12px}
+  .switch-row.transfer-pending{border-color:#fca5a5;background:rgba(220,38,38,.07)}
+  .switch-row.transfer-done{border-color:#86efac;background:rgba(22,163,74,.08)}
+  .switch-row.transfer-pending .switch-lbl{color:#b91c1c}
+  .switch-row.transfer-done .switch-lbl{color:#15803d}
   .dn-internal{background:#fff7ed;border:1px dashed #f59e0b;border-radius:14px;padding:14px}
   .dn-preview{width:100%;max-width:640px;display:block;margin:14px auto;border:1px solid var(--line-soft);
     border-radius:12px;box-shadow:var(--shadow)}
@@ -690,10 +696,11 @@
       '<label>Insurance expiry date<input name="insurance_expiry" type="date"></label>' +
       '<label>Price — car sold at (₹)<input name="sold_price" inputmode="numeric" placeholder="e.g. 613000"></label>' +
       '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2"></textarea></label>' +
-      '<div class="switch-row" style="grid-column:1/-1"><span class="switch">' +
+      '<div class="switch-row transfer-pending" id="crm-transfer-row" style="grid-column:1/-1"><span class="switch">' +
       '<input type="checkbox" name="transfer_done" id="crm-transfer-switch"><span class="track"></span></span>' +
       '<span><span class="switch-lbl">Transfer ho gaya?</span><br>' +
-      '<span class="switch-sub">ON = transfer done, OFF = transfer pending. Save karte hi Transfer / Documents section me record apne aap ban/update ho jayega — dobara form nahi bharna.</span></span></div>' +
+      '<span class="switch-sub">ON = transfer done (green), OFF = transfer pending (red). Save karte hi Transfer / Documents section me record apne aap ban/update ho jayega — dobara form nahi bharna.</span></span>' +
+      '<span class="tag tag-transfer-pending" id="crm-transfer-badge" style="margin-left:auto">TRANSFER PENDING</span></div>' +
       '</div><div class="actions">' +
       '<button class="btn btn-primary btn-small" type="submit" id="crm-save" style="width:auto;margin:0">Add Customer</button>' +
       '<button class="btn btn-edit btn-small hidden" type="button" id="crm-cancel">Cancel edit</button>' +
@@ -711,12 +718,12 @@
         (c.aadhaar ? '<b>Aadhaar:</b> <span data-aadhaar="' + esc(c.id) + '">' + esc(maskAadhaar(c.aadhaar)) + "</span> " +
           '<button class="btn btn-edit btn-small" type="button" data-reveal="' + esc(c.id) + '">Show</button><br>' : "") +
         detail("Notes", c.notes) + '</div>' +
-        '<div class="switch-row" style="margin-top:12px"><span class="switch">' +
+        '<div class="switch-row ' + (c.transfer_done ? "transfer-done" : "transfer-pending") + '" style="margin-top:12px"><span class="switch">' +
         '<input type="checkbox" data-crm-transfer="' + esc(c.id) + '"' + (c.transfer_done ? " checked" : "") +
         ' aria-label="Transfer done switch"><span class="track"></span></span>' +
         '<span><span class="switch-lbl">Transfer ' + (c.transfer_done ? "ho gaya ✅" : "pending hai") + '</span><br>' +
         '<span class="switch-sub">' + (c.transfer_done ? "ON — Transfer section me Done dikhega" : "OFF — Transfer section me Pending dikhega") + '</span></span>' +
-        '<span class="tag ' + (c.transfer_done ? "tag-done" : "tag-pending") + '" style="margin-left:auto">' +
+        '<span class="tag ' + (c.transfer_done ? "tag-transfer-done" : "tag-transfer-pending") + '" style="margin-left:auto">' +
         (c.transfer_done ? "TRANSFER DONE" : "TRANSFER PENDING") + '</span></div>' +
         '<div class="actions">' +
         waBtn(c.phone) + callBtn(c.phone) +
@@ -1653,8 +1660,23 @@
       form.addEventListener("submit", saveCustomer);
       var cancel = document.getElementById("crm-cancel");
       if (cancel) cancel.addEventListener("click", function () { state.editingId = null; render(); });
+      var tsw = document.getElementById("crm-transfer-switch");
+      if (tsw) tsw.addEventListener("change", syncCrmTransferBadge);
       if (state.editingId) fillCrmForm(form);
+      syncCrmTransferBadge();
     }
+  }
+  function syncCrmTransferBadge() {
+    var sw = document.getElementById("crm-transfer-switch");
+    var badge = document.getElementById("crm-transfer-badge");
+    var row = document.getElementById("crm-transfer-row");
+    if (!sw || !badge || !row) return;
+    var done = !!sw.checked;
+    badge.textContent = done ? "TRANSFER DONE" : "TRANSFER PENDING";
+    badge.className = "tag " + (done ? "tag-transfer-done" : "tag-transfer-pending");
+    badge.style.marginLeft = "auto";
+    row.classList.toggle("transfer-done", done);
+    row.classList.toggle("transfer-pending", !done);
   }
   function fillCrmForm(form) {
     var c = state.customers.filter(function (x) { return x.id === state.editingId; })[0];
