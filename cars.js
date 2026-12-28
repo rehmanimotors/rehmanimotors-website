@@ -258,6 +258,25 @@ window.CARS = [
     freshArrival: true,
     highlights: ["CNG registered on RC", "Fresh CNG kit — only 3-4k km on CNG", "New touchscreen installed", "2 keys", "Insurance valid till Apr 2027", "Complete service record", "Super tight car, mint condition"],
     seats: 5, bodyType: "Hatchback", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
+  },
+  {
+    id: "skoda-rapid-elegance",
+    name: "Skoda Rapid Elegance",
+    year: "2018",
+    price: 349000,
+    priceNote: "Almost final, slightly negotiable",
+    fuel: "Petrol",
+    transmission: "Automatic",
+    km: "74,000 km",
+    owner: "3rd Owner",
+    color: "Silver",
+    location: "BKC, Mumbai",
+    photo: "rapid-elegance",
+    videoUrl: "https://youtube.com/shorts/wXyG7Jr1aEY",
+    serviceHistory: "full",
+    freshArrival: true,
+    highlights: ["Complete service record", "Authorised service maintained", "Insurance valid", "MH 48 registration", "Beige leather interior", "Super tight car, mint condition"],
+    seats: 5, bodyType: "Sedan", dealerName: "Rehmani Motors", dealerArea: "BKC, Mumbai", dealerType: "own"
   }
 ];
 
@@ -483,6 +502,15 @@ window.DRIVES = [
     priceLabel: "₹4,15,000",
     location: "BKC, Mumbai",
     sold: false
+  },
+  {
+    id: "drives-skoda-rapid-elegance",
+    title: "2018 Skoda Rapid Elegance Automatic",
+    carId: "skoda-rapid-elegance",
+    videoUrl: "https://youtube.com/shorts/wXyG7Jr1aEY",
+    poster: "rapid-elegance",
+    priceLabel: "₹3,49,000",
+    location: "BKC, Mumbai",
+    sold: false
   }
-
 ];
