@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v19-20261228">
+<meta name="rm-admin-version" content="admin-v20-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -150,6 +150,12 @@
   .profile-hero .meta{margin-top:14px;line-height:1.9;font-size:15.5px}
   .profile-hero a{font-weight:850;text-decoration:underline}
   .tag-available{background:rgba(22,163,74,.13);color:#15803d}
+  .cost-line{margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(99,102,241,.08);font-size:13.5px;line-height:1.6;color:#33375a}
+  .cost-line b{color:var(--ink)}
+  .cost-total{font-size:16px;font-weight:850;color:var(--primary)}
+  .cost-profit{font-weight:850;color:#047857}.cost-loss{font-weight:850;color:var(--red)}
+  .exp-row{display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+  .exp-row .date-selects{grid-column:1/-1}
   .tag-sold{background:rgba(225,29,72,.12);color:var(--red)}
   .tag-archived{background:rgba(91,95,122,.16);color:var(--muted)}
   .tag-done{background:rgba(22,163,74,.13);color:#15803d}
@@ -275,7 +281,7 @@
     leads: [], pending: [], customers: [], views: {},
     invCars: [], invStatuses: {}, transfers: [],
     crmSearch: "", reqSearch: "", sellerSearch: "", editingId: null,
-    invSearch: "", invEditingId: null, invPhotos: [],
+    invSearch: "", invEditingId: null, invPhotos: [], costing: [], costOpenKey: null,
     transferSearch: "", transferFilter: "pending", transferEditingId: null,
     importRows: null, importFileName: "", importReport: "",
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
@@ -439,7 +445,8 @@
       api("/api/transfers").catch(function () { return { transfers: [] }; }),
       api("/api/delivery-notes").catch(function () { return { notes: [] }; }),
       api("/api/insurance").catch(function () { return { insurance: [] }; }),
-      api("/api/birthdays").catch(function () { return { birthdays: [] }; })
+      api("/api/birthdays").catch(function () { return { birthdays: [] }; }),
+      api("/api/inventory-costing").catch(function () { return { costing: [] }; })
     ]).then(function (r) {
       state.leads = r[0].leads || [];
       state.pending = r[1].pending || [];
@@ -451,6 +458,7 @@
       state.deliveryNotes = r[6].notes || [];
       state.insurance = r[7].insurance || [];
       state.birthdays = r[8].birthdays || [];
+      state.costing = r[9].costing || [];
     });
   }
   function verifyAndLoad(key) {
@@ -464,7 +472,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {};
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null;
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -927,6 +935,165 @@
     if (st !== "archived") btns += '<button class="btn btn-edit btn-small" type="button" data-inv-status="archived" data-inv-kind="' + kind + '" data-inv-id="' + esc(id) + '">Archive</button>';
     return btns;
   }
+
+  function fmtINR(n) { return "₹" + (Number(n) || 0).toLocaleString("en-IN"); }
+  function costingFor(carKey) {
+    return state.costing.filter(function (x) { return x.car_key === carKey; })[0] || null;
+  }
+  function costingTotals(rec) {
+    var exps = (rec && rec.expenses) || [];
+    var kharcha = exps.reduce(function (a, e) { return a + (Number(e.amount) || 0); }, 0);
+    var purchase = Number(rec && rec.purchase_price) || 0;
+    var total = purchase + kharcha;
+    var sold = Number(rec && rec.sold_price) || 0;
+    return { kharcha: kharcha, purchase: purchase, total: total, sold: sold,
+      profit: sold ? sold - total : null };
+  }
+  var EXPENSE_LABELS = ["Petrol", "Diesel", "CNG", "Mechanic", "Painter / Painting",
+    "Denting", "Polish / Detailing", "Tyres", "Battery", "Service", "RTO / Transfer",
+    "Insurance", "Extra / Other"];
+  function expenseRow(e) {
+    e = e || { label: "", amount: "", date: "" };
+    var known = EXPENSE_LABELS.indexOf(e.label) !== -1;
+    var opts = '<option value="">Kharcha select karo</option>' + EXPENSE_LABELS.map(function (l) {
+      return '<option' + (e.label === l ? " selected" : "") + ">" + esc(l) + "</option>";
+    }).join("") + (e.label && !known ? '<option selected>' + esc(e.label) + "</option>" : "");
+    return '<div class="exp-row" data-exp-row>' +
+      '<label>Kharcha<select data-exp-label>' + opts + "</select></label>" +
+      '<label>Amount (₹)<input data-exp-amount inputmode="numeric" placeholder="e.g. 5000" value="' +
+        esc(e.amount || "") + '"></label>' +
+      '<button class="btn btn-delete btn-small" type="button" data-exp-remove>✕</button>' +
+      dateField("Date (optional)", "exp_date_" + Math.random().toString(36).slice(2, 8), e.date || "") +
+      "</div>";
+  }
+  function costingSection(c) {
+    var rec = costingFor(c.id);
+    var t = costingTotals(rec);
+    var open = state.costOpenKey === c.id;
+    var summary = rec && (t.purchase || t.kharcha)
+      ? '<div class="cost-line">🧾 <b>Purchase:</b> ' + fmtINR(t.purchase) +
+        " • <b>Kharcha:</b> " + fmtINR(t.kharcha) +
+        '<br><span class="cost-total">Gaadi abhi tak ' + fmtINR(t.total) + " ki padi hai</span>" +
+        (t.sold ? '<br><b>Sold:</b> ' + fmtINR(t.sold) +
+          (rec.selling_date ? " (" + fmtDate(rec.selling_date) + ")" : "") +
+          ' • <span class="' + (t.profit >= 0 ? "cost-profit" : "cost-loss") + '">' +
+          (t.profit >= 0 ? "Profit " : "Loss ") + fmtINR(Math.abs(t.profit)) + "</span>" : "") +
+        "</div>"
+      : '<div class="cost-line">🧾 Costing abhi nahi bhari — buying price aur kharcha daalo, total automatic niklega.</div>';
+    var html = summary +
+      '<div class="actions"><button class="btn ' + (open ? "btn-edit" : "btn-primary") +
+      ' btn-small" type="button" data-cost-toggle="' + esc(c.id) + '">' +
+      (open ? "✕ Costing band karo" : "🧾 Costing / Kharcha") + "</button></div>";
+    if (!open) return html;
+    rec = rec || { car_name: c.name, car_number: "", buying_date: "", purchase_price: "",
+      expenses: [], selling_date: "", sold_price: "", buyer_name: "", notes: "" };
+    html += '<form class="card" data-cost-form="' + esc(c.id) + '" data-car-name="' + esc(c.name) +
+      '" data-car-kind="' + esc(c.kind) + '" data-car-dbid="' + esc(c.dbId || "") +
+      '" style="margin-top:10px"><h2 class="group" style="margin-top:0">🧾 ' + esc(c.name) + ' — Costing</h2>' +
+      '<div class="crm-grid">' +
+      dateField("Buying date", "buying_date", rec.buying_date || "") +
+      '<label>Car name<input name="car_name" value="' + esc(rec.car_name || c.name) + '"></label>' +
+      '<label>Car number<input name="car_number" placeholder="MH02AB1234" value="' + esc(rec.car_number || "") + '"></label>' +
+      '<label>Purchase price — kitne ki li (₹)<input name="purchase_price" inputmode="numeric" placeholder="e.g. 243000" value="' + esc(rec.purchase_price || "") + '"></label>' +
+      "</div>" +
+      '<h2 class="group">Kharcha (Petrol / Diesel / CNG / Mechanic / Painter / Extra)</h2>' +
+      '<div data-exp-list>' + ((rec.expenses && rec.expenses.length ? rec.expenses : [null])
+        .map(expenseRow).join("")) + "</div>" +
+      '<button class="btn btn-edit btn-small" type="button" data-exp-add>➕ Aur kharcha add karo</button>' +
+      '<div class="cost-line" data-cost-live></div>' +
+      '<h2 class="group">Selling (jab bik jaye)</h2><div class="crm-grid">' +
+      dateField("Selling date", "selling_date", rec.selling_date || "") +
+      '<label>Sold price (₹)<input name="sold_price" inputmode="numeric" placeholder="e.g. 285000" value="' + esc(rec.sold_price || "") + '"></label>' +
+      '<label>Buyer name (optional)<input name="buyer_name" value="' + esc(rec.buyer_name || "") + '"></label>' +
+      '<label>Notes<input name="notes" value="' + esc(rec.notes || "") + '"></label>' +
+      "</div>" +
+      '<label style="display:block;margin-top:10px;font-size:13.5px"><input type="checkbox" name="mark_sold" style="width:auto"> ' +
+      "Selling date/price bharne par car ko SOLD bhi mark karo (main page se hat jayegi)</label>" +
+      '<div class="actions"><button class="btn btn-primary btn-small" type="submit" style="width:auto;margin:0">Costing Save Karo</button>' +
+      (costingFor(c.id) ? '<button class="btn btn-delete btn-small" type="button" data-cost-delete="' + esc(c.id) + '">Costing Delete</button>' : "") +
+      '</div><p class="msg" data-cost-msg></p></form>';
+    return html;
+  }
+  function paintCostLive(form) {
+    var box = form.querySelector("[data-cost-live]");
+    if (!box) return;
+    var purchase = Number(String(form.elements.purchase_price.value).replace(/[^\d]/g, "")) || 0;
+    var kharcha = 0;
+    form.querySelectorAll("[data-exp-amount]").forEach(function (i) {
+      kharcha += Number(String(i.value).replace(/[^\d]/g, "")) || 0;
+    });
+    var total = purchase + kharcha;
+    var sold = Number(String(form.elements.sold_price.value).replace(/[^\d]/g, "")) || 0;
+    box.innerHTML = "Purchase " + fmtINR(purchase) + " + Kharcha " + fmtINR(kharcha) +
+      '<br><span class="cost-total">Gaadi abhi tak ' + fmtINR(total) + " ki padi hai</span>" +
+      (sold ? '<br><span class="' + (sold - total >= 0 ? "cost-profit" : "cost-loss") + '">' +
+        (sold - total >= 0 ? "Profit " : "Loss ") + fmtINR(Math.abs(sold - total)) + "</span>" : "");
+  }
+  function bindCosting() {
+    main.querySelectorAll("[data-cost-form]").forEach(function (form) {
+      bindDateSelects(form);
+      paintCostLive(form);
+      form.addEventListener("input", function () { paintCostLive(form); });
+      form.addEventListener("change", function () { paintCostLive(form); });
+      var add = form.querySelector("[data-exp-add]");
+      if (add) add.addEventListener("click", function () {
+        var list = form.querySelector("[data-exp-list]");
+        list.insertAdjacentHTML("beforeend", expenseRow(null));
+        bindDateSelects(list);
+        paintCostLive(form);
+      });
+      form.addEventListener("click", function (e) {
+        var rm = e.target.closest("[data-exp-remove]");
+        if (rm) { rm.closest("[data-exp-row]").remove(); paintCostLive(form); }
+      });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var msg = form.querySelector("[data-cost-msg]");
+        var dateErr = validateDateSelects(form);
+        if (dateErr) { msg.textContent = dateErr; msg.className = "msg error"; return; }
+        var expenses = [];
+        form.querySelectorAll("[data-exp-row]").forEach(function (row) {
+          var label = row.querySelector("[data-exp-label]").value;
+          var amount = row.querySelector("[data-exp-amount]").value;
+          var hidden = row.querySelector('input[type="hidden"]');
+          if (label || amount) expenses.push({ label: label, amount: amount,
+            date: hidden ? hidden.value : "" });
+        });
+        var data = {
+          car_key: form.getAttribute("data-cost-form"),
+          car_name: form.elements.car_name.value.trim(),
+          car_number: form.elements.car_number.value.trim(),
+          buying_date: form.elements.buying_date.value,
+          purchase_price: form.elements.purchase_price.value,
+          expenses: expenses,
+          selling_date: form.elements.selling_date.value,
+          sold_price: form.elements.sold_price.value,
+          buyer_name: form.elements.buyer_name.value.trim(),
+          notes: form.elements.notes.value.trim()
+        };
+        var markSold = form.elements.mark_sold.checked && (data.selling_date || data.sold_price);
+        var btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true; btn.textContent = "Saving…";
+        api("/api/inventory-costing", { method: "POST",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+        }).then(function () {
+          if (!markSold) return null;
+          return form.getAttribute("data-car-kind") === "added"
+            ? api("/api/inventory?id=" + encodeURIComponent(form.getAttribute("data-car-dbid")),
+                { method: "PATCH", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "status", status: "sold" }) })
+            : api("/api/inventory", { method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "status", carId: data.car_key, status: "sold" }) });
+        }).then(function () { state.costOpenKey = null; return loadAll(); })
+          .then(render).catch(function (err) {
+            if (err.status === 401) { logout("Session expired. Please login again."); return; }
+            btn.disabled = false; btn.textContent = "Costing Save Karo";
+            msg.textContent = err.message; msg.className = "msg error";
+          });
+      });
+    });
+  }
   function renderInventory() {
     var q = state.invSearch.trim().toLowerCase();
     var staticCars = (window.CARS || []).map(function (c) {
@@ -977,7 +1144,7 @@
           ? '<button class="btn btn-edit btn-small" type="button" data-inv-edit="' + esc(c.dbId) + '">Edit</button>' +
             '<button class="btn btn-delete btn-small" type="button" data-inv-delete="' + esc(c.dbId) + '" data-name="' + esc(c.name) + '">Delete</button>'
           : "") +
-        "</div></article>";
+        "</div>" + costingSection(c) + "</article>";
     }).join("") : '<p class="msg">Koi car nahi mili.</p>';
     return html;
   }
@@ -2157,6 +2324,7 @@
     bindImport();
     bindDelivery();
     bindInventory();
+    bindCosting();
     bindTransfers();
     bindInsurance();
     bindBirthdays();
@@ -2330,6 +2498,22 @@
       return;
     }
 
+    var costToggle = e.target.closest("[data-cost-toggle]");
+    if (costToggle) {
+      var ck = costToggle.getAttribute("data-cost-toggle");
+      state.costOpenKey = state.costOpenKey === ck ? null : ck;
+      render(); return;
+    }
+    var costDel = e.target.closest("[data-cost-delete]");
+    if (costDel) {
+      if (!window.confirm("Is car ki costing permanently delete karein?")) return;
+      costDel.disabled = true;
+      api("/api/inventory-costing?car_key=" + encodeURIComponent(costDel.getAttribute("data-cost-delete")),
+        { method: "DELETE" })
+        .then(function () { state.costOpenKey = null; return loadAll(); })
+        .then(render).catch(reloadOrLogout);
+      return;
+    }
     var invStatus = e.target.closest("[data-inv-status]");
     if (invStatus) {
       var st = invStatus.getAttribute("data-inv-status");
