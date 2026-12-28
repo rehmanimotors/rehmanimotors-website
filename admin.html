@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v18-20261228">
+<meta name="rm-admin-version" content="admin-v19-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -893,6 +893,10 @@
       '<div><button class="btn" type="submit" id="change-pass-btn" style="width:100%">Change Password</button>' +
       '<p class="hint" style="margin:8px 0 0">Naya password kam se kam 8 characters ka rakho. Change hote hi purana password kaam nahi karega.</p></div>' +
       '</form><p class="msg" id="change-pass-msg"></p></div>' +
+      '<h2 class="group">🧹 Purana Data Saaf Karo</h2>' +
+      '<div class="card"><p class="hint" style="margin:0 0 10px">Fresh start ke liye ye button <b>Transfer/Documents, Insurance, Birthdays aur Delivery Notes</b> ka saara purana data delete kar dega. Leads, Inventory/cars aur views ko kuch nahi hoga. Ek baar delete hua data wapas nahi aayega.</p>' +
+      '<button class="btn btn-delete" type="button" id="clear-sections-btn" style="width:100%">Purana data saaf karo (Transfer + Insurance + Birthdays + Delivery Notes)</button>' +
+      '<p class="msg" id="clear-sections-msg"></p></div>' +
       '<h2 class="group">Quick Links</h2><div class="card"><div class="actions" style="margin:0">' +
       '<a class="btn btn-call btn-small" href="/" target="_blank" rel="noopener">Website</a>' +
       '<a class="btn btn-call btn-small" href="/requirement" target="_blank" rel="noopener">Requirement Form</a>' +
@@ -2117,6 +2121,37 @@
       });
     });
   }
+  function bindClearSections() {
+    var btn = document.getElementById("clear-sections-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var msg = document.getElementById("clear-sections-msg");
+      if (!window.confirm("Pakka? Transfer, Insurance, Birthdays aur Delivery Notes ka saara purana data delete ho jayega. Wapas nahi aayega.")) return;
+      if (!window.confirm("Ek baar aur confirm karo — sach me saara purana data saaf kar du?")) return;
+      btn.disabled = true; btn.textContent = "Saaf ho raha hai…"; msg.textContent = ""; msg.className = "msg";
+      fetch("/api/clear-sections", { method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": state.key },
+        body: JSON.stringify({ confirm: "CLEAR" })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (!res.ok) throw new Error(body.error || "Data saaf nahi hua. Dobara try karo.");
+          var d = body.deleted || {};
+          var text = "✅ Purana data saaf ho gaya — Transfer: " + (d.transfers||0) +
+            ", Insurance: " + (d.insurance||0) + ", Birthdays: " + (d.birthdays||0) +
+            ", Delivery Notes: " + (d.deliveryNotes||0) + " record delete hue.";
+          return loadAll().then(function () {
+            render();
+            var m2 = document.getElementById("clear-sections-msg");
+            if (m2) { m2.textContent = text; m2.className = "msg"; }
+          });
+        });
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = "Purana data saaf karo (Transfer + Insurance + Birthdays + Delivery Notes)";
+        msg.textContent = err.message; msg.className = "msg error";
+      });
+    });
+  }
   function bindSection() {
     bindDateSelects(main);
     bindImport();
@@ -2126,6 +2161,7 @@
     bindInsurance();
     bindBirthdays();
     bindChangePassword();
+    bindClearSections();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("dn-search", "dnSearch");
