@@ -275,6 +275,7 @@
       dealerLng: d.dealerLng != null ? d.dealerLng : d.lng,
       serviceHistory: d.serviceHistory || "",
       verified: d.verified === true,
+      freshArrival: d.freshArrival === true,
       videoUrl: d.videoUrl || "",
       isDealer: true,
     };
@@ -669,13 +670,13 @@
   }
 
   function galleryHtml(car) {
-    if (car.isDealer) return "";
+    if (car.isDealer && car.photos && car.photos.length) return "";
     return '<div class="modal-gallery" data-gallery-for="' + esc(car.id) + '">' +
       '<span class="gallery-loading">Loading more photos…</span></div>';
   }
 
   function fillGallery(car) {
-    if (car.isDealer) return;
+    if (car.isDealer && car.photos && car.photos.length) return;
     loadGallery(car, function (imgs) {
       var strip = modalBody.querySelector('[data-gallery-for="' + car.id + '"]');
       if (!strip) return;
@@ -735,8 +736,8 @@
     var counter = cardEl.querySelector(".photo-counter");
     if (counter) {
       counter.textContent = (st.idx + 1) + "/" +
-        (st.loaded || car.isDealer ? imgs.length : "…");
-      counter.hidden = imgs.length <= 1 && (st.loaded || car.isDealer);
+        (st.loaded || (car.isDealer && car.photos) ? imgs.length : "…");
+      counter.hidden = imgs.length <= 1 && (st.loaded || (car.isDealer && car.photos));
     }
     cardEl.querySelectorAll("[data-card-prev],[data-card-next]").forEach(function (b) {
       b.hidden = imgs.length <= 1 && (st.loaded || car.isDealer);
@@ -752,7 +753,7 @@
       if (n > 1) st.idx = (st.idx + dir + n) % n;
       paintCardPhoto(cardEl, car);
     }
-    if (car.isDealer) { st.imgs = cardKnownImgs(car); st.loaded = true; step(); return; }
+    if (car.isDealer && car.photos && car.photos.length) { st.imgs = cardKnownImgs(car); st.loaded = true; step(); return; }
     if (st.loaded) { step(); return; }
     if (st.loading) return;
     st.loading = true;
@@ -785,7 +786,7 @@
     var idx = st ? st.idx : 0;
     var imgs = cardKnownImgs(car);
     var src = imgs[idx] || imgs[0] || "";
-    var knownCount = (st && st.loaded) || car.isDealer;
+    var knownCount = (st && st.loaded) || (car.isDealer && car.photos && car.photos.length);
     var showArrows = !!src && (!knownCount || imgs.length > 1);
     var brand = brandOf(car);
     var model = car.name.slice(brand.length).trim();
@@ -1985,7 +1986,7 @@
     stage.addEventListener("pointercancel", pointerEnd);
 
     // If the full gallery is still loading, add the rest when it arrives.
-    if (!car.isDealer && !galleryLoaded[car.id]) {
+    if (!(car.isDealer && car.photos && car.photos.length) && !galleryLoaded[car.id]) {
       loadGallery(car, function (galleryImgs) {
         if (!lb || lb.car.id !== car.id) return;
         var hero = photoSrc(car);

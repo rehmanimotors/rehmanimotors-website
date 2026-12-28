@@ -311,7 +311,35 @@ window.CARS = [
 //                  dealer sends the video file to Zeb, Muse links it here
 //   description    short public description (no documents)
 //   status         "available" or "sold" (sold cars are hidden)
-window.DEALER_CARS = [];
+window.DEALER_CARS = [
+  {
+    id: "dealer-baleno-zeta-auto-kalina",
+    dealerName: "Arif",
+    dealerArea: "Kalina, Mumbai",
+    dealerPhone: "9892860981",
+    dealerType: "dealer",
+    verified: false,
+    freshArrival: true,
+    title: "Maruti Baleno",
+    variant: "Zeta Automatic",
+    year: "2020",
+    fuel: "Petrol",
+    transmission: "Automatic",
+    km: 40300,
+    ownerCount: 1,
+    priceRupees: 475000,
+    location: "Kalina, Mumbai",
+    color: "Grey",
+    serviceHistory: "full",
+    seats: 5,
+    bodyType: "Hatchback",
+    photo: "baleno-zeta-auto-2020",
+    videoUrl: "",
+    highlights: ["Complete service record (WSR)", "Insurance valid", "Single owner", "Push-button start"],
+    description: "2020 Maruti Baleno Zeta Automatic petrol, single owner, 40,300 km with service record, insurance valid, MH 47 registration. Car available at Kalina, Mumbai. Enquiry goes directly to the dealer.",
+    status: "available"
+  }
+];
 
 // ---------------------------------------------------------------------------
 // DRIVES — Rehmani Motors' own car-video section (like Reels/Shorts, but
