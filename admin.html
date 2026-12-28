@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v12-20261228">
+<meta name="rm-admin-version" content="admin-v13-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -94,6 +94,18 @@
   .stat .lbl{font-weight:800;font-size:13.5px;margin-top:2px}
   .stat .note{color:var(--muted);font-size:12.5px}
   button.stat:hover{border-color:var(--line)}
+  .mini-strips{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+  .mini-strip{background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;
+    padding:11px 13px;box-shadow:var(--shadow);text-align:left;width:100%;cursor:pointer}
+  .mini-strip:hover{border-color:var(--line)}
+  .mini-strip .ms-title{font-weight:900;font-size:13.5px}
+  .mini-strip .ms-count{color:var(--muted);font-weight:700;font-size:12px}
+  .mini-strip ul{list-style:none;margin:6px 0 0;padding:0}
+  .mini-strip li{font-size:12.5px;color:#33375a;line-height:1.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-strip li b{color:var(--ink)}
+  .mini-strip .ms-empty{font-size:12.5px;color:var(--muted);margin-top:6px}
+  .mini-strip .ms-more{font-size:12px;color:var(--indigo);font-weight:800;margin-top:4px}
+  .mini-strip.alert-strip{border-color:var(--red)}
 
   .card{background:var(--surface);border:1px solid var(--line-soft);border-radius:18px;
     padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
@@ -228,6 +240,7 @@
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="customers"><span class="ico">👥</span>Customer Records</button>
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
+      <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
       <button class="nav-btn" type="button" data-section="profile"><span class="ico">🏢</span>Rehmani Motors</button>
     </nav>
@@ -259,7 +272,8 @@
     transferSearch: "", transferFilter: "pending", transferEditingId: null,
     importRows: null, importFileName: "", importReport: "",
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
-    insurance: [], insSearch: "", insFilter: "all", insEditingId: null
+    insurance: [], insSearch: "", insFilter: "all", insEditingId: null,
+    birthdays: [], bdaySearch: "", bdayFilter: "all", bdayEditingId: null
   };
 
   function esc(s) {
@@ -404,7 +418,8 @@
       api("/api/inventory?admin=1").catch(function () { return { cars: [], statuses: {} }; }),
       api("/api/transfers").catch(function () { return { transfers: [] }; }),
       api("/api/delivery-notes").catch(function () { return { notes: [] }; }),
-      api("/api/insurance").catch(function () { return { insurance: [] }; })
+      api("/api/insurance").catch(function () { return { insurance: [] }; }),
+      api("/api/birthdays").catch(function () { return { birthdays: [] }; })
     ]).then(function (r) {
       state.leads = r[0].leads || [];
       state.pending = r[1].pending || [];
@@ -415,6 +430,7 @@
       state.transfers = r[5].transfers || [];
       state.deliveryNotes = r[6].notes || [];
       state.insurance = r[7].insurance || [];
+      state.birthdays = r[8].birthdays || [];
     });
   }
   function verifyAndLoad(key) {
@@ -428,7 +444,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = "";
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = "";
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -579,6 +595,12 @@
         sub: [r.car, r.car_number, "Expiry " + fmtDate(r.expiry)].filter(Boolean).join(" • "),
         wa: insuranceWaText(r) });
     });
+    birthdayRows().forEach(function (r) {
+      if (r.source !== "standalone") return; // customer-linked already added above
+      if (r.days !== null && r.days <= 30) events.push({ kind: "🎂 Birthday",
+        c: { name: r.name, phone: r.phone }, days: r.days,
+        sub: fmtDate(r.dob), wa: birthdayWaText(r) });
+    });
     return events.sort(function (x, y) { return x.days - y.days; });
   }
   function eventCard(ev) {
@@ -611,6 +633,41 @@
     return rows.sort(function (a, b) { return b.views - a.views; });
   }
 
+  function miniStrip(title, section, items, emptyTxt, alert) {
+    var shown = items.slice(0, 4);
+    return '<button class="mini-strip' + (alert ? " alert-strip" : "") + '" type="button" data-goto="' + section + '">' +
+      '<span class="ms-title">' + title + '</span> <span class="ms-count">(' + items.length + ')</span>' +
+      (items.length
+        ? "<ul>" + shown.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>" +
+          (items.length > shown.length ? '<div class="ms-more">+ ' + (items.length - shown.length) + " aur — tap karke dekho</div>" : "")
+        : '<div class="ms-empty">' + emptyTxt + "</div>") +
+      "</button>";
+  }
+  function dashboardStrips() {
+    var ins = insuranceRows().filter(function (r) { return r.days !== null && r.days <= 30; });
+    var bday = birthdayRows().filter(function (r) { return r.days !== null && r.days <= 30; });
+    var pend = state.transfers.filter(function (t) { return t.status !== "done"; });
+    return '<div class="mini-strips">' +
+      miniStrip("🛡 Insurance Expiring — 30 days", "insurance",
+        ins.map(function (r) {
+          return "<b>" + esc(r.name) + "</b> — " + esc(fmtDate(r.expiry)) +
+            (r.days < 0 ? " (expired)" : r.days === 0 ? " (aaj)" : r.days === 1 ? " (kal)" : " (" + r.days + " din)");
+        }), "30 din me koi insurance expire nahi ho raha",
+        ins.some(function (r) { return r.days <= 1; })) +
+      miniStrip("🎂 Birthdays — 30 days", "birthdays",
+        bday.map(function (r) {
+          return "<b>" + esc(r.name) + "</b> — " + esc(fmtDate(r.dob)) +
+            (r.days === 0 ? " (aaj 🎉)" : r.days === 1 ? " (kal)" : " (" + r.days + " din)");
+        }), "30 din me kisi ka birthday nahi",
+        bday.some(function (r) { return r.days <= 1; })) +
+      miniStrip("📄 Transfer Pending", "transfers",
+        pend.map(function (t) {
+          return "<b>" + esc(t.customer_name || "Customer") + "</b> — " +
+            esc([t.car_name, t.car_number].filter(Boolean).join(" ") || "car");
+        }), "Koi transfer pending nahi 🎉", false) +
+      "</div>";
+  }
+
   function renderDashboard() {
     var buy = state.leads.filter(function (l) { return l.type === "buy"; });
     var sell = state.leads.filter(function (l) { return l.type === "sell"; });
@@ -628,6 +685,7 @@
         '<div class="num">' + num + '</div><div class="lbl">' + lbl + '</div><div class="note">' + note + "</div></button>";
     }
     var html = head("Dashboard", "Rehmani Motors • BKC, Mumbai • Buy Cars With Service History");
+    html += dashboardStrips();
     html += '<div class="stats">' +
       stat("hot", hot.length, "🔥 Hot Leads", "Last 7 days, budget + number", "requirements") +
       stat("warm", warm.length, "Warm Leads", "8–30 days old enquiries", "requirements") +
@@ -1081,7 +1139,7 @@
     var daysTxt = r.days === null ? "" : r.days < 0 ? "EXPIRED " + Math.abs(r.days) + " day(s) pehle"
       : r.days === 0 ? "AAJ expire" : r.days === 1 ? "KAL expire" : r.days + " days baki";
     var tag = r.source === "customer"
-      ? '<span class="tag">Customer Records se auto</span>'
+      ? '<span class="tag">Delivery Note / Customer Records se auto</span>'
       : '<span class="tag">Insurance customer</span>';
     var actions = (r.phone ? waBtn(r.phone, "WhatsApp Reminder", insuranceWaText(r)) + callBtn(r.phone) : "") +
       (r.source === "customer"
@@ -1107,7 +1165,7 @@
     });
     var soon = all.filter(function (r) { return r.days !== null && r.days >= 0 && r.days <= 30; }).length;
     var expired = all.filter(function (r) { return r.days !== null && r.days < 0; }).length;
-    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Customer Records / Delivery Note me jo date save ki, wo yahan automatic dikhti hai. Jo customer humse car nahi liya, usko neeche wale form se add karo.");
+    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Delivery Note ke internal box me jo insurance expiry save ki, wo Customer Records se hote hue yahan automatic dikhti hai. Jo customer humse car nahi liya, usko neeche wale form se add karo.");
     html += '<form id="insurance-form" class="card"><h2 class="group" style="margin-top:0">' +
       (state.insEditingId ? "Edit Insurance Record" : "➕ Add Insurance Customer (car humse nahi li)") +
       '</h2><div class="crm-grid">' +
@@ -1173,6 +1231,133 @@
         if (err.status === 401) { logout("Session expired. Please login again."); return; }
         btn.disabled = false;
         btn.textContent = state.insEditingId ? "Save Changes" : "Add Insurance Record";
+        msg.textContent = err.message; msg.className = "msg error";
+      });
+    });
+  }
+
+
+  /* ---------------- birthdays ----------------
+     One merged list: Customer Records dob (auto, incl. DOB saved via
+     Delivery Note internal box) + standalone birthday records.
+     Deduped by phone + dob. Sorted by next birthday. */
+  function birthdayWaText(r) {
+    return "Hello " + r.name + ", Rehmani Motors ki taraf se aapko janamdin ki bahut bahut shubhkamnayein! Aapka saal khushiyon bhara ho.";
+  }
+  function birthdayRows() {
+    var rows = [], seen = {};
+    state.customers.forEach(function (c) {
+      if (!c.dob) return;
+      var key = digits(c.phone) + "|" + c.dob;
+      seen[key] = true;
+      var a = daysUntilAnnual(c.dob);
+      rows.push({ source: "customer", id: c.id, name: c.name, phone: c.phone || "",
+        car: c.car_bought || "", car_number: c.car_number || "",
+        dob: c.dob, days: a ? a.days : null, notes: "" });
+    });
+    (state.birthdays || []).forEach(function (r) {
+      var key = digits(r.phone) + "|" + r.dob;
+      if (digits(r.phone) && seen[key]) return;
+      var a = daysUntilAnnual(r.dob);
+      rows.push({ source: "standalone", id: r.id, name: r.name, phone: r.phone || "",
+        car: "", car_number: "", dob: r.dob, days: a ? a.days : null, notes: r.notes || "" });
+    });
+    return rows.sort(function (a, b) {
+      return (a.days === null ? 99999 : a.days) - (b.days === null ? 99999 : b.days);
+    });
+  }
+  function birthdayCard(r) {
+    var cls = r.days !== null && r.days <= 1 ? "alert" : r.days !== null && r.days <= 7 ? "soon" : "";
+    var daysTxt = r.days === null ? "" : r.days === 0 ? "AAJ BIRTHDAY 🎉"
+      : r.days === 1 ? "KAL birthday" : r.days + " days baki";
+    var tag = r.source === "customer"
+      ? '<span class="tag">Delivery Note / Customer Records se auto</span>'
+      : '<span class="tag">Birthday record</span>';
+    var actions = (r.phone ? waBtn(r.phone, "WhatsApp Wish", birthdayWaText(r)) + callBtn(r.phone) : "") +
+      (r.source === "customer"
+        ? '<button class="btn btn-edit btn-small" type="button" data-bday-customer-edit="' + esc(r.id) + '">Customer Records me Edit</button>'
+        : '<button class="btn btn-edit btn-small" type="button" data-bday-edit="' + esc(r.id) + '">Edit</button>' +
+          '<button class="btn btn-delete btn-small" type="button" data-bday-delete="' + esc(r.id) +
+          '" data-name="' + esc(r.name) + '">Delete</button>');
+    return '<article class="card ' + cls + '"><div class="card-top"><span class="card-name">🎂 ' +
+      esc(r.name) + '</span><span class="card-time">' + esc(daysTxt) + "</span></div>" +
+      '<div class="details">' + detail("Mobile", r.phone) + detail("Date of birth", fmtDate(r.dob)) +
+      detail("Car", r.car) + detail("Car number", r.car_number) +
+      detail("Notes", r.notes) + tag + "</div>" +
+      '<div class="actions">' + actions + "</div></article>";
+  }
+  function renderBirthdays() {
+    var all = birthdayRows();
+    var q = state.bdaySearch.trim().toLowerCase();
+    var list = all.filter(function (r) {
+      if (state.bdayFilter === "30" && !(r.days !== null && r.days <= 30)) return false;
+      if (!q) return true;
+      return [r.name, r.phone, r.car, r.car_number].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    var soon = all.filter(function (r) { return r.days !== null && r.days <= 30; }).length;
+    var html = head("Birthdays", "Kiska birthday kab aa raha hai. Delivery Note ke internal box me jo date of birth save ki, wo yahan automatic dikhti hai. Alag se kisi ka birthday yaad rakhna ho to neeche wale form se add karo.");
+    html += '<form id="birthday-form" class="card"><h2 class="group" style="margin-top:0">' +
+      (state.bdayEditingId ? "Edit Birthday Record" : "➕ Add Birthday (alag se)") +
+      '</h2><div class="crm-grid">' +
+      '<label>Customer name<input name="name" placeholder="e.g. Ramesh Gupta"></label>' +
+      '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
+      dateField("Date of birth", "dob") +
+      '<label>Notes<input name="notes" placeholder="e.g. purana customer"></label>' +
+      '</div><div class="actions">' +
+      '<button class="btn btn-primary btn-small" type="submit" id="birthday-save" style="width:auto;margin:0">' +
+      (state.bdayEditingId ? "Save Changes" : "Add Birthday Record") + '</button>' +
+      (state.bdayEditingId ? '<button class="btn btn-edit btn-small" type="button" id="birthday-cancel">Cancel edit</button>' : "") +
+      '</div><p class="msg" id="birthday-msg"></p></form>';
+    html += '<div class="filter-row">' +
+      [["all", "All (" + all.length + ")"], ["30", "30 din me birthday (" + soon + ")"]].map(function (f) {
+        return '<button class="chip' + (state.bdayFilter === f[0] ? " active" : "") +
+          '" type="button" data-bday-filter="' + f[0] + '">' + f[1] + "</button>";
+      }).join("") + "</div>";
+    html += '<input class="search" id="bday-search" type="search" placeholder="Search name, number, car..." value="' + esc(state.bdaySearch) + '">';
+    html += '<h2 class="group">Upcoming Birthdays — sabse pehle aane wala upar (' + list.length + ")</h2>";
+    html += list.length ? list.map(birthdayCard).join("")
+      : '<p class="msg">Abhi koi birthday record nahi. Delivery Note me customer ki date of birth bharne se yahan automatic aa jayega, ya upar form se alag se add karo.</p>';
+    return html;
+  }
+  function bindBirthdays() {
+    bindSearch("bday-search", "bdaySearch");
+    var form = document.getElementById("birthday-form");
+    if (!form) return;
+    if (state.bdayEditingId) {
+      var r = (state.birthdays || []).filter(function (x) { return x.id === state.bdayEditingId; })[0];
+      if (r) ["name","phone","dob","notes"]
+        .forEach(function (k) { if (form.elements[k]) form.elements[k].value = r[k] || ""; });
+      form.scrollIntoView({ behavior: "smooth" });
+    }
+    var cancel = document.getElementById("birthday-cancel");
+    if (cancel) cancel.addEventListener("click", function () {
+      state.bdayEditingId = null; render();
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var data = {};
+      ["name","phone","dob","notes"]
+        .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
+      var msg = document.getElementById("birthday-msg");
+      var dateErr = validateDateSelects(form);
+      if (dateErr) { msg.textContent = dateErr; msg.className = "msg error"; return; }
+      if (!data.dob) {
+        msg.textContent = "Date of birth select karo (Day, Month, Year teeno).";
+        msg.className = "msg error"; return;
+      }
+      var btn = document.getElementById("birthday-save");
+      btn.disabled = true; btn.textContent = "Saving…";
+      api(state.bdayEditingId ? "/api/birthdays?id=" + encodeURIComponent(state.bdayEditingId) : "/api/birthdays", {
+        method: state.bdayEditingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function () {
+        state.bdayEditingId = null;
+        return loadAll();
+      }).then(render).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        btn.disabled = false;
+        btn.textContent = state.bdayEditingId ? "Save Changes" : "Add Birthday Record";
         msg.textContent = err.message; msg.className = "msg error";
       });
     });
@@ -1278,6 +1463,9 @@
     var bins = document.getElementById("badge-insurance");
     var insSoon = insuranceRows().filter(function (r) { return r.days !== null && r.days <= 30; }).length;
     if (bins) { bins.textContent = insSoon; bins.classList.toggle("hidden", !insSoon); }
+    var bbday = document.getElementById("badge-birthday");
+    var bdaySoon = birthdayRows().filter(function (r) { return r.days !== null && r.days <= 30; }).length;
+    if (bbday) { bbday.textContent = bdaySoon; bbday.classList.toggle("hidden", !bdaySoon); }
     var bi = document.getElementById("badge-inv");
     var avail = (window.CARS || []).filter(function (c) {
       return (state.invStatuses[c.id] || "available") === "available";
@@ -1296,6 +1484,7 @@
       state.section === "transfers" ? renderTransfers() :
       state.section === "customers" ? renderCustomers() :
       state.section === "insurance" ? renderInsurance() :
+      state.section === "birthdays" ? renderBirthdays() :
       state.section === "delivery" ? renderDelivery() :
       state.section === "profile" ? renderProfile() :
       renderDashboard();
@@ -1507,8 +1696,8 @@
       dnField("Buying / Delivery Date", "buying_date", 'type="date"', today) +
       '</div><h2 class="group">🔒 Internal Only — note par NAHI jayega</h2>' +
       '<div class="dn-internal"><div class="crm-grid">' +
-      dnField("Customer Date of Birth (birthday wish ke liye)", "internal_dob", 'type="date"') +
-      dnField("Insurance Expiry Date (reminder ke liye)", "internal_insurance", 'type="date"') +
+      dnField("Customer Date of Birth (🎂 Birthdays tab me automatic jayegi)", "internal_dob", 'type="date"') +
+      dnField("Insurance Expiry Date (🛡 Insurance tab me automatic jayegi)", "internal_insurance", 'type="date"') +
       '<div class="switch-row"><span class="switch"><input type="checkbox" name="internal_transfer"><span class="track"></span></span>' +
       '<span><span class="switch-lbl">Transfer ho gaya?</span><br><span class="switch-sub">ON = done, OFF = pending</span></span></div>' +
       '</div></div>' +
@@ -1898,6 +2087,7 @@
     bindInventory();
     bindTransfers();
     bindInsurance();
+    bindBirthdays();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("crm-search", "crmSearch");
@@ -2055,6 +2245,31 @@
           window.alert("Is browser me photo share nahi ho sakta — photo download ho gayi hai, WhatsApp me attach karke bhej do.");
         }
       }, "image/png");
+      return;
+    }
+
+    var bdayFilter = e.target.closest("[data-bday-filter]");
+    if (bdayFilter) { state.bdayFilter = bdayFilter.getAttribute("data-bday-filter"); render(); return; }
+    var bdayEdit = e.target.closest("[data-bday-edit]");
+    if (bdayEdit) {
+      state.bdayEditingId = Number(bdayEdit.getAttribute("data-bday-edit"));
+      state.section = "birthdays"; render(); window.scrollTo(0, 0); return;
+    }
+    var bdayCustEdit = e.target.closest("[data-bday-customer-edit]");
+    if (bdayCustEdit) {
+      state.editingId = Number(bdayCustEdit.getAttribute("data-bday-customer-edit"));
+      state.section = "customers"; render(); window.scrollTo(0, 0); return;
+    }
+    var bdayDel = e.target.closest("[data-bday-delete]");
+    if (bdayDel) {
+      if (!window.confirm("Delete " + (bdayDel.getAttribute("data-name") || "this customer") +
+        " ka birthday record permanently?")) return;
+      bdayDel.disabled = true;
+      api("/api/birthdays?id=" + encodeURIComponent(bdayDel.getAttribute("data-bday-delete")), { method: "DELETE" })
+        .then(function () {
+          if (state.bdayEditingId === Number(bdayDel.getAttribute("data-bday-delete"))) state.bdayEditingId = null;
+          return loadAll();
+        }).then(render).catch(reloadOrLogout);
       return;
     }
 
