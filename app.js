@@ -341,7 +341,7 @@
           };
         });
         var stat = document.getElementById("stat-cars");
-        if (stat) stat.textContent = ownCars().length + addedCars.length;
+        if (stat) stat.textContent = allCars().length;
         buildFilterOptions();
         render(); renderDealer(); renderDirectory(); renderDrives();
         var deep = new URLSearchParams(location.search).get("car");
@@ -515,7 +515,8 @@
       default: // "featured": shuffle, unless search relevance is in play
         if (!searchQuery) {
           list.sort(function (a, b) {
-            return shuffleKey(a.id) - shuffleKey(b.id); });
+            var fa = a.freshArrival ? 0 : 1, fb = b.freshArrival ? 0 : 1;
+            return fa - fb || shuffleKey(a.id) - shuffleKey(b.id); });
         }
         break;
     }
@@ -1137,7 +1138,10 @@
 
 
   function render() {
-    var all = ownCars();
+    // Main Cars grid shows EVERY available car: Rehmani own + admin-added
+    // + partner dealer cars (e.g. Arif). Dealer section below repeats
+    // dealer cars under their profile; enquiry routes to dealerPhone.
+    var all = allCars();
     var cars = applyFilters(all);
     grid.innerHTML = cars.map(carCard).join("");
     emptyEl.hidden = cars.length > 0;
@@ -2346,7 +2350,7 @@
   }
 
   var statCars = document.getElementById("stat-cars");
-  if (statCars) statCars.textContent = (window.CARS || []).length;
+  if (statCars) statCars.textContent = allCars().length;
 
   buildFilterOptions();
   setupFilters();
