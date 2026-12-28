@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>Rehmani Motors — Leads (Admin)</title>
-<link rel="stylesheet" href="styles.css?v=20261225a">
+<title>Rehmani Motors — Admin (Leads + Customer Records)</title>
+<meta name="rm-admin-version" content="crm-v1-20261228">
+<link rel="stylesheet" href="styles.css?v=20261228crm">
 <style>
   body{padding-bottom:30px}
   .admin-wrap{max-width:900px;margin:0 auto;padding:24px 16px}
@@ -38,12 +39,21 @@
   .btn-reject{background:transparent;border:1px solid #e11d48;color:#e11d48;cursor:pointer;font:inherit;font-weight:800}
   .photo-status{font-weight:800}
 
+
+  .crm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:640px){.crm-grid{grid-template-columns:1fr}}
+  .crm-grid label{font-size:13px;font-weight:700;color:var(--muted);display:block}
+  .crm-grid input,.crm-grid textarea,#crm-search{width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid var(--line-soft);border-radius:12px;font-size:16px;background:var(--surface);color:var(--ink);font:inherit}
+  .crm-alert{border-color:#e11d48!important;background:rgba(225,29,72,.10)}
+  .crm-soon{border-color:#f59e0b!important}
+  .btn-small{padding:9px 14px;font-size:14px;border-radius:10px;cursor:pointer;font:inherit;font-weight:700}
+  .btn-edit{background:transparent;border:1px solid var(--line);color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="admin-wrap">
   <div class="admin-head">
-    <h1>Rehmani Motors — Leads</h1>
+    <h1>Rehmani Motors — Admin</h1>
     <a class="btn btn-dark" href="/" style="padding:11px 18px;font-size:15px">View Website</a>
   </div>
   <form class="key-row" id="key-form">
@@ -51,6 +61,8 @@
     <button class="btn btn-dark" type="submit">Show Leads</button>
   </form>
   <p class="msg" id="msg">Enter your admin key to see Buy and Sell leads from rehmanimotors.com.</p>
+  
+  <div id="customers"></div>
   <div id="pending-photos"></div>
   <div id="car-views"></div>
   <div id="leads"></div>
@@ -164,6 +176,248 @@
       .catch(function () { /* section stays empty */ });
   }
 
+
+  // ---------- Customer Records (CRM) — private, admin key only ----------
+  var customers = [];
+  var editingId = null;
+  var crmBox = document.getElementById("customers");
+
+  function waLink(phone, text) {
+    return "https://wa.me/91" + esc(phone) + "?text=" + encodeURIComponent(text);
+  }
+  function daysUntilAnnual(dateStr) {
+    if (!dateStr) return null;
+    var parts = dateStr.split("-"); if (parts.length !== 3) return null;
+    var now = new Date(); var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var next = new Date(today.getFullYear(), Number(parts[1]) - 1, Number(parts[2]));
+    if (next < today) next = new Date(today.getFullYear() + 1, Number(parts[1]) - 1, Number(parts[2]));
+    return { days: Math.round((next - today) / 86400000), date: next };
+  }
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    var now = new Date(); var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var p = dateStr.split("-");
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return Math.round((d - today) / 86400000);
+  }
+  function fmtDate(dateStr) {
+    if (!dateStr) return "";
+    var p = dateStr.split("-");
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
+      .toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  }
+  function whenLabel(days) {
+    if (days === 0) return "TODAY";
+    if (days === 1) return "TOMORROW";
+    if (days < 0) return Math.abs(days) + " day(s) ago";
+    return "in " + days + " days";
+  }
+  function maskAadhaar(a) {
+    return a ? "•••• •••• " + a.slice(-4) : "";
+  }
+
+  function crmFormHtml() {
+    return '<h2 class="group">Customer Records (Private — only you)</h2>' +
+    '<p class="msg">Birthday, insurance expiry aur car anniversary reminders ke liye. Ye sirf admin key se dikhta hai, website par public nahi hai.</p>' +
+    '<form id="crm-form" class="lead-card"><div class="crm-grid">' +
+    '<label>Customer name *<input name="name" required autocomplete="off"></label>' +
+    '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
+    '<label>Car number (registration)<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase"></label>' +
+    '<label>Aadhaar number (12 digits, optional)<input name="aadhaar" inputmode="numeric" autocomplete="off" placeholder="Leave blank if not available"></label>' +
+    '<label>Date of birth (birthday)<input name="dob" type="date"></label>' +
+    '<label>Car bought<input name="car_bought" placeholder="e.g. Honda City ZX 2018"></label>' +
+    '<label>Purchase / delivery date<input name="purchase_date" type="date"></label>' +
+    '<label>Insurance company<input name="insurance_company"></label>' +
+    '<label>Policy number<input name="policy_number"></label>' +
+    '<label>Insurance expiry date<input name="insurance_expiry" type="date"></label>' +
+    '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2"></textarea></label>' +
+    '</div><div class="lead-actions">' +
+    '<button class="btn btn-dark" type="submit" id="crm-save">Add Customer</button>' +
+    '<button class="btn btn-small btn-edit" type="button" id="crm-cancel" style="display:none">Cancel edit</button>' +
+    '</div><p class="msg" id="crm-msg"></p></form>' +
+    '<input id="crm-search" type="search" placeholder="Search name, phone, car number, car..." style="margin:6px 0 14px">';
+  }
+
+  function alertCard(title, c, sub, waText, cls) {
+    return '<article class="lead-card ' + (cls || "") + '"><div class="lead-top">' +
+      '<span class="lead-name">' + esc(title) + " — " + esc(c.name) + '</span></div>' +
+      '<div class="lead-details">' + esc(sub) + '</div>' +
+      (c.phone ? '<div class="lead-actions"><a class="btn btn-wa" target="_blank" rel="noopener" href="' + waLink(c.phone, waText) + '">WhatsApp Message</a>' +
+      '<a class="btn btn-call" href="tel:+91' + esc(c.phone) + '">Call</a></div>' : '<p class="msg">No phone number saved.</p>') +
+      '</article>';
+  }
+
+  function renderCrm() {
+    var q = (document.getElementById("crm-search") || {}).value || "";
+    q = q.trim().toLowerCase();
+    var birthdays = [], insurance = [], anniversaries = [];
+    customers.forEach(function (c) {
+      var b = daysUntilAnnual(c.dob);
+      if (b && b.days <= 30) birthdays.push({ c: c, days: b.days });
+      var ins = daysUntil(c.insurance_expiry);
+      if (ins !== null && ins <= 30) insurance.push({ c: c, days: ins });
+      var a = daysUntilAnnual(c.purchase_date);
+      if (a && a.days <= 30 && c.purchase_date) {
+        var years = a.date.getFullYear() - Number(c.purchase_date.split("-")[0]);
+        if (years >= 1) anniversaries.push({ c: c, days: a.days, years: years });
+      }
+    });
+    birthdays.sort(function (x, y) { return x.days - y.days; });
+    insurance.sort(function (x, y) { return x.days - y.days; });
+    anniversaries.sort(function (x, y) { return x.days - y.days; });
+
+    var html = crmFormHtml();
+    html += '<h2 class="group">Insurance Expiring — Next 30 Days (' + insurance.length + ')</h2>';
+    html += insurance.length ? insurance.map(function (x) {
+      var c = x.c;
+      return alertCard("Insurance " + whenLabel(x.days), c,
+        [c.car_bought, c.car_number, c.insurance_company, c.policy_number ? "Policy " + c.policy_number : "", "Expiry " + fmtDate(c.insurance_expiry)].filter(Boolean).join(" • "),
+        "Hello " + c.name + ", Rehmani Motors se reminder — aapki car" + (c.car_bought ? " (" + c.car_bought + ")" : "") + (c.car_number ? " " + c.car_number : "") + " ki insurance " + fmtDate(c.insurance_expiry) + " ko expire ho rahi hai. Renewal ke liye humse sampark karein, hum madad kar denge. Call/WhatsApp: 9833464845",
+        x.days <= 1 ? "crm-alert" : "crm-soon");
+    }).join("") : '<p class="msg">Next 30 days mein koi insurance expiry nahi.</p>';
+
+    html += '<h2 class="group">Upcoming Birthdays — Next 30 Days (' + birthdays.length + ')</h2>';
+    html += birthdays.length ? birthdays.map(function (x) {
+      return alertCard("Birthday " + whenLabel(x.days), x.c, fmtDate(x.c.dob),
+        "Hello " + x.c.name + ", Rehmani Motors ki taraf se aapko janamdin ki bahut bahut shubhkamnayein! Aapka saal khushiyon bhara ho.",
+        x.days <= 1 ? "crm-soon" : "");
+    }).join("") : '<p class="msg">Next 30 days mein koi birthday nahi.</p>';
+
+    html += '<h2 class="group">Car Anniversaries — Next 30 Days (' + anniversaries.length + ')</h2>';
+    html += anniversaries.length ? anniversaries.map(function (x) {
+      var c = x.c;
+      return alertCard(x.years + (x.years === 1 ? " year" : " years") + " anniversary " + whenLabel(x.days), c,
+        [c.car_bought, c.car_number, "Bought " + fmtDate(c.purchase_date)].filter(Boolean).join(" • "),
+        "Hello " + c.name + ", aaj Rehmani Motors se aapki car" + (c.car_bought ? " (" + c.car_bought + ")" : "") + " liye hue " + x.years + (x.years === 1 ? " saal" : " saal") + " ho gaye! Hum par bharosa karne ke liye dhanyavaad. Koi bhi car-related madad chahiye ho to hum hamesha haazir hain. — Rehmani Motors, BKC",
+        x.days <= 1 ? "crm-soon" : "");
+    }).join("") : '<p class="msg">Next 30 days mein koi car anniversary nahi.</p>';
+
+    var list = customers.filter(function (c) {
+      if (!q) return true;
+      return [c.name, c.phone, c.car_number, c.car_bought].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    html += '<h2 class="group">All Customers (' + list.length + ')</h2>';
+    html += list.length ? list.map(function (c) {
+      return '<article class="lead-card"><div class="lead-top"><span class="lead-name">' + esc(c.name) + '</span>' +
+        '<span class="lead-time">' + esc(c.car_number || "") + '</span></div><div class="lead-details">' +
+        detail("Phone", c.phone) + detail("Car", c.car_bought) +
+        detail("Date of birth", c.dob ? fmtDate(c.dob) : "") +
+        detail("Purchase / delivery", c.purchase_date ? fmtDate(c.purchase_date) : "") +
+        detail("Insurance", [c.insurance_company, c.policy_number].filter(Boolean).join(" • ")) +
+        detail("Insurance expiry", c.insurance_expiry ? fmtDate(c.insurance_expiry) : "") +
+        (c.aadhaar ? '<b>Aadhaar:</b> <span data-aadhaar="' + esc(c.id) + '">' + esc(maskAadhaar(c.aadhaar)) + '</span> ' +
+          '<button class="btn btn-small btn-edit" type="button" data-reveal="' + esc(c.id) + '">Show</button><br>' : "") +
+        detail("Notes", c.notes) + '</div><div class="lead-actions">' +
+        (c.phone ? '<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/91' + esc(c.phone) + '">WhatsApp</a>' : "") +
+        '<button class="btn btn-small btn-edit" type="button" data-crm-edit="' + esc(c.id) + '">Edit</button>' +
+        '<button class="btn btn-delete" type="button" data-crm-delete="' + esc(c.id) + '" data-crm-name="' + esc(c.name) + '">Delete</button>' +
+        '</div></article>';
+    }).join("") : '<p class="msg">Abhi koi customer record nahi. Upar form se pehla customer add karo.</p>';
+
+    var searchVal = q;
+    crmBox.innerHTML = html;
+    var search = document.getElementById("crm-search");
+    if (search) {
+      search.value = searchVal;
+      search.addEventListener("input", function () {
+        var pos = search.selectionStart;
+        renderCrm();
+        var s2 = document.getElementById("crm-search");
+        if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) {} }
+      });
+    }
+    var form = document.getElementById("crm-form");
+    if (form) form.addEventListener("submit", saveCustomer);
+    var cancel = document.getElementById("crm-cancel");
+    if (cancel) cancel.addEventListener("click", function () { editingId = null; renderCrm(); });
+    if (editingId) fillForm();
+  }
+
+  function fillForm() {
+    var c = customers.filter(function (x) { return x.id === editingId; })[0];
+    var form = document.getElementById("crm-form");
+    if (!c || !form) return;
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_company","policy_number","insurance_expiry","notes"]
+      .forEach(function (k) { if (form.elements[k]) form.elements[k].value = c[k] || ""; });
+    document.getElementById("crm-save").textContent = "Save Changes";
+    document.getElementById("crm-cancel").style.display = "";
+    form.scrollIntoView({ behavior: "smooth" });
+  }
+
+  function saveCustomer(e) {
+    e.preventDefault();
+    var form = e.target;
+    var data = {};
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_company","policy_number","insurance_expiry","notes"]
+      .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
+    var aadhaarDigits = data.aadhaar.replace(/\D/g, "");
+    var crmMsg = document.getElementById("crm-msg");
+    if (aadhaarDigits && aadhaarDigits.length !== 12) {
+      crmMsg.textContent = "Aadhaar 12 digits ka hona chahiye, ya blank chhod do.";
+      crmMsg.className = "msg error"; return;
+    }
+    var btn = document.getElementById("crm-save");
+    btn.disabled = true; btn.textContent = "Saving…";
+    fetch(editingId ? "/api/customers?id=" + encodeURIComponent(editingId) : "/api/customers", {
+      method: editingId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json", "x-admin-key": keyInput.value.trim() },
+      body: JSON.stringify(data),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok) throw new Error(body.error || "Could not save customer.");
+        return body;
+      });
+    }).then(function () {
+      editingId = null;
+      loadCustomers();
+    }).catch(function (err) {
+      btn.disabled = false;
+      crmMsg.textContent = err.message; crmMsg.className = "msg error";
+    });
+  }
+
+  function loadCustomers() {
+    fetch("/api/customers", { headers: { "x-admin-key": keyInput.value.trim() } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (!body) { crmBox.innerHTML = ""; return; }
+        customers = body.customers || [];
+        renderCrm();
+      })
+      .catch(function () { crmBox.innerHTML = ""; });
+  }
+
+  crmBox.addEventListener("click", function (e) {
+    var reveal = e.target.closest("[data-reveal]");
+    if (reveal) {
+      var rid = Number(reveal.getAttribute("data-reveal"));
+      var rc = customers.filter(function (x) { return x.id === rid; })[0];
+      var span = crmBox.querySelector('[data-aadhaar="' + rid + '"]');
+      if (rc && span) {
+        var showing = reveal.textContent === "Hide";
+        span.textContent = showing ? maskAadhaar(rc.aadhaar)
+          : rc.aadhaar.replace(/(\d{4})(\d{4})(\d{4})/, "$1 $2 $3");
+        reveal.textContent = showing ? "Show" : "Hide";
+      }
+      return;
+    }
+    var edit = e.target.closest("[data-crm-edit]");
+    if (edit) { editingId = Number(edit.getAttribute("data-crm-edit")); renderCrm(); return; }
+    var del = e.target.closest("[data-crm-delete]");
+    if (del) {
+      var name = del.getAttribute("data-crm-name") || "this customer";
+      if (!window.confirm("Delete " + name + "'s customer record permanently?")) return;
+      del.disabled = true;
+      fetch("/api/customers?id=" + encodeURIComponent(del.getAttribute("data-crm-delete")), {
+        method: "DELETE", headers: { "x-admin-key": keyInput.value.trim() },
+      }).then(function (res) {
+        if (!res.ok) throw new Error("delete failed");
+        if (editingId === Number(del.getAttribute("data-crm-delete"))) editingId = null;
+        loadCustomers();
+      }).catch(function () { del.disabled = false; });
+    }
+  });
+
   function loadViews() {
     fetch("/api/views")
       .then(function (res) { return res.ok ? res.json() : null; })
@@ -202,6 +456,7 @@
     sessionStorage.setItem("rm_admin_key", key);
     loadViews();
     loadPending();
+    loadCustomers();
     msg.textContent = "Loading leads…";
     msg.className = "msg";
     fetch("/api/leads", { headers: { "x-admin-key": key } })
