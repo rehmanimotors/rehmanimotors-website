@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v16-20261228">
+<meta name="rm-admin-version" content="admin-v17-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -83,8 +83,6 @@
     padding:1px 9px;font-size:12.5px;font-weight:900}
   .nav-btn:hover{background:rgba(255,255,255,.12);opacity:1}
   .nav-btn.active{background:#fff;color:var(--indigo);opacity:1;box-shadow:0 8px 20px rgba(0,0,0,.18)}
-  .side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
-  .side-foot .nav-btn{border:1px solid rgba(255,255,255,.35)}
   .main{flex:1;min-width:0;padding:26px 22px 60px;max-width:1040px;margin:0 auto;width:100%}
   .main-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
   .main-head h1{font-size:27px;font-weight:900;letter-spacing:-.01em}
@@ -203,8 +201,6 @@
     .nav-row{display:flex;flex-direction:column;gap:6px;overflow-y:auto;overflow-x:hidden;max-height:42vh;padding-bottom:6px;-webkit-overflow-scrolling:touch}
     .nav-btn{width:100%;white-space:normal;padding:11px 14px;font-size:14.5px}
     .nav-btn .badge{margin-left:2px}
-    .side-foot{flex-direction:row;margin-top:8px}
-    .side-foot .nav-btn{flex:1;justify-content:center}
     .main{padding:18px 14px 50px}
     .crm-grid{grid-template-columns:1fr}
     .pending-photos img{width:calc(50% - 5px);height:110px}
@@ -252,10 +248,6 @@
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
     </nav>
-    <div class="side-foot">
-      <button class="nav-btn" type="button" id="refresh-btn"><span class="ico">↻</span>Refresh</button>
-      <button class="nav-btn" type="button" id="logout-btn"><span class="ico">⏻</span>Logout</button>
-    </div>
   </aside>
   <main class="main" id="main"></main>
 </div>
@@ -496,13 +488,6 @@
       loginError.textContent = err.status === 401
         ? "Wrong password. Please try again." : err.message;
     });
-  });
-  document.getElementById("logout-btn").addEventListener("click", function () { logout(""); });
-  document.getElementById("refresh-btn").addEventListener("click", function () {
-    var btn = this; btn.disabled = true;
-    loadAll().then(render).catch(function (err) {
-      if (err.status === 401) logout("Session expired. Please login again.");
-    }).then(function () { btn.disabled = false; });
   });
   document.getElementById("dealer-id-btn").addEventListener("click", function () {
     state.section = "profile"; render(); window.scrollTo(0, 0);
