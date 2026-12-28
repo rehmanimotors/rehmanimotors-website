@@ -192,7 +192,7 @@
         '<span class="drive-play">▶</span><span class="drive-play-note">Tap to play video</span></a>';
     }
     var viewCar = d.carId ? "index.html?car=" + encodeURIComponent(d.carId) : "index.html#cars";
-    return '<section class="drive-item" id="' + esc(d.id) + '" data-drive-id="' + esc(d.id) + '" data-idx="' + idx + '">' +
+    return '<section class="drive-item" id="' + esc(d.id) + '" data-drive-id="' + esc(d.id) + '" data-car-id="' + esc(d.carId || "") + '" data-idx="' + idx + '">' +
       media + '<div class="drive-shade"></div>' +
       '<div class="drive-overlay" data-open-desc="' + esc(d.id) + '" role="button" tabindex="0" aria-label="' + esc(t("details")) + ': ' + esc(d.title) + '">' +
         '<p class="drive-dealer"><span class="drive-avatar">R</span><strong>' + esc(dealer) + '</strong>' +
@@ -250,6 +250,21 @@
   }).join("");
   loadViews();
   loadCommentCounts();
+  // Hide sold/archived cars (admin Inventory) from Drives too.
+  fetch("/api/inventory").then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (body) {
+      if (!body || !body.hidden || !body.hidden.length) return;
+      var hidden = {};
+      body.hidden.forEach(function (id) { hidden[id] = true; });
+      feed.querySelectorAll(".drive-item").forEach(function (el) {
+        if (hidden[el.getAttribute("data-car-id")]) el.remove();
+      });
+      var left = feed.querySelectorAll(".drive-item").length;
+      if (dotsEl) dotsEl.innerHTML = Array.from({ length: left }, function (_, i) {
+        return '<span class="drive-dot" data-dot="' + i + '"></span>';
+      }).join("");
+      if (!left && emptyEl) emptyEl.hidden = false;
+    }).catch(function () {});
 
   var items = Array.prototype.slice.call(feed.querySelectorAll(".drive-item"));
 

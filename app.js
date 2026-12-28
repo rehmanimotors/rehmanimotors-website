@@ -298,8 +298,15 @@
     return dealerCache;
   }
 
+  // Admin inventory (/api/inventory): hiddenIds = sold/archived static cars,
+  // addedCars = cars Zeb added from admin. Empty until fetched; on API
+  // failure the site simply shows the static cars as before.
+  var hiddenCarIds = {};
+  var addedCars = [];
   function ownCars() {
-    return (window.CARS || []).map(function (car) {
+    return (window.CARS || []).filter(function (car) {
+      return !hiddenCarIds[car.id];
+    }).map(function (car) {
       if (!car.dealerName) car.dealerName = "Rehmani Motors";
       if (!car.dealerArea) car.dealerArea = "BKC, Mumbai";
       if (!car.dealerType) car.dealerType = "own";
@@ -308,7 +315,39 @@
   }
 
   function allCars() {
-    return ownCars().concat(dealerCars());
+    return addedCars.concat(ownCars()).concat(dealerCars())
+      .filter(function (car) { return !hiddenCarIds[car.id]; });
+  }
+  function loadInventory() {
+    fetch("/api/inventory")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (body) {
+        if (!body) return;
+        hiddenCarIds = {};
+        (body.hidden || []).forEach(function (id) { hiddenCarIds[id] = true; });
+        addedCars = (body.cars || []).map(function (c) {
+          return {
+            id: c.id, name: c.name, year: c.year || "", price: c.price || 0,
+            priceNote: "", fuel: c.fuel || "", transmission: c.transmission || "",
+            km: c.km || "", owner: c.owner || "", color: "",
+            location: c.location || "BKC, Mumbai",
+            photo: (c.photos && c.photos[0]) || "",
+            photos: Array.isArray(c.photos) && c.photos.length ? c.photos : null,
+            serviceHistory: c.serviceHistory || "",
+            highlights: [], description: c.description || "",
+            seats: "", bodyType: "", dealerName: "Rehmani Motors",
+            dealerArea: c.location || "BKC, Mumbai", dealerType: "own",
+            freshArrival: true, videoUrl: "", isAdminAdded: true
+          };
+        });
+        var stat = document.getElementById("stat-cars");
+        if (stat) stat.textContent = ownCars().length + addedCars.length;
+        buildFilterOptions();
+        render(); renderDealer(); renderDirectory(); renderDrives();
+        var deep = new URLSearchParams(location.search).get("car");
+        if (deep) openCar(deep);
+      })
+      .catch(function () { /* static cars keep showing */ });
   }
 
   function dealerKind(car) {
@@ -670,13 +709,26 @@
   }
 
   function galleryHtml(car) {
-    if (car.isDealer && car.photos && car.photos.length) return "";
+    if (car.photos && car.photos.length > 1) {
+      var imgs = cardKnownImgs(car);
+      return '<div class="modal-gallery" data-gallery-for="' + esc(car.id) + '">' +
+        imgs.map(function (src, i) {
+          return '<button type="button" class="gallery-thumb' + (i === 0 ? " active" : "") +
+            '" data-gallery-src="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' +
+            esc(title(car)) + '"><img src="' + src + '" alt="" loading="lazy"></button>';
+        }).join("") + "</div>";
+    }
+    if (car.photos && car.photos.length) return "";
     return '<div class="modal-gallery" data-gallery-for="' + esc(car.id) + '">' +
       '<span class="gallery-loading">Loading more photos…</span></div>';
   }
 
   function fillGallery(car) {
-    if (car.isDealer && car.photos && car.photos.length) return;
+    if (car.photos && car.photos.length) {
+      var strip0 = modalBody.querySelector('[data-gallery-for="' + car.id + '"]');
+      if (strip0) strip0._imgs = cardKnownImgs(car);
+      return;
+    }
     loadGallery(car, function (imgs) {
       var strip = modalBody.querySelector('[data-gallery-for="' + car.id + '"]');
       if (!strip) return;
@@ -736,11 +788,11 @@
     var counter = cardEl.querySelector(".photo-counter");
     if (counter) {
       counter.textContent = (st.idx + 1) + "/" +
-        (st.loaded || (car.isDealer && car.photos) ? imgs.length : "…");
-      counter.hidden = imgs.length <= 1 && (st.loaded || (car.isDealer && car.photos));
+        (st.loaded || car.photos ? imgs.length : "…");
+      counter.hidden = imgs.length <= 1 && (st.loaded || !!car.photos);
     }
     cardEl.querySelectorAll("[data-card-prev],[data-card-next]").forEach(function (b) {
-      b.hidden = imgs.length <= 1 && (st.loaded || car.isDealer);
+      b.hidden = imgs.length <= 1 && (st.loaded || !!car.photos);
     });
   }
   function flipCardPhoto(carId, dir, btn) {
@@ -753,7 +805,7 @@
       if (n > 1) st.idx = (st.idx + dir + n) % n;
       paintCardPhoto(cardEl, car);
     }
-    if (car.isDealer && car.photos && car.photos.length) { st.imgs = cardKnownImgs(car); st.loaded = true; step(); return; }
+    if (car.photos && car.photos.length) { st.imgs = cardKnownImgs(car); st.loaded = true; step(); return; }
     if (st.loaded) { step(); return; }
     if (st.loading) return;
     st.loading = true;
@@ -786,7 +838,7 @@
     var idx = st ? st.idx : 0;
     var imgs = cardKnownImgs(car);
     var src = imgs[idx] || imgs[0] || "";
-    var knownCount = (st && st.loaded) || (car.isDealer && car.photos && car.photos.length);
+    var knownCount = (st && st.loaded) || (car.photos && car.photos.length);
     var showArrows = !!src && (!knownCount || imgs.length > 1);
     var brand = brandOf(car);
     var model = car.name.slice(brand.length).trim();
@@ -1577,7 +1629,7 @@
     var row = document.getElementById("video-row");
     var empty = document.getElementById("video-empty");
     if (!row) return;
-    var drives = (window.DRIVES || []).filter(function (d) { return d && d.videoUrl && !d.sold; });
+    var drives = (window.DRIVES || []).filter(function (d) { return d && d.videoUrl && !d.sold && !hiddenCarIds[d.carId]; });
     row.innerHTML = drives.map(function (d) {
       var car = allCars().find(function (c) { return c.id === d.carId; });
       var posterCar = car || { name: d.title, year: "", photo: d.poster || "" };
@@ -2310,6 +2362,7 @@
   });
   window.addEventListener("rm-favs", paintFavs);
   applyLang(currentLang, false);
+  loadInventory();
   render();
   renderDealer();
   renderDirectory();
