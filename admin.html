@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v26-20261229">
+<meta name="rm-admin-version" content="admin-v27-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -1925,6 +1925,50 @@
       return Number(b.id || 0) - Number(a.id || 0);
     });
   }
+
+  function todoPhones() {
+    try { return JSON.parse(localStorage.getItem("rm-todo-phones") || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function todoPhoneFor(name) { return todoPhones()[normName(name || "Zeb")] || ""; }
+  function validTodoPhone(raw) {
+    var d = digits(raw);
+    if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
+    if (d.length === 11 && d.indexOf("0") === 0) d = d.slice(1);
+    return /^[6-9]\d{9}$/.test(d) ? d : "";
+  }
+  function saveTodoPhone(name, phone) {
+    var all = todoPhones();
+    if (phone) all[normName(name || "Zeb")] = phone; else delete all[normName(name || "Zeb")];
+    try { localStorage.setItem("rm-todo-phones", JSON.stringify(all)); } catch (e) {}
+  }
+  function todoWaText(t) {
+    var pri = { urgent: "URGENT", high: "High", normal: "Normal", low: "Low" }[t.priority] || "Normal";
+    return "Hello " + (t.assigned_to || "Team") + ",\n\nEk kaam assign kiya hai:\n\n" +
+      "\u2705 " + t.title + "\nPriority: " + pri +
+      (t.notes ? "\nNotes: " + t.notes : "") +
+      "\n\nHo jaye to bata dena. \u2014 Rehmani Motors";
+  }
+  function todoListWaText(name, tasks) {
+    var lines = tasks.map(function (t, i) {
+      var pri = { urgent: " [URGENT]", high: " [High]", normal: "", low: " [Low]" }[t.priority] || "";
+      return (i + 1) + ". " + t.title + pri + (t.notes ? "\n    Notes: " + t.notes : "");
+    });
+    return "Hello " + name + ",\n\nTumhare pending kaam ki list (" + tasks.length + "):\n\n" +
+      lines.join("\n") + "\n\nJo ho jaye, bata dena. \u2014 Rehmani Motors";
+  }
+  function openTodoWhatsApp(name, text) {
+    var phone = todoPhoneFor(name);
+    if (!phone) {
+      var entered = window.prompt(name + " ka WhatsApp number daalo (10 digit):", "");
+      if (entered === null) return;
+      phone = validTodoPhone(entered);
+      if (!phone) { window.alert("Sahi 10 digit mobile number daalo."); return; }
+      saveTodoPhone(name, phone);
+    }
+    window.open("https://wa.me/91" + phone + "?text=" + encodeURIComponent(text), "_blank", "noopener");
+    render();
+  }
   function todoCard(t) {
     var priLabel = { urgent: "🔴 URGENT", high: "🟠 High", normal: "Normal", low: "Low" }[t.priority] || "Normal";
     return '<article class="card"><div class="todo-card">' +
@@ -1940,6 +1984,7 @@
       '</div><div class="actions">' +
       '<button class="btn ' + (t.done ? "btn-edit" : "btn-approve") + ' btn-small" type="button" data-todo-toggle="' +
       esc(t.id) + '">' + (t.done ? "↩ Wapas Pending" : "✓ Ho Gaya") + "</button>" +
+      '<button class="btn btn-wa btn-small" type="button" data-todo-wa="' + esc(t.id) + '">WhatsApp</button>' +
       '<button class="btn btn-edit btn-small" type="button" data-todo-edit="' + esc(t.id) + '">Edit</button>' +
       '<button class="btn btn-delete btn-small" type="button" data-todo-delete="' + esc(t.id) +
       '" data-name="' + esc(t.title) + '">Delete</button>' +
@@ -1974,6 +2019,7 @@
         return '<option value="' + esc(a) + '"' +
           (editing && editing.assigned_to === a ? " selected" : "") + ">" + esc(a) + "</option>";
       }).join("") + '</select></label>' +
+      '<label>WhatsApp number (optional)<input name="assignee_phone" type="tel" inputmode="numeric" placeholder="10 digit number"></label>' +
       '<label>Priority<select name="priority">' +
       '<option value="normal">Normal</option><option value="urgent">🔴 Urgent</option>' +
       '<option value="high">🟠 High</option><option value="low">Low</option></select></label>' +
@@ -1991,6 +2037,16 @@
           '" type="button" data-todo-filter="' + f[0] + '">' + f[1] + "</button>";
       }).join("") + "</div>";
     html += '<input class="search" id="todo-search" type="search" placeholder="Search kaam, naam..." value="' + esc(state.todoSearch) + '">';
+    var byAssignee = {};
+    pend.forEach(function (t) { var n = t.assigned_to || "Zeb"; (byAssignee[n] = byAssignee[n] || []).push(t); });
+    var names = Object.keys(byAssignee);
+    if (names.length) {
+      html += '<div class="card"><b>Poori list WhatsApp karo</b><div class="details">Ek bande ke saare pending kaam ek hi message me jayenge.</div><div class="actions">' +
+        names.map(function (n) {
+          return '<button class="btn btn-wa btn-small" type="button" data-todo-list-wa="' + esc(n) + '">WhatsApp: ' +
+            esc(n) + " ki list (" + byAssignee[n].length + ")</button>";
+        }).join("") + "</div></div>";
+    }
     html += '<h2 class="group">Kaam (' + list.length + ")</h2>";
     html += list.length ? list.map(todoCard).join("")
       : '<p class="msg">Yahan koi kaam nahi. Upar ➕ button dabakar pehla kaam add karo — apne liye ya team ko assign karke.</p>';
@@ -2009,6 +2065,14 @@
         form.elements.notes.value = t.notes || "";
       }
       form.scrollIntoView({ behavior: "smooth" });
+    }
+    var phoneInput = form.elements.assignee_phone;
+    var assigneeSel = form.elements.assigned_to;
+    if (phoneInput && assigneeSel) {
+      phoneInput.value = todoPhoneFor(assigneeSel.value);
+      assigneeSel.addEventListener("change", function () {
+        phoneInput.value = todoPhoneFor(assigneeSel.value);
+      });
     }
     var cancel = document.getElementById("todo-cancel");
     if (cancel) cancel.addEventListener("click", function () {
@@ -2031,6 +2095,10 @@
         done: editing ? (editing.done ? 1 : 0) : 0
       };
       if (!data.title) { msg.textContent = "Kaam kya hai, wo likho."; msg.className = "msg error"; return; }
+      var rawPhone = form.elements.assignee_phone ? form.elements.assignee_phone.value.trim() : "";
+      var phone = rawPhone ? validTodoPhone(rawPhone) : "";
+      if (rawPhone && !phone) { msg.textContent = "WhatsApp number sahi 10 digit ka daalo, ya khali chhod do."; msg.className = "msg error"; return; }
+      if (phone) saveTodoPhone(assigned, phone);
       var btn = document.getElementById("todo-save");
       btn.disabled = true; btn.textContent = "Saving…";
       api(state.todoEditingId ? "/api/todos?id=" + encodeURIComponent(state.todoEditingId) : "/api/todos", {
@@ -3041,6 +3109,19 @@
         " ka birthday record Birthdays tab se delete karein?\n\nYe Delivery Note se linked hai — delivery note aur insurance/transfer record nahi udega, sirf date of birth hat jayegi.")) return;
       bdayCustDel.disabled = true;
       clearCustomerField(Number(bdayCustDel.getAttribute("data-bday-customer-delete")), "dob");
+      return;
+    }
+    var todoWa = e.target.closest("[data-todo-wa]");
+    if (todoWa) {
+      var wt = (state.todos || []).filter(function (x) { return String(x.id) === todoWa.getAttribute("data-todo-wa"); })[0];
+      if (wt) openTodoWhatsApp(wt.assigned_to || "Zeb", todoWaText(wt));
+      return;
+    }
+    var todoListWa = e.target.closest("[data-todo-list-wa]");
+    if (todoListWa) {
+      var lname = todoListWa.getAttribute("data-todo-list-wa");
+      var tasks = todoRows().filter(function (t) { return !t.done && normName(t.assigned_to || "Zeb") === normName(lname); });
+      if (tasks.length) openTodoWhatsApp(lname, todoListWaText(lname, tasks));
       return;
     }
     var todoFilter = e.target.closest("[data-todo-filter]");
