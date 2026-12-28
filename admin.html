@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v6-20261228">
+<meta name="rm-admin-version" content="admin-v7-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -237,7 +237,8 @@
     invCars: [], invStatuses: {}, transfers: [],
     crmSearch: "", reqSearch: "", sellerSearch: "", editingId: null,
     invSearch: "", invEditingId: null, invPhotos: [],
-    transferSearch: "", transferFilter: "pending", transferEditingId: null
+    transferSearch: "", transferFilter: "pending", transferEditingId: null,
+    importRows: null, importFileName: "", importReport: ""
   };
 
   function esc(s) {
@@ -320,7 +321,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = [];
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.importRows = null; state.importFileName = ""; state.importReport = "";
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -584,6 +585,60 @@
     return html;
   }
 
+
+  /* import-logic-start */
+  function importCleanPhone(v) {
+    var d = String(v == null ? "" : v).replace(/\D/g, "");
+    if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
+    if (d.length === 11 && d.indexOf("0") === 0) d = d.slice(1);
+    return d;
+  }
+  function importPick(row, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      if (row && row[keys[i]] !== undefined && row[keys[i]] !== null && String(row[keys[i]]).trim() !== "") return row[keys[i]];
+    }
+    return "";
+  }
+  function normalizeImportCustomer(row) {
+    row = (row && typeof row === "object" && !Array.isArray(row)) ? row : {};
+    var td = importPick(row, ["transfer_done", "transferDone"]);
+    return {
+      name: String(importPick(row, ["name"]) || "").trim(),
+      phone: importCleanPhone(importPick(row, ["phone", "mobile", "whatsapp"])),
+      car_number: String(importPick(row, ["car_number", "carNumber"]) || "").trim().toUpperCase().replace(/\s+/g, ""),
+      aadhaar: String(importPick(row, ["aadhaar"]) || "").replace(/\D/g, ""),
+      dob: String(importPick(row, ["dob", "date_of_birth", "dateOfBirth"]) || "").trim(),
+      car_bought: String(importPick(row, ["car_bought", "carBought", "car"]) || "").trim(),
+      purchase_date: String(importPick(row, ["purchase_date", "purchaseDate", "delivery_date", "deliveryDate"]) || "").trim(),
+      insurance_expiry: String(importPick(row, ["insurance_expiry", "insuranceExpiry"]) || "").trim(),
+      sold_price: String(importPick(row, ["sold_price", "soldPrice", "price"]) || "").replace(/[₹,\s]/g, ""),
+      notes: String(importPick(row, ["notes"]) || "").trim(),
+      transfer_done: td === true || td === 1 || td === "1" || td === "on" || td === "done" || td === "true"
+    };
+  }
+  function importKey(c) {
+    var phone = importCleanPhone(c.phone);
+    var car = String(c.car_number || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (phone || car) return phone + "|" + car;
+    return "name|" + String(c.name || "").trim().toLowerCase() + "|" +
+      String(c.car_bought || "").trim().toLowerCase() + "|" + String(c.purchase_date || "");
+  }
+  function planImport(rows, existing) {
+    var seen = {};
+    (existing || []).forEach(function (c) { seen[importKey(normalizeImportCustomer(c))] = true; });
+    var toAdd = [], skipped = [], invalid = [];
+    (rows || []).forEach(function (row, i) {
+      var c = normalizeImportCustomer(row);
+      if (!c.name) { invalid.push({ index: i, name: "(no name)", reason: "name missing" }); return; }
+      var k = importKey(c);
+      if (seen[k]) { skipped.push(c); return; }
+      seen[k] = true;
+      toAdd.push(c);
+    });
+    return { toAdd: toAdd, skipped: skipped, invalid: invalid };
+  }
+  /* import-logic-end */
+
   function maskAadhaar(a) { return a ? "•••• •••• " + a.slice(-4) : ""; }
   function renderCustomers() {
     var q = state.crmSearch.trim().toLowerCase();
@@ -592,6 +647,26 @@
       return [c.name, c.phone, c.car_number, c.car_bought].join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var html = head("Customer Records", "Private — sirf aapko dikhta hai. Birthday, insurance expiry aur car anniversary reminders ke liye.");
+    var importPlan = state.importRows ? planImport(state.importRows, state.customers) : null;
+    html += '<div class="card"><h2 class="group" style="margin-top:0">📥 Import Customers (JSON file)</h2>' +
+      '<p class="msg" style="margin-top:0">Muse ki bheji hui customer-import JSON file select karo, preview dekho, phir Import dabao. Jo customer pehle se hai (same mobile + car number) wo automatic skip ho jayega — duplicate nahi banega.</p>' +
+      '<label style="display:block;font-weight:600;margin-bottom:10px">JSON file choose karo' +
+      '<input id="crm-import-file" type="file" accept=".json,application/json" style="display:block;margin-top:6px"></label>' +
+      '<div id="crm-import-preview">' +
+      (importPlan
+        ? '<p class="msg"><b>' + esc(state.importFileName) + '</b> — ' + state.importRows.length + ' customer file me, ' +
+          importPlan.toAdd.length + ' naye add honge, ' + importPlan.skipped.length + ' pehle se hain (skip), ' +
+          importPlan.invalid.length + ' galat (skip).</p>' +
+          (importPlan.toAdd.length ? '<div class="details"><b>Add honge:</b> ' +
+            importPlan.toAdd.map(function (c) { return esc(c.name); }).join(", ") + '</div>' : '') +
+          (importPlan.skipped.length ? '<div class="details"><b>Skip (already hai):</b> ' +
+            importPlan.skipped.map(function (c) { return esc(c.name); }).join(", ") + '</div>' : '')
+        : '') +
+      '</div><div class="actions">' +
+      '<button class="btn btn-primary btn-small" type="button" id="crm-import-btn"' +
+      (importPlan && importPlan.toAdd.length ? '' : ' disabled') +
+      ' style="width:auto;margin:0">Import</button></div>' +
+      '<p class="msg" id="crm-import-msg">' + esc(state.importReport || "") + '</p></div>';
     html += '<form id="crm-form" class="card"><div class="crm-grid">' +
       '<label>Customer name *<input name="name" required autocomplete="off"></label>' +
       '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
@@ -975,7 +1050,73 @@
       if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch (e) {} }
     });
   }
+
+  function bindImport() {
+    var fileInput = document.getElementById("crm-import-file");
+    var btn = document.getElementById("crm-import-btn");
+    if (!fileInput || !btn) return;
+    fileInput.addEventListener("change", function () {
+      var file = fileInput.files && fileInput.files[0];
+      var msg = document.getElementById("crm-import-msg");
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        state.importRows = null; state.importFileName = "";
+        state.importReport = "File bahut badi hai (max 2 MB)."; render(); return;
+      }
+      file.text().then(function (text) {
+        var data = JSON.parse(text);
+        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.customers) ? data.customers : null);
+        if (!rows) throw new Error("JSON me customers ki list (array) nahi mili.");
+        if (rows.length > 500) throw new Error("Ek baar me max 500 customers import karo.");
+        state.importRows = rows;
+        state.importFileName = file.name;
+        state.importReport = "";
+        render();
+      }).catch(function (err) {
+        state.importRows = null; state.importFileName = "";
+        state.importReport = "File padh nahi paya: " + err.message;
+        render();
+      });
+    });
+    btn.addEventListener("click", function () {
+      if (!state.importRows) return;
+      var plan = planImport(state.importRows, state.customers);
+      if (!plan.toAdd.length) return;
+      btn.disabled = true; btn.textContent = "Importing…";
+      var added = [], failed = [];
+      var chain = Promise.resolve();
+      plan.toAdd.forEach(function (c) {
+        chain = chain.then(function () {
+          return api("/api/customers", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(c)
+          }).then(function () { added.push(c.name); })
+            .catch(function (err) {
+              if (err.status === 401) throw err;
+              failed.push(c.name + " (" + err.message + ")");
+            });
+        });
+      });
+      chain.then(function () { return loadAll(); }).then(function () {
+        state.importRows = null; state.importFileName = "";
+        state.importReport = "✅ Import ho gaya: " + added.length + " added" +
+          (added.length ? " (" + added.join(", ") + ")" : "") + ", " +
+          plan.skipped.length + " skipped (pehle se the)" +
+          (plan.invalid.length ? ", " + plan.invalid.length + " galat skip" : "") +
+          (failed.length ? ", ❌ " + failed.length + " fail: " + failed.join("; ") : "") + ".";
+        render();
+      }).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        btn.disabled = false; btn.textContent = "Import";
+        var msg = document.getElementById("crm-import-msg");
+        if (msg) { msg.textContent = err.message; msg.className = "msg error"; }
+      });
+    });
+  }
+
   function bindSection() {
+    bindImport();
     bindInventory();
     bindTransfers();
     bindSearch("req-search", "reqSearch");
