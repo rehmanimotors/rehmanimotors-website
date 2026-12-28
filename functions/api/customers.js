@@ -60,6 +60,13 @@ async function ensureTable(db) {
     "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
   await ensureColumn(db, "transfers", "customer_id",
     "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
+  for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
+                     "docs_given_to_phone","docs_given_to_type","documents_note"]) {
+    await ensureColumn(db, "customers", col,
+      `ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn(db, "transfers", col,
+      `ALTER TABLE transfers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  }
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
     ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
 }
@@ -72,8 +79,11 @@ async function syncTransfer(db, customerId, c, prevDone, prevNotes) {
   const changed = prevDone === null || prevDone === undefined || !!prevDone !== !!c.transfer_done;
   await db.prepare(
     `INSERT INTO transfers (customer_id, car_number, car_name, customer_name,
-       customer_phone, status, sale_date, done_date, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN date('now') ELSE '' END, ?)
+       customer_phone, status, sale_date, done_date, notes,
+       purchase_from_name, purchase_from_phone, docs_given_to_name,
+       docs_given_to_phone, docs_given_to_type, documents_note)
+     VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN date('now') ELSE '' END, ?,
+       ?, ?, ?, ?, ?, ?)
      ON CONFLICT(customer_id) WHERE customer_id IS NOT NULL DO UPDATE SET
        car_number = COALESCE(NULLIF(excluded.car_number, ''), transfers.car_number),
        car_name = COALESCE(NULLIF(excluded.car_name, ''), transfers.car_name),
@@ -86,10 +96,18 @@ async function syncTransfer(db, customerId, c, prevDone, prevNotes) {
                           THEN COALESCE(NULLIF(transfers.done_date, ''), date('now'))
                         ELSE '' END,
        notes = COALESCE(NULLIF(excluded.notes, ''), transfers.notes),
+       purchase_from_name = COALESCE(NULLIF(excluded.purchase_from_name, ''), transfers.purchase_from_name),
+       purchase_from_phone = COALESCE(NULLIF(excluded.purchase_from_phone, ''), transfers.purchase_from_phone),
+       docs_given_to_name = COALESCE(NULLIF(excluded.docs_given_to_name, ''), transfers.docs_given_to_name),
+       docs_given_to_phone = COALESCE(NULLIF(excluded.docs_given_to_phone, ''), transfers.docs_given_to_phone),
+       docs_given_to_type = COALESCE(NULLIF(excluded.docs_given_to_type, ''), transfers.docs_given_to_type),
+       documents_note = COALESCE(NULLIF(excluded.documents_note, ''), transfers.documents_note),
        updated_at = datetime('now')`
   ).bind(customerId, c.car_number, c.car_bought, c.name, c.phone, status,
     c.purchase_date, c.transfer_done,
     (prevNotes !== undefined && prevNotes === c.notes) ? "" : c.notes,
+    c.purchase_from_name, c.purchase_from_phone, c.docs_given_to_name,
+    c.docs_given_to_phone, c.docs_given_to_type, c.documents_note,
     changed ? 1 : 0, changed ? 1 : 0).run();
 }
 function cleanPhone(v) {
@@ -118,9 +136,17 @@ function parseBody(body) {
     sold_price: (() => { const raw = String(body.sold_price ?? "").replace(/[₹,\s]/g, ""); return raw === "" ? 0 : Number(raw); })(),
     notes: s("notes", 1000),
     transfer_done: (body.transfer_done === true || body.transfer_done === 1 || body.transfer_done === "1" || body.transfer_done === "on") ? 1 : 0,
+    purchase_from_name: s("purchase_from_name", 120),
+    purchase_from_phone: cleanPhone(body.purchase_from_phone),
+    docs_given_to_name: s("docs_given_to_name", 120),
+    docs_given_to_phone: cleanPhone(body.docs_given_to_phone),
+    docs_given_to_type: ["buyer","agent"].includes(body.docs_given_to_type) ? body.docs_given_to_type : "",
+    documents_note: s("documents_note", 1500),
   };
   if (!c.name) return { error: "Customer name is required." };
   if (c.phone && !/^[6-9]\d{9}$/.test(c.phone)) return { error: "Enter a valid 10-digit mobile/WhatsApp number, or leave it blank." };
+  if (c.purchase_from_phone && !/^[6-9]\d{9}$/.test(c.purchase_from_phone)) return { error: "Purchase From ka number 10-digit sahi daalo, ya blank chhod do." };
+  if (c.docs_given_to_phone && !/^[6-9]\d{9}$/.test(c.docs_given_to_phone)) return { error: "Documents Given To ka number 10-digit sahi daalo, ya blank chhod do." };
   if (c.aadhaar && !/^\d{12}$/.test(c.aadhaar)) return { error: "Aadhaar must be exactly 12 digits, or leave it blank." };
   if (!validDate(c.dob)) return { error: "Date of birth is not a valid date." };
   if (!validDate(c.purchase_date)) return { error: "Purchase/delivery date is not a valid date." };
@@ -136,7 +162,7 @@ async function readJson(request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad");
   return body;
 }
-const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes","transfer_done"];
+const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes","transfer_done","purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
@@ -172,7 +198,7 @@ export async function onRequestPost({ request, env }) {
     if (matches.length) {
       const keep = matches[0];
       const merged = { ...customer };
-      for (const k of ["car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"])
+      for (const k of ["car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes","purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note"])
         if (!merged[k] && keep[k]) merged[k] = keep[k];
       if (!merged.sold_price && keep.sold_price) merged.sold_price = keep.sold_price;
       await env.DB.prepare(

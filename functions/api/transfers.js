@@ -31,6 +31,11 @@ async function ensureTable(db) {
   ]);
   await ensureColumn(db, "transfers", "customer_id",
     "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
+  for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
+                     "docs_given_to_phone","docs_given_to_type","documents_note"]) {
+    await ensureColumn(db, "transfers", col,
+      `ALTER TABLE transfers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  }
   // customers table may not exist yet if Transfer section is used first
   await db.prepare(`CREATE TABLE IF NOT EXISTS customers (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
@@ -43,6 +48,10 @@ async function ensureTable(db) {
     updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
   await ensureColumn(db, "customers", "transfer_done",
     "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
+  for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
+                     "docs_given_to_phone","docs_given_to_type","documents_note"])
+    await ensureColumn(db, "customers", col,
+      `ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
     ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
 }
@@ -57,9 +66,14 @@ async function syncBack(db, transferId, t) {
        name = COALESCE(NULLIF(?, ''), name),
        phone = COALESCE(NULLIF(?, ''), phone),
        purchase_date = COALESCE(NULLIF(?, ''), purchase_date),
+       purchase_from_name = ?, purchase_from_phone = ?,
+       docs_given_to_name = ?, docs_given_to_phone = ?,
+       docs_given_to_type = ?, documents_note = ?,
        updated_at = datetime('now') WHERE id = ?`
   ).bind(t.status === "done" ? 1 : 0, t.car_number, t.car_name, t.customer_name,
-    t.customer_phone, t.sale_date, row.customer_id).run();
+    t.customer_phone, t.sale_date, t.purchase_from_name, t.purchase_from_phone,
+    t.docs_given_to_name, t.docs_given_to_phone, t.docs_given_to_type,
+    t.documents_note, row.customer_id).run();
 }
 function cleanPhone(v) {
   let d = String(v || "").replace(/\D/g, "");
@@ -84,11 +98,21 @@ function parseBody(body) {
     docs_to_take: s("docs_to_take", 1000), docs_to_give: s("docs_to_give", 1000),
     sale_date: s("sale_date", 10), submitted_date: s("submitted_date", 10),
     done_date: s("done_date", 10), notes: s("notes", 1500),
+    purchase_from_name: s("purchase_from_name", 120),
+    purchase_from_phone: cleanPhone(body.purchase_from_phone),
+    docs_given_to_name: s("docs_given_to_name", 120),
+    docs_given_to_phone: cleanPhone(body.docs_given_to_phone),
+    docs_given_to_type: ["buyer","agent"].includes(body.docs_given_to_type) ? body.docs_given_to_type : "",
+    documents_note: s("documents_note", 1500),
   };
   if (!t.car_number && !t.car_name && !t.customer_name)
     return { error: "Car number, car name ya customer name — kuch to bharo." };
   if (t.customer_phone && !/^[6-9]\d{9}$/.test(t.customer_phone))
     return { error: "Enter a valid 10-digit mobile number, or leave it blank." };
+  if (t.purchase_from_phone && !/^[6-9]\d{9}$/.test(t.purchase_from_phone))
+    return { error: "Purchase From ka number 10-digit sahi daalo, ya blank chhod do." };
+  if (t.docs_given_to_phone && !/^[6-9]\d{9}$/.test(t.docs_given_to_phone))
+    return { error: "Documents Given To ka number 10-digit sahi daalo, ya blank chhod do." };
   for (const k of ["sale_date", "submitted_date", "done_date"])
     if (!validDate(t[k])) return { error: "Ek date galat hai — dobara check karo." };
   return { transfer: t };
@@ -101,7 +125,9 @@ async function readJson(request) {
   return body;
 }
 const COLS = ["car_number","car_name","customer_name","customer_phone","status",
-  "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes"];
+  "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
+  "purchase_from_name","purchase_from_phone","docs_given_to_name",
+  "docs_given_to_phone","docs_given_to_type","documents_note"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);

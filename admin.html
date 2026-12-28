@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v28-20261229">
+<meta name="rm-admin-version" content="admin-v29-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -461,9 +461,9 @@
     var href = "https://wa.me/91" + p + (text ? "?text=" + encodeURIComponent(text) : "");
     return '<a class="btn btn-wa btn-small" target="_blank" rel="noopener" href="' + href + '">' + esc(label || "WhatsApp") + "</a>";
   }
-  function callBtn(phone) {
+  function callBtn(phone, label) {
     var p = digits(phone); if (!p) return "";
-    return '<a class="btn btn-call btn-small" href="tel:+91' + p + '">Call</a>';
+    return '<a class="btn btn-call btn-small" href="tel:+91' + p + '">' + esc(label || "Call") + "</a>";
   }
   function leadWhen(lead) {
     if (!lead.created_at) return "";
@@ -1547,13 +1547,21 @@
       (t.customer_id ? '<b>Source:</b> Delivery Note se auto 🔄<br>' : "") +
       detail("Car", t.car_name) + detail("Customer", t.customer_name) +
       detail("Phone", t.customer_phone) +
+      detail("Purchase From (dealer)", [t.purchase_from_name, t.purchase_from_phone].filter(Boolean).join(" • ")) +
+      detail("Documents Given To", [t.docs_given_to_name,
+        t.docs_given_to_type ? "(" + (t.docs_given_to_type === "agent" ? "Agent" : "Buyer") + ")" : "",
+        t.docs_given_to_phone].filter(Boolean).join(" ")) +
+      detail("Documents Note", t.documents_note) +
       detail("Customer se lena hai", t.docs_to_take) +
       detail("Customer ko dena hai", t.docs_to_give) +
       detail("Sale date", t.sale_date ? fmtDate(t.sale_date) : "") +
       detail("RTO submitted", t.submitted_date ? fmtDate(t.submitted_date) : "") +
       detail("Transfer done", t.done_date ? fmtDate(t.done_date) : "") +
       detail("Notes", t.notes) + "</div>" +
-      '<div class="actions">' + waBtn(t.customer_phone) + callBtn(t.customer_phone) +
+      '<div class="actions">' + waBtn(t.customer_phone, "WhatsApp Customer") + callBtn(t.customer_phone, "Call Customer") +
+      waBtn(t.purchase_from_phone, "WhatsApp Dealer") + callBtn(t.purchase_from_phone, "Call Dealer") +
+      waBtn(t.docs_given_to_phone, "WhatsApp " + (t.docs_given_to_type === "agent" ? "Agent" : "Docs Wale ko")) +
+      callBtn(t.docs_given_to_phone, "Call " + (t.docs_given_to_type === "agent" ? "Agent" : "Docs Wale ko")) +
       (t.customer_id ? linkedNoteBtn(t.customer_id) : "") +
       '<button class="btn btn-edit btn-small" type="button" data-transfer-edit="' + esc(t.id) + '">Edit</button>' +
       (t.status !== "done"
@@ -1842,7 +1850,7 @@
       if (state.transferFilter === "pending" && t.status === "done") return false;
       if (state.transferFilter === "done" && t.status !== "done") return false;
       if (!q) return true;
-      return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes]
+      return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes, t.purchase_from_name, t.purchase_from_phone, t.docs_given_to_name, t.docs_given_to_phone, t.documents_note]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var pend = transferRows().filter(function (t) { return t.status !== "done"; }).length;
@@ -1860,6 +1868,12 @@
       dateField("Sale / delivery date", "sale_date") +
       dateField("RTO submitted date", "submitted_date") +
       dateField("Transfer done date", "done_date") +
+      '<label>Purchase From — Dealer ka naam<input name="purchase_from_name" placeholder="Jis dealer se gaadi li"></label>' +
+      '<label>Purchase From — Dealer number<input name="purchase_from_phone" inputmode="tel" placeholder="10-digit number"></label>' +
+      '<label>Documents Given To — Naam<input name="docs_given_to_name" placeholder="Buyer ya Agent ka naam"></label>' +
+      '<label>Documents Given To — Number<input name="docs_given_to_phone" inputmode="tel" placeholder="10-digit number"></label>' +
+      '<label>Documents kisko diye?<select name="docs_given_to_type"><option value="">Select karo</option><option value="buyer">Buyer</option><option value="agent">Agent</option></select></label>' +
+      '<label style="grid-column:1/-1">📄 Documents Note (kya buyer se liya, kya agent ko submit kiya)<textarea name="documents_note" rows="3" placeholder="e.g. Buyer se Aadhaar + PAN liya. Agent ko RC book, Form 29/30, insurance copy submit kiya."></textarea></label>' +
       '<label style="grid-column:1/-1">Customer se lena hai (pending documents)<textarea name="docs_to_take" rows="2" placeholder="e.g. Aadhaar copy, PAN, address proof"></textarea></label>' +
       '<label style="grid-column:1/-1">Customer ko dena hai<textarea name="docs_to_give" rows="2" placeholder="e.g. RC book, insurance copy, NOC"></textarea></label>' +
       '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2" placeholder="e.g. Abhishek Agent ko diya hai, Gulam Uncle se follow-up"></textarea></label>' +
@@ -1887,7 +1901,9 @@
     if (state.transferEditingId) {
       var t = state.transfers.filter(function (x) { return x.id === state.transferEditingId; })[0];
       if (t) ["car_number","car_name","customer_name","customer_phone","status","sale_date",
-        "submitted_date","done_date","docs_to_take","docs_to_give","notes"]
+        "submitted_date","done_date","docs_to_take","docs_to_give","notes",
+        "purchase_from_name","purchase_from_phone","docs_given_to_name",
+        "docs_given_to_phone","docs_given_to_type","documents_note"]
         .forEach(function (k) { if (form.elements[k]) form.elements[k].value = t[k] || ""; });
       form.scrollIntoView({ behavior: "smooth" });
     }
@@ -1899,7 +1915,9 @@
       e.preventDefault();
       var data = {};
       ["car_number","car_name","customer_name","customer_phone","status","sale_date",
-        "submitted_date","done_date","docs_to_take","docs_to_give","notes"]
+        "submitted_date","done_date","docs_to_take","docs_to_give","notes",
+        "purchase_from_name","purchase_from_phone","docs_given_to_name",
+        "docs_given_to_phone","docs_given_to_type","documents_note"]
         .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
       var tDateErr = validateDateSelects(form);
       if (tDateErr) {
@@ -2350,7 +2368,10 @@
         (d.notes ? '<div class="ro-field" style="grid-column:1/-1"><span>📝 Notes (note par gaya — customer ko dikhega)</span><b>' + esc(d.notes).replace(/\n/g, "<br>") + '</b></div>' : "") +
         (linked ? ro("🎂 Date of Birth (internal)", linked.dob ? fmtDate(linked.dob) : "") +
           ro("🛡 Insurance Expiry (internal)", linked.insurance_expiry ? fmtDate(linked.insurance_expiry) : "") +
-          ro("📄 Transfer (internal)", linked.transfer_done ? "DONE ✅" : "PENDING 🔴") : "");
+          ro("📄 Transfer (internal)", linked.transfer_done ? "DONE ✅" : "PENDING 🔴") +
+        ro("Purchase From (dealer)", [linked.purchase_from_name, linked.purchase_from_phone].filter(Boolean).join(" • ")) +
+        ro("Documents Given To", [linked.docs_given_to_name, linked.docs_given_to_type, linked.docs_given_to_phone].filter(Boolean).join(" ")) +
+        ro("Documents Note", linked.documents_note) : "");
       var wa = dnWaLink(d);
       return line + '<article class="card dn-expanded" id="dn-expanded-' + esc(n.id) + '">' +
         '<img class="dn-preview" data-dn-img="' + esc(n.id) + '" alt="Saved delivery note image">' +
@@ -2425,6 +2446,12 @@
       dnField("Insurance Expiry Date (🛡 Insurance tab me automatic jayegi)", "internal_insurance", 'type="date"') +
       '<div class="switch-row"><span class="switch"><input type="checkbox" name="internal_transfer"><span class="track"></span></span>' +
       '<span><span class="switch-lbl">Transfer ho gaya?</span><br><span class="switch-sub">ON = done, OFF = pending</span></span></div>' +
+      dnField("Purchase From — Dealer ka naam (📄 Transfer tab me jayega)", "internal_purchase_from_name", 'placeholder="Jis dealer se gaadi li"') +
+      dnField("Purchase From — Dealer number", "internal_purchase_from_phone", 'inputmode="tel" placeholder="10-digit number"') +
+      dnField("Documents Given To — Naam", "internal_docs_given_to_name", 'placeholder="Buyer ya Agent ka naam"') +
+      dnField("Documents Given To — Number", "internal_docs_given_to_phone", 'inputmode="tel" placeholder="10-digit number"') +
+      '<label>Documents kisko diye?<select name="internal_docs_given_to_type"><option value="">Select karo</option><option value="buyer">Buyer</option><option value="agent">Agent</option></select></label>' +
+      '<label style="grid-column:1/-1">📄 Documents Note (kya buyer se liya, kya agent ko submit kiya)<textarea name="internal_documents_note" rows="3" placeholder="e.g. Buyer se Aadhaar + PAN liya. Agent ko RC book, Form 29/30 submit kiya."></textarea></label>' +
       '</div></div>' +
       '<div class="crm-grid" style="margin-top:10px"><label style="grid-column:1/-1">📝 Notes (note par dikhega — customer ko bhi dikhega)<textarea name="internal_notes" rows="3" placeholder="Jo notes likhoge wo delivery note par customer ko dikhega..."></textarea></label></div>' +
       '<p class="msg" id="dn-msg"></p>' +
@@ -2686,7 +2713,13 @@
       var internal = {
         notes: val("internal_notes"),
         dob: val("internal_dob"), insurance: val("internal_insurance"),
-        transfer: !!(form.elements.internal_transfer && form.elements.internal_transfer.checked)
+        transfer: !!(form.elements.internal_transfer && form.elements.internal_transfer.checked),
+        purchase_from_name: val("internal_purchase_from_name"),
+        purchase_from_phone: val("internal_purchase_from_phone"),
+        docs_given_to_name: val("internal_docs_given_to_name"),
+        docs_given_to_phone: val("internal_docs_given_to_phone"),
+        docs_given_to_type: val("internal_docs_given_to_type"),
+        documents_note: val("internal_documents_note")
       };
       return { note: note, raw: raw, internal: internal };
     }
@@ -2716,6 +2749,12 @@
       var phone = digits(c.note.buyerMobile);
       if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
       if (phone && !/^[6-9]\d{9}$/.test(phone)) return "Buyer mobile 10-digit sahi daalo, ya blank chhod do.";
+      var pf = digits(c.internal.purchase_from_phone);
+      if (pf.length === 12 && pf.indexOf("91") === 0) pf = pf.slice(2);
+      if (pf && !/^[6-9]\d{9}$/.test(pf)) return "Purchase From ka number 10-digit sahi daalo, ya blank chhod do.";
+      var dg = digits(c.internal.docs_given_to_phone);
+      if (dg.length === 12 && dg.indexOf("91") === 0) dg = dg.slice(2);
+      if (dg && !/^[6-9]\d{9}$/.test(dg)) return "Documents Given To ka number 10-digit sahi daalo, ya blank chhod do.";
       var aad = digits(c.note.buyerAadhaar);
       if (aad && aad.length !== 12) return "Buyer Aadhaar 12 digits ka hona chahiye, ya blank chhod do.";
       return "";
@@ -2772,7 +2811,13 @@
         notes: [c.internal.notes, "Delivery note: " + [c.note.buyerAddress,
           c.note.token ? "Token " + c.note.token : "",
           c.note.balance ? "Balance " + c.note.balance : ""].filter(Boolean).join(" • ")].filter(Boolean).join("\n"),
-        transfer_done: c.internal.transfer
+        transfer_done: c.internal.transfer,
+        purchase_from_name: c.internal.purchase_from_name || (existing ? existing.purchase_from_name || "" : ""),
+        purchase_from_phone: c.internal.purchase_from_phone || (existing ? existing.purchase_from_phone || "" : ""),
+        docs_given_to_name: c.internal.docs_given_to_name || (existing ? existing.docs_given_to_name || "" : ""),
+        docs_given_to_phone: c.internal.docs_given_to_phone || (existing ? existing.docs_given_to_phone || "" : ""),
+        docs_given_to_type: c.internal.docs_given_to_type || (existing ? existing.docs_given_to_type || "" : ""),
+        documents_note: c.internal.documents_note || (existing ? existing.documents_note || "" : "")
       };
       return api(existing ? "/api/customers?id=" + encodeURIComponent(existing.id) : "/api/customers", {
         method: existing ? "PATCH" : "POST",
@@ -2836,6 +2881,8 @@
           if (form.elements.internal_dob) form.elements.internal_dob.value = linked.dob || "";
           if (form.elements.internal_insurance) form.elements.internal_insurance.value = linked.insurance_expiry || "";
           if (form.elements.internal_transfer) form.elements.internal_transfer.checked = !!linked.transfer_done;
+          ["purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note"]
+            .forEach(function (k) { if (form.elements["internal_" + k]) form.elements["internal_" + k].value = linked[k] || ""; });
         }
         form.scrollIntoView({ behavior: "smooth" });
       } else state.dnEditingId = null;
