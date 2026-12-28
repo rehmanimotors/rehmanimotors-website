@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v13-20261228">
+<meta name="rm-admin-version" content="admin-v14-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -182,6 +182,8 @@
   .dn-line b{font-size:16px}
   .dn-line .sub{color:var(--muted);font-size:13.5px;margin-top:2px}
   .dn-expanded{margin:-4px 0 14px}
+  .form-toggle-row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 14px}
+  .form-toggle{width:auto;margin:0}
   .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
   .chip{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;
     font-weight:800;font-size:14px;color:var(--indigo)}
@@ -273,7 +275,8 @@
     importRows: null, importFileName: "", importReport: "",
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
     insurance: [], insSearch: "", insFilter: "all", insEditingId: null,
-    birthdays: [], bdaySearch: "", bdayFilter: "all", bdayEditingId: null
+    birthdays: [], bdaySearch: "", bdayFilter: "all", bdayEditingId: null,
+    openForms: {} // section forms hidden behind a top button by default
   };
 
   function esc(s) {
@@ -282,6 +285,18 @@
     });
   }
   function digits(s) { return String(s || "").replace(/\D/g, ""); }
+  /* Forms stay hidden behind a top button; saved lists show directly.
+     Editing forces the form open; after save/cancel it closes again. */
+  function formOpen(key, editing) { return !!(editing || state.openForms[key]); }
+  function formToggleBtn(key, label, editing) {
+    var open = formOpen(key, editing);
+    return '<button class="btn ' + (open ? "btn-edit" : "btn-primary") +
+      ' form-toggle" type="button" data-form-toggle="' + key + '">' +
+      (open ? "✕ Form band karo" : label) + "</button>";
+  }
+  function formToggleRow() {
+    return '<div class="form-toggle-row">' + Array.prototype.join.call(arguments, "") + "</div>";
+  }
 
   /* ---------- Day / Month / Year date selectors ----------
      Stored value stays YYYY-MM-DD in a hidden input with the original
@@ -444,7 +459,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = "";
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {};
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -822,8 +837,11 @@
       return [c.name, c.phone, c.car_number, c.car_bought].join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var html = head("Customer Records", "Private — sirf aapko dikhta hai. Birthday, insurance expiry aur car anniversary reminders ke liye.");
+    html += formToggleRow(
+      formToggleBtn("customers", "➕ Add Customer — Form kholo", state.editingId),
+      formToggleBtn("import", "📥 Import Customers", state.importRows));
     var importPlan = state.importRows ? planImport(state.importRows, state.customers) : null;
-    html += '<div class="card"><h2 class="group" style="margin-top:0">📥 Import Customers (JSON file)</h2>' +
+    html += '<div class="card' + (formOpen("import", state.importRows) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">📥 Import Customers (JSON file)</h2>' +
       '<p class="msg" style="margin-top:0">Muse ki bheji hui customer-import JSON file select karo, preview dekho, phir Import dabao. Jo customer pehle se hai (same mobile + car number) wo automatic skip ho jayega — duplicate nahi banega.</p>' +
       '<label style="display:block;font-weight:600;margin-bottom:10px">JSON file choose karo' +
       '<input id="crm-import-file" type="file" accept=".json,application/json" style="display:block;margin-top:6px"></label>' +
@@ -842,7 +860,7 @@
       (importPlan && importPlan.toAdd.length ? '' : ' disabled') +
       ' style="width:auto;margin:0">Import</button></div>' +
       '<p class="msg" id="crm-import-msg">' + esc(state.importReport || "") + '</p></div>';
-    html += '<form id="crm-form" class="card"><div class="crm-grid">' +
+    html += '<form id="crm-form" class="card' + (formOpen("customers", state.editingId) ? "" : " hidden") + '"><div class="crm-grid">' +
       '<label>Customer name *<input name="name" required autocomplete="off"></label>' +
       '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
       '<label>Car number (registration)<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase"></label>' +
@@ -887,7 +905,7 @@
         '<button class="btn btn-edit btn-small" type="button" data-crm-edit="' + esc(c.id) + '">Edit</button>' +
         '<button class="btn btn-delete btn-small" type="button" data-crm-delete="' + esc(c.id) +
         '" data-name="' + esc(c.name) + '">Delete</button></div></article>';
-    }).join("") : '<p class="msg">Abhi koi customer record nahi. Upar form se pehla customer add karo.</p>';
+    }).join("") : '<p class="msg">Abhi koi customer record nahi. Upar ➕ Add Customer button dabakar form kholo aur pehla customer add karo.</p>';
     return html;
   }
 
@@ -951,7 +969,8 @@
     });
     var avail = all.filter(function (c) { return c.status === "available"; }).length;
     var html = head("Inventory", "Sold / Archive mark karte hi car main page aur Drives se hat jayegi. Available karne par wapas dikhegi.");
-    html += '<form id="inv-form" class="card"><h2 class="group" style="margin-top:0">' +
+    html += formToggleRow(formToggleBtn("inventory", "➕ Add New Car — Form kholo", state.invEditingId));
+    html += '<form id="inv-form" class="card' + (formOpen("inventory", state.invEditingId) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">' +
       (state.invEditingId ? "Edit Car" : "➕ Add New Car (main page par dikhegi)") + '</h2><div class="crm-grid">' +
       '<label>Car name / model *<input name="name" required placeholder="e.g. Hyundai Creta SX"></label>' +
       '<label>Year<input name="year" inputmode="numeric" placeholder="2019"></label>' +
@@ -1032,7 +1051,7 @@
     paintPreview();
     var cancel = document.getElementById("inv-cancel");
     if (cancel) cancel.addEventListener("click", function () {
-      state.invEditingId = null; state.invPhotos = []; render();
+      state.invEditingId = null; state.invPhotos = []; state.openForms.inventory = false; render();
     });
     form.elements.photos.addEventListener("change", function () {
       var files = Array.prototype.slice.call(this.files || []).slice(0, 6);
@@ -1063,7 +1082,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       }).then(function () {
-        state.invEditingId = null; state.invPhotos = [];
+        state.invEditingId = null; state.invPhotos = []; state.openForms.inventory = false;
         return loadAll();
       }).then(render).catch(function (err) {
         if (err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -1165,8 +1184,9 @@
     });
     var soon = all.filter(function (r) { return r.days !== null && r.days >= 0 && r.days <= 30; }).length;
     var expired = all.filter(function (r) { return r.days !== null && r.days < 0; }).length;
-    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Delivery Note ke internal box me jo insurance expiry save ki, wo Customer Records se hote hue yahan automatic dikhti hai. Jo customer humse car nahi liya, usko neeche wale form se add karo.");
-    html += '<form id="insurance-form" class="card"><h2 class="group" style="margin-top:0">' +
+    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Delivery Note ke internal box me jo insurance expiry save ki, wo Customer Records se hote hue yahan automatic dikhti hai. Jo customer humse car nahi liya, usko upar wale button se form kholkar add karo.");
+    html += formToggleRow(formToggleBtn("insurance", "➕ Add Insurance Customer — Form kholo", state.insEditingId));
+    html += '<form id="insurance-form" class="card' + (formOpen("insurance", state.insEditingId) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">' +
       (state.insEditingId ? "Edit Insurance Record" : "➕ Add Insurance Customer (car humse nahi li)") +
       '</h2><div class="crm-grid">' +
       '<label>Customer name<input name="name" placeholder="e.g. Ramesh Gupta"></label>' +
@@ -1189,7 +1209,7 @@
     html += '<input class="search" id="ins-search" type="search" placeholder="Search name, number, car, car number..." value="' + esc(state.insSearch) + '">';
     html += '<h2 class="group">Insurance Expiry — sabse pehle expire hone wali upar (' + list.length + ")</h2>";
     html += list.length ? list.map(insuranceCard).join("")
-      : '<p class="msg">Abhi koi insurance record nahi. Customer Records ya Delivery Note me insurance expiry date bharne se yahan automatic aa jayega, ya upar form se alag insurance customer add karo.</p>';
+      : '<p class="msg">Abhi koi insurance record nahi. Customer Records ya Delivery Note me insurance expiry date bharne se yahan automatic aa jayega, ya upar ➕ button dabakar form kholo aur alag insurance customer add karo.</p>';
     return html;
   }
   function bindInsurance() {
@@ -1204,7 +1224,7 @@
     }
     var cancel = document.getElementById("insurance-cancel");
     if (cancel) cancel.addEventListener("click", function () {
-      state.insEditingId = null; render();
+      state.insEditingId = null; state.openForms.insurance = false; render();
     });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -1225,7 +1245,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       }).then(function () {
-        state.insEditingId = null;
+        state.insEditingId = null; state.openForms.insurance = false;
         return loadAll();
       }).then(render).catch(function (err) {
         if (err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -1295,8 +1315,9 @@
       return [r.name, r.phone, r.car, r.car_number].join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var soon = all.filter(function (r) { return r.days !== null && r.days <= 30; }).length;
-    var html = head("Birthdays", "Kiska birthday kab aa raha hai. Delivery Note ke internal box me jo date of birth save ki, wo yahan automatic dikhti hai. Alag se kisi ka birthday yaad rakhna ho to neeche wale form se add karo.");
-    html += '<form id="birthday-form" class="card"><h2 class="group" style="margin-top:0">' +
+    var html = head("Birthdays", "Kiska birthday kab aa raha hai. Delivery Note ke internal box me jo date of birth save ki, wo yahan automatic dikhti hai. Alag se kisi ka birthday yaad rakhna ho to upar wale button se form kholkar add karo.");
+    html += formToggleRow(formToggleBtn("birthdays", "➕ Add Birthday — Form kholo", state.bdayEditingId));
+    html += '<form id="birthday-form" class="card' + (formOpen("birthdays", state.bdayEditingId) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">' +
       (state.bdayEditingId ? "Edit Birthday Record" : "➕ Add Birthday (alag se)") +
       '</h2><div class="crm-grid">' +
       '<label>Customer name<input name="name" placeholder="e.g. Ramesh Gupta"></label>' +
@@ -1316,7 +1337,7 @@
     html += '<input class="search" id="bday-search" type="search" placeholder="Search name, number, car..." value="' + esc(state.bdaySearch) + '">';
     html += '<h2 class="group">Upcoming Birthdays — sabse pehle aane wala upar (' + list.length + ")</h2>";
     html += list.length ? list.map(birthdayCard).join("")
-      : '<p class="msg">Abhi koi birthday record nahi. Delivery Note me customer ki date of birth bharne se yahan automatic aa jayega, ya upar form se alag se add karo.</p>';
+      : '<p class="msg">Abhi koi birthday record nahi. Delivery Note me customer ki date of birth bharne se yahan automatic aa jayega, ya upar ➕ button dabakar form kholo aur alag se add karo.</p>';
     return html;
   }
   function bindBirthdays() {
@@ -1331,7 +1352,7 @@
     }
     var cancel = document.getElementById("birthday-cancel");
     if (cancel) cancel.addEventListener("click", function () {
-      state.bdayEditingId = null; render();
+      state.bdayEditingId = null; state.openForms.birthdays = false; render();
     });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -1352,7 +1373,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       }).then(function () {
-        state.bdayEditingId = null;
+        state.bdayEditingId = null; state.openForms.birthdays = false;
         return loadAll();
       }).then(render).catch(function (err) {
         if (err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -1374,7 +1395,8 @@
     });
     var pend = state.transfers.filter(function (t) { return t.status !== "done"; }).length;
     var html = head("Transfer / Documents", "RC transfer hua ya nahi, kaunsa document customer se lena hai / customer ko dena hai — sab yahan. Private hai.");
-    html += '<form id="transfer-form" class="card"><h2 class="group" style="margin-top:0">' +
+    html += formToggleRow(formToggleBtn("transfers", "➕ Add Transfer Record — Form kholo", state.transferEditingId));
+    html += '<form id="transfer-form" class="card' + (formOpen("transfers", state.transferEditingId) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">' +
       (state.transferEditingId ? "Edit Transfer Record" : "➕ Add Transfer Record") + '</h2><div class="crm-grid">' +
       '<label>Car number<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase"></label>' +
       '<label>Car name<input name="car_name" placeholder="e.g. Hyundai Aura"></label>' +
@@ -1403,7 +1425,7 @@
     html += '<input class="search" id="transfer-search" type="search" placeholder="Search car number, customer, document..." value="' + esc(state.transferSearch) + '">';
     html += '<h2 class="group">Records (' + list.length + ")</h2>";
     html += list.length ? list.map(transferCard).join("")
-      : '<p class="msg">Abhi koi record nahi. Upar form se pehla transfer record add karo — jaise Aura ka pending transfer.</p>';
+      : '<p class="msg">Abhi koi record nahi. Upar ➕ button dabakar form kholo aur pehla transfer record add karo — jaise Aura ka pending transfer.</p>';
     return html;
   }
   function bindTransfers() {
@@ -1419,7 +1441,7 @@
     }
     var cancel = document.getElementById("transfer-cancel");
     if (cancel) cancel.addEventListener("click", function () {
-      state.transferEditingId = null; render();
+      state.transferEditingId = null; state.openForms.transfers = false; render();
     });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -1440,7 +1462,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
       }).then(function () {
-        state.transferEditingId = null;
+        state.transferEditingId = null; state.openForms.transfers = false;
         return loadAll();
       }).then(render).catch(function (err) {
         if (err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -1550,7 +1572,7 @@
         });
       });
       chain.then(function () { return loadAll(); }).then(function () {
-        state.importRows = null; state.importFileName = "";
+        state.importRows = null; state.importFileName = ""; state.openForms.import = false;
         state.importReport = "✅ Import ho gaya: " + added.length + " added" +
           (added.length ? " (" + added.join(", ") + ")" : "") + ", " +
           plan.skipped.length + " skipped (pehle se the)" +
@@ -1615,7 +1637,7 @@
       'WhatsApp button se buyer ko message jayega; photo bhejne ke liye Share button dabakar WhatsApp choose karo ' +
       '(browser WhatsApp link me photo attach nahi kar sakta).</p>' +
       '<input class="search" id="dn-search" type="search" placeholder="Search buyer, car, number..." value="' + esc(state.dnSearch) + '">';
-    if (!list.length) return html + '<p class="msg">Abhi koi delivery note save nahi hai. Upar form bhar kar Save + Generate ya Generate Only dabao — note yahan save ho jayega.</p>';
+    if (!list.length) return html + '<p class="msg">Abhi koi delivery note save nahi hai. Upar button dabakar form kholo, bhar kar Save + Generate ya Generate Only dabao — note yahan save ho jayega.</p>';
     return html + list.map(function (n) {
       var d = n.data || {};
       var car = [d.year, d.model, d.variant].filter(Boolean).join(" ");
@@ -1662,9 +1684,10 @@
     var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     var time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     var editing = state.dnEditingId ? state.deliveryNotes.filter(function (n) { return n.id === state.dnEditingId; })[0] : null;
-    var html = head("Delivery Note", "Form bharo, note ki photo (PNG) banao aur customer ko share karo. Har note neeche Saved Delivery Notes me save hota hai. DOB / insurance expiry sirf Customer Records ke liye hai — note par nahi jayega.");
+    var html = head("Delivery Note", "Upar button dabakar form kholo, bharo, note ki photo (PNG) banao aur customer ko share karo. Har note neeche Saved Delivery Notes me save hota hai. DOB / insurance expiry sirf Customer Records ke liye hai — note par nahi jayega.");
+    html += formToggleRow(formToggleBtn("delivery", "🧾 Naya Delivery Note — Form kholo", state.dnEditingId));
     if (editing) html += '<p class="msg"><b>✏️ Edit mode:</b> ' + esc(editing.buyer_name) + ' ka saved note edit kar rahe ho. Save karne par wahi note (aur customer record) update hoga, naya nahi banega.</p>';
-    html += '<form id="dn-form" class="card" autocomplete="off">' +
+    html += '<form id="dn-form" class="card' + (formOpen("delivery", state.dnEditingId) ? "" : " hidden") + '" autocomplete="off">' +
       '<h2 class="group" style="margin-top:0">🚗 Vehicle Details</h2><div class="crm-grid">' +
       dnField("Registration Number", "reg", 'placeholder="MH01AB1234" style="text-transform:uppercase"') +
       dnField("Year", "year", 'inputmode="numeric" placeholder="2021"') +
@@ -1709,6 +1732,7 @@
       '</div></form>' +
       '<div class="card hidden" id="dn-result"><h2 class="group" style="margin-top:0">🧾 Delivery Note Preview</h2>' +
       '<img class="dn-preview" id="dn-preview" alt="Delivery note preview">' +
+      '<p class="msg" id="dn-result-msg"></p>' +
       '<div class="actions" style="justify-content:center">' +
       '<a class="btn btn-wa" id="dn-download" download="rehmani-motors-delivery-note.png">⬇ Download PNG</a>' +
       '<button class="btn btn-call hidden" type="button" id="dn-share">📤 Share Photo</button>' +
@@ -1920,12 +1944,12 @@
       }).then(function (r) { return r.id || editingId; });
     }
     function finishWithPreview(c, noteId, message) {
-      state.dnEditingId = null;
+      state.dnEditingId = null; state.openForms.delivery = false;
       state.dnExpandedId = noteId || null;
       return loadAll().then(function () {
         render();
         generate(c);
-        var m = document.getElementById("dn-msg");
+        var m = document.getElementById("dn-result-msg") || document.getElementById("dn-msg");
         if (m) { m.textContent = message; m.className = "msg"; }
       });
     }
@@ -2042,7 +2066,7 @@
     });
     var cancelEdit = document.getElementById("dn-cancel-edit");
     if (cancelEdit) cancelEdit.addEventListener("click", function () {
-      state.dnEditingId = null; render(); window.scrollTo(0, 0);
+      state.dnEditingId = null; state.openForms.delivery = false; render(); window.scrollTo(0, 0);
     });
     // Edit mode: load saved note into the form. Internal DOB/insurance/
     // transfer come from the linked customer record when available.
@@ -2096,7 +2120,7 @@
     if (form) {
       form.addEventListener("submit", saveCustomer);
       var cancel = document.getElementById("crm-cancel");
-      if (cancel) cancel.addEventListener("click", function () { state.editingId = null; render(); });
+      if (cancel) cancel.addEventListener("click", function () { state.editingId = null; state.openForms.customers = false; render(); });
       var tsw = document.getElementById("crm-transfer-switch");
       if (tsw) tsw.addEventListener("change", syncCrmTransferBadge);
       if (state.editingId) fillCrmForm(form);
@@ -2153,7 +2177,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     }).then(function () {
-      state.editingId = null;
+      state.editingId = null; state.openForms.customers = false;
       return loadAll();
     }).then(render).catch(function (err) {
       if (err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -2186,6 +2210,35 @@
   });
 
   main.addEventListener("click", function (e) {
+    var formToggle = e.target.closest("[data-form-toggle]");
+    if (formToggle) {
+      var fkey = formToggle.getAttribute("data-form-toggle");
+      var editingMap = { customers: "editingId", inventory: "invEditingId",
+        transfers: "transferEditingId", insurance: "insEditingId",
+        birthdays: "bdayEditingId", delivery: "dnEditingId" };
+      var isOpen = formOpen(fkey, editingMap[fkey] ? state[editingMap[fkey]]
+        : fkey === "import" ? state.importRows : null);
+      if (isOpen) {
+        state.openForms[fkey] = false;
+        if (editingMap[fkey]) state[editingMap[fkey]] = null;
+        if (fkey === "inventory") state.invPhotos = [];
+        if (fkey === "import") { state.importRows = null; state.importFileName = ""; }
+        render();
+      } else {
+        state.openForms[fkey] = true;
+        render();
+        var formIds = { customers: "crm-form", inventory: "inv-form",
+          transfers: "transfer-form", insurance: "insurance-form",
+          birthdays: "birthday-form", delivery: "dn-form" };
+        var fel = formIds[fkey] ? document.getElementById(formIds[fkey]) : null;
+        if (fel) {
+          fel.scrollIntoView({ behavior: "smooth", block: "start" });
+          var first = fel.querySelector("input:not([type=hidden]):not([type=file]), select, textarea");
+          if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 350);
+        }
+      }
+      return;
+    }
     var goto = e.target.closest("[data-goto]");
     if (goto) { state.section = goto.getAttribute("data-goto"); render(); window.scrollTo(0, 0); return; }
 
@@ -2210,6 +2263,7 @@
     var dnEdit = e.target.closest("[data-dn-edit]");
     if (dnEdit) {
       state.dnEditingId = Number(dnEdit.getAttribute("data-dn-edit"));
+      state.openForms.delivery = true;
       state.section = "delivery"; render(); window.scrollTo(0, 0); return;
     }
     var dnDel = e.target.closest("[data-dn-delete]");
@@ -2253,11 +2307,13 @@
     var bdayEdit = e.target.closest("[data-bday-edit]");
     if (bdayEdit) {
       state.bdayEditingId = Number(bdayEdit.getAttribute("data-bday-edit"));
+      state.openForms.birthdays = true;
       state.section = "birthdays"; render(); window.scrollTo(0, 0); return;
     }
     var bdayCustEdit = e.target.closest("[data-bday-customer-edit]");
     if (bdayCustEdit) {
       state.editingId = Number(bdayCustEdit.getAttribute("data-bday-customer-edit"));
+      state.openForms.customers = true;
       state.section = "customers"; render(); window.scrollTo(0, 0); return;
     }
     var bdayDel = e.target.closest("[data-bday-delete]");
@@ -2278,11 +2334,13 @@
     var insEdit = e.target.closest("[data-ins-edit]");
     if (insEdit) {
       state.insEditingId = Number(insEdit.getAttribute("data-ins-edit"));
+      state.openForms.insurance = true;
       state.section = "insurance"; render(); window.scrollTo(0, 0); return;
     }
     var insCustEdit = e.target.closest("[data-ins-customer-edit]");
     if (insCustEdit) {
       state.editingId = Number(insCustEdit.getAttribute("data-ins-customer-edit"));
+      state.openForms.customers = true;
       state.section = "customers"; render(); window.scrollTo(0, 0); return;
     }
     var insDel = e.target.closest("[data-ins-delete]");
@@ -2312,7 +2370,7 @@
       return;
     }
     var edit = e.target.closest("[data-crm-edit]");
-    if (edit) { state.editingId = Number(edit.getAttribute("data-crm-edit")); render(); return; }
+    if (edit) { state.editingId = Number(edit.getAttribute("data-crm-edit")); state.openForms.customers = true; render(); return; }
     var crmDel = e.target.closest("[data-crm-delete]");
     if (crmDel) {
       if (!window.confirm("Delete " + (crmDel.getAttribute("data-name") || "this customer") + "'s record permanently?")) return;
@@ -2343,6 +2401,7 @@
     var invEdit = e.target.closest("[data-inv-edit]");
     if (invEdit) {
       state.invEditingId = Number(invEdit.getAttribute("data-inv-edit"));
+      state.openForms.inventory = true;
       state.invPhotos = []; render(); window.scrollTo(0, 0); return;
     }
     var invDel = e.target.closest("[data-inv-delete]");
@@ -2359,6 +2418,7 @@
     var tEdit = e.target.closest("[data-transfer-edit]");
     if (tEdit) {
       state.transferEditingId = Number(tEdit.getAttribute("data-transfer-edit"));
+      state.openForms.transfers = true;
       state.section = "transfers"; render(); window.scrollTo(0, 0); return;
     }
     var tDone = e.target.closest("[data-transfer-done]");
