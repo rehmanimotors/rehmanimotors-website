@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v15-20261228">
+<meta name="rm-admin-version" content="admin-v16-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -934,6 +934,10 @@
       '🔒 Dealer ID fixed hai — ye details change nahi hoti<br>' +
       "🚗 Cars listed: " + rows.length + " (" + ownCars + " own + " + (rows.length - ownCars) + " dealer)<br>" +
       "👁 Total car views: " + totalViews.toLocaleString("en-IN") + "</div></div>" +
+      '<div class="card"><div class="actions" style="margin:0">' +
+      '<button class="btn btn-call btn-small" type="button" data-profile-refresh>↻ Refresh</button>' +
+      '<button class="btn btn-delete btn-small" type="button" data-profile-logout>⏻ Logout</button>' +
+      "</div></div>" +
       '<h2 class="group">⚙️ Settings — Change Password</h2>' +
       '<div class="card"><form id="change-pass-form" class="crm-grid">' +
       '<label>Current Password<input type="password" name="current" autocomplete="current-password" required></label>' +
@@ -2264,6 +2268,17 @@
   });
 
   main.addEventListener("click", function (e) {
+    var profileRefresh = e.target.closest("[data-profile-refresh]");
+    if (profileRefresh) {
+      profileRefresh.disabled = true;
+      profileRefresh.textContent = "Refreshing…";
+      loadAll().then(render).catch(function (err) {
+        if (err.status === 401) logout("Session expired. Please login again.");
+        else { profileRefresh.disabled = false; profileRefresh.textContent = "↻ Refresh"; }
+      });
+      return;
+    }
+    if (e.target.closest("[data-profile-logout]")) { logout(""); return; }
     var formToggle = e.target.closest("[data-form-toggle]");
     if (formToggle) {
       var fkey = formToggle.getAttribute("data-form-toggle");
