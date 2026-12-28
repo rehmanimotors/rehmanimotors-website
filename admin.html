@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v24-20261228">
+<meta name="rm-admin-version" content="admin-v25-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -903,6 +903,54 @@
   }
   /* import-logic-end */
 
+  /* import-note-logic-start */
+  function noteDataFromCustomer(c) {
+    c = normalizeImportCustomer(c);
+    var ym = c.car_bought.match(/\b(19|20)\d{2}\b/);
+    var phoneOk = /^[6-9]\d{9}$/.test(c.phone);
+    var notes = c.notes;
+    if (c.phone && !phoneOk) notes = [notes, "Mobile: " + c.phone].filter(Boolean).join("\n");
+    return {
+      reg: c.car_number, year: ym ? ym[0] : "", model: c.car_bought || "Car",
+      variant: "", km: "", color: "", fuel: "", transmission: "",
+      chassis: "", engine: "", fine: "No", fine_amount: "",
+      buyer_name: c.name, buyer_mobile: phoneOk ? c.phone : "", buyer_address: "",
+      buyer_aadhaar: c.aadhaar || "",
+      seller_name: "Zeb Rehmani", seller_mobile: "9833464845",
+      seller_address: "2D Taximen Colony, Kurla West, Mumbai - 400070",
+      delivery_date: c.purchase_date, delivery_time: "",
+      price: c.sold_price, token: "", balance: "",
+      buying_date: c.purchase_date, notes: notes
+    };
+  }
+  function noteKeyFor(name, phone, car, model, date) {
+    var ph = importCleanPhone(phone), cr = String(car || "").toUpperCase().replace(/\s+/g, "");
+    if (ph || cr) return ph + "|" + cr;
+    return "name|" + String(name || "").trim().toLowerCase() + "|" +
+      String(model || "").trim().toLowerCase() + "|" + String(date || "");
+  }
+  function customersWithoutNotes(customers, notes) {
+    var byId = {}, byKey = {};
+    (notes || []).forEach(function (n) {
+      if (n.customer_id) byId[n.customer_id] = true;
+      var d = n.data || {};
+      byKey[noteKeyFor(n.buyer_name || d.buyer_name, d.buyer_mobile,
+        n.car_number || d.reg, d.model, n.delivery_date || d.delivery_date)] = true;
+    });
+    return (customers || []).filter(function (c) {
+      if (c.id && byId[c.id]) return false;
+      var n = normalizeImportCustomer(c);
+      return !byKey[noteKeyFor(n.name, n.phone, n.car_number, n.car_bought, n.purchase_date)];
+    });
+  }
+  /* import-note-logic-end */
+  function createNoteForCustomer(c, customerId) {
+    return api("/api/delivery-notes", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: noteDataFromCustomer(c), customer_id: customerId || null })
+    });
+  }
+
   function maskAadhaar(a) { return a ? "•••• •••• " + a.slice(-4) : ""; }
   // Customer data lives hidden behind Delivery Note: the customers table is
   // only the sync store, there is no Customer Records tab any more.
@@ -918,7 +966,7 @@
   function importCard() {
     var importPlan = state.importRows ? planImport(state.importRows, state.customers) : null;
     return '<div class="card' + (formOpen("import", state.importRows) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">📥 Import Customers (JSON file)</h2>' +
-      '<p class="msg" style="margin-top:0">Muse ki bheji hui customer-import JSON file select karo, preview dekho, phir Import dabao. Import hue customers ka data Delivery Note ke peeche save hoga — Insurance, Birthdays aur Transfer me automatic dikhega. Jo pehle se hai (same mobile + car number) wo skip ho jayega.</p>' +
+      '<p class="msg" style="margin-top:0">Muse ki bheji hui customer-import JSON file select karo, preview dekho, phir Import dabao. Har import hue customer ka Saved Delivery Note bhi banega — neeche Delivery Note list me dikhega, aur Insurance, Birthdays aur Transfer me automatic jayega. Pehle se import hue customer ka note na ho to dobara import karne par note ban jayega, duplicate nahi hoga. Jo pehle se hai (same mobile + car number) wo skip ho jayega.</p>' +
       '<label style="display:block;font-weight:600;margin-bottom:10px">JSON file choose karo' +
       '<input id="crm-import-file" type="file" accept=".json,application/json" style="display:block;margin-top:6px"></label>' +
       '<div id="crm-import-preview">' +
@@ -933,7 +981,7 @@
         : '') +
       '</div><div class="actions">' +
       '<button class="btn btn-primary btn-small" type="button" id="crm-import-btn"' +
-      (importPlan && importPlan.toAdd.length ? '' : ' disabled') +
+      (importPlan && (importPlan.toAdd.length || importPlan.skipped.length) ? '' : ' disabled') +
       ' style="width:auto;margin:0">Import</button></div>' +
       '<p class="msg" id="crm-import-msg">' + esc(state.importReport || "") + '</p></div>';
   }
@@ -1915,9 +1963,9 @@
     btn.addEventListener("click", function () {
       if (!state.importRows) return;
       var plan = planImport(state.importRows, state.customers);
-      if (!plan.toAdd.length) return;
+      if (!plan.toAdd.length && !plan.skipped.length) return;
       btn.disabled = true; btn.textContent = "Importing…";
-      var added = [], failed = [];
+      var added = [], failed = [], notesMade = 0;
       var chain = Promise.resolve();
       plan.toAdd.forEach(function (c) {
         chain = chain.then(function () {
@@ -1925,16 +1973,34 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(c)
-          }).then(function () { added.push(c.name); })
+          }).then(function (r) {
+            added.push(c.name);
+            return createNoteForCustomer(c, r && r.id).then(function () { notesMade++; });
+          }).catch(function (err) {
+            if (err.status === 401) throw err;
+            failed.push(c.name + " (" + err.message + ")");
+          });
+        });
+      });
+      // Already-imported customers missing a note: create note only.
+      var missing = customersWithoutNotes(state.customers, state.deliveryNotes);
+      var missingKeys = {};
+      missing.forEach(function (c) { missingKeys[importKey(normalizeImportCustomer(c))] = c; });
+      plan.skipped.forEach(function (c) {
+        var existing = missingKeys[importKey(c)];
+        if (!existing) return;
+        chain = chain.then(function () {
+          return createNoteForCustomer(existing, existing.id)
+            .then(function () { notesMade++; })
             .catch(function (err) {
               if (err.status === 401) throw err;
-              failed.push(c.name + " (" + err.message + ")");
+              failed.push(c.name + " note (" + err.message + ")");
             });
         });
       });
       chain.then(function () { return loadAll(); }).then(function () {
         state.importRows = null; state.importFileName = ""; state.openForms.import = false;
-        state.importReport = "✅ Import ho gaya: " + added.length + " added" +
+        state.importReport = "✅ Import ho gaya: " + added.length + " added, " + notesMade + " delivery note bane" +
           (added.length ? " (" + added.join(", ") + ")" : "") + ", " +
           plan.skipped.length + " skipped (pehle se the)" +
           (plan.invalid.length ? ", " + plan.invalid.length + " galat skip" : "") +
@@ -2058,6 +2124,17 @@
     html += formToggleRow(formToggleBtn("delivery", "🧾 Naya Delivery Note — Form kholo", state.dnEditingId),
       formToggleBtn("import", "📥 Import Customers", state.importRows));
     html += importCard();
+    var noNote = customersWithoutNotes(state.customers, state.deliveryNotes);
+    if (noNote.length) {
+      html += '<div class="card"><h2 class="group" style="margin-top:0">🧾 Purane import ke delivery notes</h2>' +
+        '<p class="msg" style="margin-top:0">' + noNote.length + ' customer pehle import hue the lekin unka delivery note nahi bana: ' +
+        esc(noNote.map(function (c) { return c.name; }).join(", ")) + '</p>' +
+        '<div class="actions"><button class="btn btn-primary btn-small" type="button" id="dn-backfill-btn" style="width:auto;margin:0">' +
+        'Purane import se delivery notes banao (' + noNote.length + ')</button></div>' +
+        '<p class="msg" id="dn-backfill-msg">' + esc(state.backfillReport || "") + '</p></div>';
+    } else if (state.backfillReport) {
+      html += '<p class="msg">' + esc(state.backfillReport) + '</p>';
+    }
     if (editing) html += '<p class="msg"><b>✏️ Edit mode:</b> ' + esc(editing.buyer_name) + ' ka saved note edit kar rahe ho. Save karne par wahi note update hoga aur Insurance / Birthdays / Transfer bhi automatic update ho jayenge, naya nahi banega.</p>';
     html += '<form id="dn-form" class="card' + (formOpen("delivery", state.dnEditingId) ? "" : " hidden") + '" autocomplete="off">' +
       '<h2 class="group" style="margin-top:0">🚗 Vehicle Details</h2><div class="crm-grid">' +
@@ -2592,9 +2669,41 @@
       });
     });
   }
+
+  function bindBackfill() {
+    var btn = document.getElementById("dn-backfill-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var list = customersWithoutNotes(state.customers, state.deliveryNotes);
+      if (!list.length) return;
+      btn.disabled = true; btn.textContent = "Delivery notes ban rahe hain…";
+      var made = 0, failed = [], chain = Promise.resolve();
+      list.forEach(function (c) {
+        chain = chain.then(function () {
+          return createNoteForCustomer(c, c.id)
+            .then(function () { made++; })
+            .catch(function (err) {
+              if (err.status === 401) throw err;
+              failed.push(c.name + " (" + err.message + ")");
+            });
+        });
+      });
+      chain.then(function () { return loadAll(); }).then(function () {
+        state.backfillReport = "✅ " + made + " delivery note ban gaye — neeche Saved Delivery Notes me dikhenge." +
+          (failed.length ? " ❌ Fail: " + failed.join("; ") : "");
+        render();
+      }).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        btn.disabled = false; btn.textContent = "Purane import se delivery notes banao";
+        var m = document.getElementById("dn-backfill-msg");
+        if (m) { m.textContent = err.message; m.className = "msg error"; }
+      });
+    });
+  }
   function bindSection() {
     bindDateSelects(main);
     bindImport();
+    bindBackfill();
     bindDelivery();
     bindInventory();
     bindCosting();
