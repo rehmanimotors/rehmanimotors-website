@@ -28,6 +28,10 @@ async function adminOk(request, env) {
   for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
   return diff === 0;
 }
+async function ensureColumn(db, table, col, ddl) {
+  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!(results || []).some((r) => r.name === col)) await db.prepare(ddl).run();
+}
 async function ensureTable(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS customers (
@@ -41,11 +45,59 @@ async function ensureTable(db) {
       purchase_date TEXT NOT NULL DEFAULT '',
       insurance_expiry TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
+      transfer_done INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER,
+      car_number TEXT NOT NULL DEFAULT '', car_name TEXT NOT NULL DEFAULT '',
+      customer_name TEXT NOT NULL DEFAULT '', customer_phone TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      docs_to_take TEXT NOT NULL DEFAULT '', docs_to_give TEXT NOT NULL DEFAULT '',
+      sale_date TEXT NOT NULL DEFAULT '', submitted_date TEXT NOT NULL DEFAULT '',
+      done_date TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_customers_name ON customers (name)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_customers_insurance ON customers (insurance_expiry)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_transfers_status ON transfers (status)`),
   ]);
+  await ensureColumn(db, "customers", "transfer_done",
+    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "transfers", "customer_id",
+    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
+  await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
+    ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
+}
+// Auto-create/update the linked Transfer/Documents record from a customer.
+// Switch ON = done, OFF = pending. Docs-to-take/give and submitted date
+// entered in the Transfer section are preserved; empty customer fields
+// never wipe values already in the transfer record.
+async function syncTransfer(db, customerId, c, prevDone, prevNotes) {
+  const status = c.transfer_done ? "done" : "pending";
+  const changed = prevDone === null || prevDone === undefined || !!prevDone !== !!c.transfer_done;
+  await db.prepare(
+    `INSERT INTO transfers (customer_id, car_number, car_name, customer_name,
+       customer_phone, status, sale_date, done_date, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN date('now') ELSE '' END, ?)
+     ON CONFLICT(customer_id) WHERE customer_id IS NOT NULL DO UPDATE SET
+       car_number = COALESCE(NULLIF(excluded.car_number, ''), transfers.car_number),
+       car_name = COALESCE(NULLIF(excluded.car_name, ''), transfers.car_name),
+       customer_name = excluded.customer_name,
+       customer_phone = COALESCE(NULLIF(excluded.customer_phone, ''), transfers.customer_phone),
+       status = CASE WHEN ? = 1 THEN excluded.status ELSE transfers.status END,
+       sale_date = COALESCE(NULLIF(excluded.sale_date, ''), transfers.sale_date),
+       done_date = CASE WHEN ? = 0 THEN transfers.done_date
+                        WHEN excluded.status = 'done'
+                          THEN COALESCE(NULLIF(transfers.done_date, ''), date('now'))
+                        ELSE '' END,
+       notes = COALESCE(NULLIF(excluded.notes, ''), transfers.notes),
+       updated_at = datetime('now')`
+  ).bind(customerId, c.car_number, c.car_bought, c.name, c.phone, status,
+    c.purchase_date, c.transfer_done,
+    (prevNotes !== undefined && prevNotes === c.notes) ? "" : c.notes,
+    changed ? 1 : 0, changed ? 1 : 0).run();
 }
 function cleanPhone(v) {
   let d = String(v || "").replace(/\D/g, "");
@@ -71,6 +123,7 @@ function parseBody(body) {
     purchase_date: s("purchase_date", 10),
     insurance_expiry: s("insurance_expiry", 10),
     notes: s("notes", 1000),
+    transfer_done: (body.transfer_done === true || body.transfer_done === 1 || body.transfer_done === "1" || body.transfer_done === "on") ? 1 : 0,
   };
   if (!c.name) return { error: "Customer name is required." };
   if (c.phone && !/^[6-9]\d{9}$/.test(c.phone)) return { error: "Enter a valid 10-digit mobile/WhatsApp number, or leave it blank." };
@@ -87,7 +140,7 @@ async function readJson(request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad");
   return body;
 }
-const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"];
+const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes","transfer_done"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
@@ -111,7 +164,9 @@ export async function onRequestPost({ request, env }) {
   const result = await env.DB.prepare(
     `INSERT INTO customers (${COLS.join(", ")}) VALUES (${COLS.map(() => "?").join(", ")})`
   ).bind(...COLS.map((k) => customer[k])).run();
-  return json({ ok: true, id: result.meta?.last_row_id ?? null }, 201);
+  const newId = result.meta?.last_row_id ?? null;
+  if (newId) await syncTransfer(env.DB, newId, customer, null);
+  return json({ ok: true, id: newId }, 201);
 }
 
 export async function onRequestPatch({ request, env }) {
@@ -125,10 +180,12 @@ export async function onRequestPatch({ request, env }) {
   const { customer, error } = parseBody(body);
   if (error) return json({ error }, 400);
   await ensureTable(env.DB);
+  const prev = await env.DB.prepare("SELECT transfer_done, notes FROM customers WHERE id = ?").bind(id).first();
   const result = await env.DB.prepare(
     `UPDATE customers SET ${COLS.map((k) => k + " = ?").join(", ")}, updated_at = datetime('now') WHERE id = ?`
   ).bind(...COLS.map((k) => customer[k]), id).run();
   if (!(result.meta?.changes ?? 0)) return json({ error: "Customer not found." }, 404);
+  await syncTransfer(env.DB, id, customer, prev ? prev.transfer_done : null, prev ? prev.notes : undefined);
   return json({ ok: true, id });
 }
 
@@ -139,6 +196,7 @@ export async function onRequestDelete({ request, env }) {
   const id = Number(new URL(request.url).searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return json({ error: "Invalid customer id." }, 400);
   await ensureTable(env.DB);
+  await env.DB.prepare("DELETE FROM transfers WHERE customer_id = ?").bind(id).run();
   const result = await env.DB.prepare("DELETE FROM customers WHERE id = ?").bind(id).run();
   if (!(result.meta?.changes ?? 0)) return json({ error: "Customer not found." }, 404);
   return json({ ok: true, deleted: 1 });

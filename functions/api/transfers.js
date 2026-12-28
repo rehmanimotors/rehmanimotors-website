@@ -20,10 +20,15 @@ async function adminOk(request, env) {
   for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
   return diff === 0;
 }
+async function ensureColumn(db, table, col, ddl) {
+  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!(results || []).some((r) => r.name === col)) await db.prepare(ddl).run();
+}
 async function ensureTable(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS transfers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER,
       car_number TEXT NOT NULL DEFAULT '', car_name TEXT NOT NULL DEFAULT '',
       customer_name TEXT NOT NULL DEFAULT '', customer_phone TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
@@ -34,6 +39,37 @@ async function ensureTable(db) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_transfers_status ON transfers (status)`),
   ]);
+  await ensureColumn(db, "transfers", "customer_id",
+    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
+  // customers table may not exist yet if Transfer section is used first
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
+    aadhaar TEXT NOT NULL DEFAULT '', dob TEXT NOT NULL DEFAULT '',
+    car_bought TEXT NOT NULL DEFAULT '', purchase_date TEXT NOT NULL DEFAULT '',
+    insurance_expiry TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+    transfer_done INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  await ensureColumn(db, "customers", "transfer_done",
+    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
+  await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
+    ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
+}
+// Reflect a linked transfer edit back into Customer Records (switch + details).
+async function syncBack(db, transferId, t) {
+  const row = await db.prepare("SELECT customer_id FROM transfers WHERE id = ?").bind(transferId).first();
+  if (!row || !row.customer_id) return;
+  await db.prepare(
+    `UPDATE customers SET transfer_done = ?,
+       car_number = COALESCE(NULLIF(?, ''), car_number),
+       car_bought = COALESCE(NULLIF(?, ''), car_bought),
+       name = COALESCE(NULLIF(?, ''), name),
+       phone = COALESCE(NULLIF(?, ''), phone),
+       purchase_date = COALESCE(NULLIF(?, ''), purchase_date),
+       updated_at = datetime('now') WHERE id = ?`
+  ).bind(t.status === "done" ? 1 : 0, t.car_number, t.car_name, t.customer_name,
+    t.customer_phone, t.sale_date, row.customer_id).run();
 }
 function cleanPhone(v) {
   let d = String(v || "").replace(/\D/g, "");
@@ -82,7 +118,7 @@ export async function onRequestGet({ request, env }) {
   if (!(await adminOk(request, env))) return json({ error: "Unauthorized" }, 401);
   await ensureTable(env.DB);
   const { results } = await env.DB.prepare(
-    `SELECT id, ${COLS.join(", ")}, created_at, updated_at FROM transfers
+    `SELECT id, customer_id, ${COLS.join(", ")}, created_at, updated_at FROM transfers
      ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'not_started' THEN 1
        WHEN 'submitted' THEN 2 ELSE 3 END, id DESC LIMIT 1000`).all();
   return json({ transfers: results || [] });
@@ -116,6 +152,7 @@ export async function onRequestPatch({ request, env }) {
     `UPDATE transfers SET ${COLS.map(k => k + " = ?").join(", ")}, updated_at = datetime('now') WHERE id = ?`
   ).bind(...COLS.map(k => transfer[k]), id).run();
   if (!(r.meta?.changes ?? 0)) return json({ error: "Record not found." }, 404);
+  await syncBack(env.DB, id, transfer);
   return json({ ok: true, id });
 }
 export async function onRequestDelete({ request, env }) {
