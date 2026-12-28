@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v20-20261228">
+<meta name="rm-admin-version" content="admin-v21-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -1772,7 +1772,7 @@
     var list = state.deliveryNotes.filter(function (n) {
       if (!q) return true;
       var d = n.data || {};
-      return [n.buyer_name, n.car_number, d.model, d.variant, d.buyer_mobile]
+      return [n.buyer_name, n.car_number, d.model, d.variant, d.buyer_mobile, d.notes]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var html = '<h2 class="group">🗂 Saved Delivery Notes (' + list.length + ')</h2>' +
@@ -1810,6 +1810,7 @@
         ro("Delivery Date", fmtDate(d.delivery_date)) + ro("Delivery Time", dnFmtTime(d.delivery_time)) +
         ro("Car Sold At Price", dnMoney(d.price)) + ro("Token Amount", dnMoney(d.token)) +
         ro("Balance Amount", dnMoney(d.balance)) + ro("Buying Date", fmtDate(d.buying_date || d.delivery_date)) +
+        (d.notes ? '<div class="ro-field" style="grid-column:1/-1"><span>📝 Notes (internal — note par nahi gaya)</span><b>' + esc(d.notes).replace(/\n/g, "<br>") + '</b></div>' : "") +
         (linked ? ro("🎂 Date of Birth (internal)", linked.dob ? fmtDate(linked.dob) : "") +
           ro("🛡 Insurance Expiry (internal)", linked.insurance_expiry ? fmtDate(linked.insurance_expiry) : "") +
           ro("📄 Transfer (internal)", linked.transfer_done ? "DONE ✅" : "PENDING 🔴") : "");
@@ -1876,6 +1877,7 @@
       dnField("Insurance Expiry Date (🛡 Insurance tab me automatic jayegi)", "internal_insurance", 'type="date"') +
       '<div class="switch-row"><span class="switch"><input type="checkbox" name="internal_transfer"><span class="track"></span></span>' +
       '<span><span class="switch-lbl">Transfer ho gaya?</span><br><span class="switch-sub">ON = done, OFF = pending</span></span></div>' +
+      '<label style="grid-column:1/-1">📝 Notes (sirf apne liye — note par NAHI jayega)<textarea name="internal_notes" rows="3" placeholder="Kuch bhi likho jo yaad rakhna hai..."></textarea></label>' +
       '</div></div>' +
       '<p class="msg" id="dn-msg"></p>' +
       '<div class="actions">' +
@@ -2082,7 +2084,9 @@
         price: dnMoney(val("price")), token: dnMoney(val("token")), balance: dnMoney(val("balance")),
         buyingDate: dnFmtDate(val("buying_date") || val("delivery_date"))
       };
+      raw.notes = val("internal_notes");
       var internal = {
+        notes: val("internal_notes"),
         dob: val("internal_dob"), insurance: val("internal_insurance"),
         transfer: !!(form.elements.internal_transfer && form.elements.internal_transfer.checked)
       };
@@ -2167,9 +2171,9 @@
         purchase_date: val("delivery_date"),
         insurance_expiry: c.internal.insurance || (existing ? existing.insurance_expiry || "" : ""),
         sold_price: String(dnNum(val("price")) || ""),
-        notes: "Delivery note: " + [c.note.buyerAddress,
+        notes: [c.internal.notes, "Delivery note: " + [c.note.buyerAddress,
           c.note.token ? "Token " + c.note.token : "",
-          c.note.balance ? "Balance " + c.note.balance : ""].filter(Boolean).join(" • "),
+          c.note.balance ? "Balance " + c.note.balance : ""].filter(Boolean).join(" • ")].filter(Boolean).join("\n"),
         transfer_done: c.internal.transfer
       };
       return api(existing ? "/api/customers?id=" + encodeURIComponent(existing.id) : "/api/customers", {
@@ -2227,6 +2231,7 @@
       if (en) {
         var d = en.data || {};
         DN_FIELDS.forEach(function (k) { if (form.elements[k]) form.elements[k].value = d[k] || ""; });
+        if (form.elements.internal_notes) form.elements.internal_notes.value = d.notes || "";
         if (form.elements.balance && form.elements.balance.value) form.elements.balance.dataset.manual = "1";
         var linked = en.customer_id ? state.customers.filter(function (x) { return x.id === en.customer_id; })[0] : null;
         if (linked) {

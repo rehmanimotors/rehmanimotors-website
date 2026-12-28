@@ -1,9 +1,9 @@
 import { adminOk as sharedAdminOk } from "./_admin-auth.js";
 // /api/delivery-notes — PRIVATE saved delivery notes. Admin only.
 // Stores the full delivery-note form (vehicle, buyer, seller, transaction)
-// so the note image can be regenerated/shared later. Internal-only fields
-// (customer DOB, insurance expiry, transfer switch) are NEVER stored here —
-// they live only in Customer Records. Buyer Aadhaar is part of the printed
+// so the note image can be regenerated/shared later. Internal DOB/insurance/
+// transfer are NEVER stored here. Internal Notes ARE stored (data.notes)
+// admin-only and never drawn on the note image. Buyer Aadhaar is part of the printed
 // note Zeb requested; it stays in this admin-protected DB and is never logged.
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status,
@@ -42,8 +42,8 @@ function validDate(v) {
   const d = new Date(v + "T00:00:00Z");
   return !isNaN(d) && d.toISOString().slice(0, 10) === v;
 }
-// Whitelist: only printed-note fields. Anything else (dob, insurance,
-// internal_*, transfer) is dropped before storage.
+// Whitelist: printed-note fields + internal notes. Anything else (dob,
+// insurance, internal_*, transfer) is dropped before storage.
 const FIELDS = {
   reg: 20, year: 10, model: 120, variant: 80, km: 30, color: 60,
   fuel: 40, transmission: 40, chassis: 40, engine: 40,
@@ -51,7 +51,7 @@ const FIELDS = {
   buyer_name: 120, buyer_mobile: 15, buyer_address: 500, buyer_aadhaar: 20,
   seller_name: 120, seller_mobile: 15, seller_address: 500,
   delivery_date: 10, delivery_time: 10,
-  price: 30, token: 30, balance: 30, buying_date: 10,
+  price: 30, token: 30, balance: 30, buying_date: 10, notes: 2000,
 };
 function parseBody(body) {
   const src = (body && typeof body.data === "object" && body.data && !Array.isArray(body.data))
@@ -88,7 +88,7 @@ function parseBody(body) {
 }
 async function readJson(request) {
   const text = await request.text();
-  if (text.length > 30000) throw new Error("too large");
+  if (text.length > 40000) throw new Error("too large");
   const body = JSON.parse(text || "{}");
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad");
   return body;
