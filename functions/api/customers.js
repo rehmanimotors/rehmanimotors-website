@@ -1,3 +1,4 @@
+import { adminOk as sharedAdminOk } from "./_admin-auth.js";
 // Cloudflare Pages Function: /api/customers — PRIVATE Customer Records (CRM)
 // Admin only: every method requires x-admin-key matching env.ADMIN_KEY
 // (same check as /api/leads). Never public. Stores customer name, phone,
@@ -16,18 +17,7 @@ function originOk(request) {
   if (!origin) return true;
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
-async function adminOk(request, env) {
-  if (!env.ADMIN_KEY) return false;
-  const provided = request.headers.get("x-admin-key") || "";
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(provided)),
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.ADMIN_KEY)),
-  ]);
-  const av = new Uint8Array(a), bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
+async function adminOk(request, env) { return sharedAdminOk(request, env); }
 async function ensureColumn(db, table, col, ddl) {
   const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
   if (!(results || []).some((r) => r.name === col)) await db.prepare(ddl).run();

@@ -1,3 +1,4 @@
+import { adminOk as sharedAdminOk } from "./_admin-auth.js";
 // Cloudflare Pages Function: /api/comments — comments on Drives videos.
 // GET  ?drive=<driveId>   -> {driveId, count, comments:[{id,name,comment,createdAt}]}
 //                            latest 100, newest first, hidden ones excluded
@@ -282,17 +283,7 @@ export async function onRequestPost({ env, request }) {
 export async function onRequestDelete({ env, request }) {
   if (!env.DB) return json({ error: "Comments are not set up yet." }, 503);
   if (!originOk(request)) return json({ error: "Invalid request." }, 403);
-  if (!env.ADMIN_KEY) return json({ error: "Unauthorized" }, 401);
-  const provided = request.headers.get("x-admin-key") || "";
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(provided)),
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.ADMIN_KEY)),
-  ]);
-  const av = new Uint8Array(a);
-  const bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  if (diff !== 0) return json({ error: "Unauthorized" }, 401);
+  if (!(await sharedAdminOk(request, env))) return json({ error: "Unauthorized" }, 401);
 
   const id = Number(new URL(request.url).searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return json({ error: "Invalid comment id." }, 400);

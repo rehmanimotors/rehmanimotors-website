@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v14-20261228">
+<meta name="rm-admin-version" content="admin-v15-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -65,7 +65,13 @@
   .sidebar{width:248px;flex:0 0 248px;background:linear-gradient(180deg,#2b2570,#4f46c8 70%,#7c3aed);
     color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:6px;
     position:sticky;top:0;height:100vh}
-  .side-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 20px}
+  .side-brand{display:flex;align-items:center;gap:12px;padding:10px 10px 14px;width:100%;text-align:left;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:16px;color:#fff;cursor:pointer}
+  .side-brand:hover{background:rgba(255,255,255,.16)}
+  .side-brand .chev{margin-left:auto;font-size:24px;font-weight:900;opacity:.9}
+  .side-brand .dealer-hint{font-size:11px;opacity:.85;font-weight:700}
+  .nav-row{display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1;min-height:0;
+    padding:4px 2px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .side-brand .brand-mark{width:46px;height:46px;margin:0;border-radius:14px;font-size:23px;
     background:rgba(255,255,255,.16);box-shadow:none}
   .side-brand b{font-size:17px;line-height:1.2;display:block}
@@ -194,8 +200,8 @@
     .sidebar{width:100%;flex:none;height:auto;position:sticky;top:0;z-index:50;padding:12px 12px 10px}
     .side-brand{padding:0 4px 10px}
     .side-brand .brand-mark{width:38px;height:38px;font-size:19px}
-    .nav-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
-    .nav-btn{width:auto;white-space:nowrap;padding:10px 14px;font-size:14.5px}
+    .nav-row{display:flex;flex-direction:column;gap:6px;overflow-y:auto;overflow-x:hidden;max-height:42vh;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+    .nav-btn{width:100%;white-space:normal;padding:11px 14px;font-size:14.5px}
     .nav-btn .badge{margin-left:2px}
     .side-foot{flex-direction:row;margin-top:8px}
     .side-foot .nav-btn{flex:1;justify-content:center}
@@ -230,10 +236,11 @@
 <!-- APP: stays hidden and empty until login succeeds -->
 <div class="app hidden" id="app-view">
   <aside class="sidebar">
-    <div class="side-brand">
-      <div class="brand-mark">R</div>
-      <div><b>Rehmani Motors</b><small>Admin • BKC</small></div>
-    </div>
+    <button class="side-brand" type="button" id="dealer-id-btn" title="Dealer ID aur Settings kholo">
+      <span class="brand-mark">R</span>
+      <span><b>Rehmani Motors</b><small>Admin • BKC</small><span class="dealer-hint">Dealer ID / Settings</span></span>
+      <span class="chev">›</span>
+    </button>
     <nav class="nav-row" id="nav">
       <button class="nav-btn active" type="button" data-section="dashboard"><span class="ico">▦</span>Dashboard</button>
       <button class="nav-btn" type="button" data-section="requirements"><span class="ico">✎</span>Enquiry / Requirement<span class="badge hidden" id="badge-buy"></span></button>
@@ -244,7 +251,6 @@
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
-      <button class="nav-btn" type="button" data-section="profile"><span class="ico">🏢</span>Rehmani Motors</button>
     </nav>
     <div class="side-foot">
       <button class="nav-btn" type="button" id="refresh-btn"><span class="ico">↻</span>Refresh</button>
@@ -497,6 +503,9 @@
     loadAll().then(render).catch(function (err) {
       if (err.status === 401) logout("Session expired. Please login again.");
     }).then(function () { btn.disabled = false; });
+  });
+  document.getElementById("dealer-id-btn").addEventListener("click", function () {
+    state.section = "profile"; render(); window.scrollTo(0, 0);
   });
   document.getElementById("nav").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-section]");
@@ -913,14 +922,26 @@
     var rows = carRows();
     var totalViews = rows.reduce(function (s, r) { return s + r.views; }, 0);
     var ownCars = (window.CARS || []).length;
-    return head("Rehmani Motors", "Dealer ID / profile") +
-      '<div class="profile-hero"><h2>Rehmani Motors</h2>' +
-      '<div class="slogan">Buy Cars With Service History</div>' +
-      '<div class="meta">📍 BKC, Mumbai<br>' +
-      '📞 Call / WhatsApp: <a href="tel:+919833464845">9833464845</a><br>' +
+    return head("Dealer ID", "Rehmani Motors Admin • BKC") +
+      '<div class="profile-hero"><h2>Zeb Rehmani</h2>' +
+      '<div class="slogan">Rehmani Motors — Buy Cars With Service History</div>' +
+      '<div class="meta">🏢 Dealership: Rehmani Motors<br>' +
+      '👤 Dealer: Zeb Rehmani<br>' +
+      '📍 Location: BKC, Mumbai<br>' +
+      '📍 Vidyavihar West, Mumbai - 400086<br>' +
+      '📞 Contact: <a href="tel:+919833464845">9833464845</a><br>' +
       '🌐 Website: <a href="https://rehmanimotors.com" target="_blank" rel="noopener">rehmanimotors.com</a><br>' +
+      '🔒 Dealer ID fixed hai — ye details change nahi hoti<br>' +
       "🚗 Cars listed: " + rows.length + " (" + ownCars + " own + " + (rows.length - ownCars) + " dealer)<br>" +
       "👁 Total car views: " + totalViews.toLocaleString("en-IN") + "</div></div>" +
+      '<h2 class="group">⚙️ Settings — Change Password</h2>' +
+      '<div class="card"><form id="change-pass-form" class="crm-grid">' +
+      '<label>Current Password<input type="password" name="current" autocomplete="current-password" required></label>' +
+      '<label>New Password<input type="password" name="next" autocomplete="new-password" required></label>' +
+      '<label>Confirm New Password<input type="password" name="confirm" autocomplete="new-password" required></label>' +
+      '<div><button class="btn" type="submit" id="change-pass-btn" style="width:100%">Change Password</button>' +
+      '<p class="hint" style="margin:8px 0 0">Naya password kam se kam 8 characters ka rakho. Change hote hi purana password kaam nahi karega.</p></div>' +
+      '</form><p class="msg" id="change-pass-msg"></p></div>' +
       '<h2 class="group">Quick Links</h2><div class="card"><div class="actions" style="margin:0">' +
       '<a class="btn btn-call btn-small" href="/" target="_blank" rel="noopener">Website</a>' +
       '<a class="btn btn-call btn-small" href="/requirement" target="_blank" rel="noopener">Requirement Form</a>' +
@@ -2104,6 +2125,38 @@
     }
   }
 
+  function bindChangePassword() {
+    var form = document.getElementById("change-pass-form");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var msg = document.getElementById("change-pass-msg");
+      var btn = document.getElementById("change-pass-btn");
+      var current = form.elements.current.value;
+      var next = form.elements.next.value;
+      var confirm = form.elements.confirm.value;
+      if (next.length < 8) { msg.textContent = "Naya password kam se kam 8 characters ka rakho."; msg.className = "msg error"; return; }
+      if (next !== confirm) { msg.textContent = "New password aur confirm password match nahi kar rahe."; msg.className = "msg error"; return; }
+      btn.disabled = true; btn.textContent = "Changing…"; msg.textContent = ""; msg.className = "msg";
+      fetch("/api/change-password", { method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": state.key },
+        body: JSON.stringify({ currentPassword: current, newPassword: next, confirmPassword: confirm })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          if (!res.ok) throw new Error(body.error || "Password change nahi hua. Dobara try karo.");
+          state.key = next;
+          sessionStorage.setItem("rm_admin_key", state.key);
+          form.reset();
+          msg.textContent = "✅ Password change ho gaya. Ab naya password hi chalega.";
+          msg.className = "msg";
+          btn.disabled = false; btn.textContent = "Change Password";
+        });
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = "Change Password";
+        msg.textContent = err.message; msg.className = "msg error";
+      });
+    });
+  }
   function bindSection() {
     bindDateSelects(main);
     bindImport();
@@ -2112,6 +2165,7 @@
     bindTransfers();
     bindInsurance();
     bindBirthdays();
+    bindChangePassword();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("crm-search", "crmSearch");

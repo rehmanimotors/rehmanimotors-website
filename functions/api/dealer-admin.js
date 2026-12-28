@@ -1,3 +1,4 @@
+import { adminOk as sharedAdminOk } from "./_admin-auth.js";
 // Cloudflare Pages Function: /api/dealer-admin
 // Private moderation endpoint for Rehmani Motors. Every request must carry
 // header x-admin-key matching the ADMIN_KEY secret (same key as /api/leads).
@@ -64,15 +65,7 @@ async function sha256Bytes(text) {
   return new Uint8Array(digest);
 }
 
-async function adminKeyOk(request, env) {
-  if (!env.ADMIN_KEY) return false;
-  const provided = request.headers.get("x-admin-key") || "";
-  if (!provided || provided.length > 512) return false;
-  const [a, b] = await Promise.all([sha256Bytes(provided), sha256Bytes(env.ADMIN_KEY)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
-}
+async function adminKeyOk(request, env) { return sharedAdminOk(request, env); }
 
 function shapeListing(row) {
   let photos = [];

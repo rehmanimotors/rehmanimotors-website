@@ -1,3 +1,4 @@
+import { adminOk as sharedAdminOk } from "./_admin-auth.js";
 // /api/birthdays — PRIVATE standalone birthday records. Admin only.
 // For people whose birthday Zeb wants to remember but who are not in
 // Customer Records. Customers who bought a car keep dob in Customer
@@ -12,18 +13,7 @@ function originOk(request) {
   if (!origin) return true;
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
-async function adminOk(request, env) {
-  if (!env.ADMIN_KEY) return false;
-  const provided = request.headers.get("x-admin-key") || "";
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(provided)),
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.ADMIN_KEY)),
-  ]);
-  const av = new Uint8Array(a), bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
+async function adminOk(request, env) { return sharedAdminOk(request, env); }
 async function ensureTable(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS birthday_records (
