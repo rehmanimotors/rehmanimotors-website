@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v7-20261228">
+<meta name="rm-admin-version" content="admin-v8-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -153,6 +153,9 @@
   .switch input:disabled{cursor:wait}
   .switch-lbl{font-weight:850;font-size:15px;color:var(--ink)}
   .switch-sub{color:var(--muted);font-size:13px;font-weight:600}
+  .dn-internal{background:#fff7ed;border:1px dashed #f59e0b;border-radius:14px;padding:14px}
+  .dn-preview{width:100%;max-width:640px;display:block;margin:14px auto;border:1px solid var(--line-soft);
+    border-radius:12px;box-shadow:var(--shadow)}
   .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
   .chip{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;
     font-weight:800;font-size:14px;color:var(--indigo)}
@@ -210,6 +213,7 @@
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="customers"><span class="ico">👥</span>Customer Records</button>
+      <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
       <button class="nav-btn" type="button" data-section="profile"><span class="ico">🏢</span>Rehmani Motors</button>
     </nav>
     <div class="side-foot">
@@ -1035,6 +1039,7 @@
       state.section === "inventory" ? renderInventory() :
       state.section === "transfers" ? renderTransfers() :
       state.section === "customers" ? renderCustomers() :
+      state.section === "delivery" ? renderDelivery() :
       state.section === "profile" ? renderProfile() :
       renderDashboard();
     bindSection();
@@ -1115,8 +1120,346 @@
     });
   }
 
+
+  /* ---------------- Delivery Note ---------------- */
+  function dnField(label, name, attrs, value) {
+    return '<label>' + esc(label) + '<input name="' + name + '" ' + (attrs || "") +
+      ' value="' + esc(value || "") + '"></label>';
+  }
+  function renderDelivery() {
+    var now = new Date();
+    var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    var time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    var html = head("Delivery Note", "Form bharo, note ki photo (PNG) banao aur customer ko share karo. DOB / insurance expiry sirf Customer Records ke liye hai — note par nahi jayega.");
+    html += '<form id="dn-form" class="card" autocomplete="off">' +
+      '<h2 class="group" style="margin-top:0">🚗 Vehicle Details</h2><div class="crm-grid">' +
+      dnField("Registration Number", "reg", 'placeholder="MH01AB1234" style="text-transform:uppercase"') +
+      dnField("Year", "year", 'inputmode="numeric" placeholder="2021"') +
+      dnField("Make & Model", "model", 'placeholder="Hyundai Venue"') +
+      dnField("Variant", "variant", 'placeholder="SX"') +
+      dnField("Kilometer (KM)", "km", 'inputmode="numeric" placeholder="51,825"') +
+      dnField("Color", "color", 'placeholder="Typhoon Silver"') +
+      dnField("Fuel Type", "fuel", 'placeholder="Petrol / Diesel / CNG"') +
+      dnField("Transmission", "transmission", 'placeholder="Manual / Automatic / iMT"') +
+      dnField("Chassis Number", "chassis", 'style="text-transform:uppercase"') +
+      dnField("Engine Number", "engine", 'style="text-transform:uppercase"') +
+      '<label>Fine / Challan Pending?<select name="fine"><option value="No">No</option><option value="Yes">Yes</option></select></label>' +
+      dnField("Fine Amount (₹, agar hai)", "fine_amount", 'inputmode="numeric" placeholder="0"') +
+      '</div><h2 class="group">👤 Buyer Details</h2><div class="crm-grid">' +
+      dnField("Buyer Name *", "buyer_name", 'placeholder="Customer ka naam"') +
+      dnField("Buyer Mobile Number", "buyer_mobile", 'inputmode="tel" maxlength="13" placeholder="10-digit number"') +
+      '<label style="grid-column:1/-1">Buyer Address<textarea name="buyer_address" rows="2" placeholder="Poora address"></textarea></label>' +
+      dnField("Buyer Aadhaar Number", "buyer_aadhaar", 'inputmode="numeric" maxlength="14" placeholder="12 digits (note par jayega)"') +
+      '</div><h2 class="group">🏢 Seller Details</h2><div class="crm-grid">' +
+      dnField("Seller Name", "seller_name", "", "Zeb Rehmani") +
+      dnField("Seller Mobile Number", "seller_mobile", 'inputmode="tel"', "9833464845") +
+      '<label style="grid-column:1/-1">Seller Address<textarea name="seller_address" rows="2">2D Taximen Colony, Kurla West, Mumbai - 400070</textarea></label>' +
+      '</div><h2 class="group">💰 Delivery & Transaction</h2><div class="crm-grid">' +
+      dnField("Delivery Date", "delivery_date", 'type="date"', today) +
+      dnField("Delivery Time", "delivery_time", 'type="time"', time) +
+      dnField("Car Sold At Price (₹)", "price", 'inputmode="numeric" placeholder="613000"') +
+      dnField("Token Amount (₹)", "token", 'inputmode="numeric" placeholder="3000"') +
+      dnField("Balance Amount (₹, auto)", "balance", 'inputmode="numeric" placeholder="Auto calculate hoga"') +
+      dnField("Buying / Delivery Date", "buying_date", 'type="date"', today) +
+      '</div><h2 class="group">🔒 Internal Only — note par NAHI jayega</h2>' +
+      '<div class="dn-internal"><div class="crm-grid">' +
+      dnField("Customer Date of Birth (birthday wish ke liye)", "internal_dob", 'type="date"') +
+      dnField("Insurance Expiry Date (reminder ke liye)", "internal_insurance", 'type="date"') +
+      '<div class="switch-row"><span class="switch"><input type="checkbox" name="internal_transfer"><span class="track"></span></span>' +
+      '<span><span class="switch-lbl">Transfer ho gaya?</span><br><span class="switch-sub">ON = done, OFF = pending</span></span></div>' +
+      '</div></div>' +
+      '<p class="msg" id="dn-msg"></p>' +
+      '<div class="actions">' +
+      '<button class="btn btn-wa" type="submit" id="dn-save-generate">💾 Save + Generate Note</button>' +
+      '<button class="btn btn-call" type="button" id="dn-generate-only">Generate Only (save nahi)</button>' +
+      '</div></form>' +
+      '<div class="card hidden" id="dn-result"><h2 class="group" style="margin-top:0">🧾 Delivery Note Preview</h2>' +
+      '<img class="dn-preview" id="dn-preview" alt="Delivery note preview">' +
+      '<div class="actions" style="justify-content:center">' +
+      '<a class="btn btn-wa" id="dn-download" download="rehmani-motors-delivery-note.png">⬇ Download PNG</a>' +
+      '<button class="btn btn-call hidden" type="button" id="dn-share">📤 Share</button>' +
+      '</div></div>';
+    return html;
+  }
+  function dnMoney(v) {
+    var n = Number(String(v || "").replace(/[₹,\s]/g, ""));
+    return isFinite(n) && n > 0 ? "₹ " + n.toLocaleString("en-IN") + "/-" : "";
+  }
+  function dnNum(v) { var n = Number(String(v || "").replace(/[₹,\s]/g, "")); return isFinite(n) ? n : 0; }
+  function dnFmtDate(v) {
+    if (!v) return "";
+    var p = v.split("-"); if (p.length !== 3) return v;
+    var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return p[2] + "-" + months[Number(p[1]) - 1] + "-" + p[0];
+  }
+  function dnFmtTime(v) {
+    if (!v) return "";
+    var p = v.split(":"), h = Number(p[0]), ap = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return h + ":" + p[1] + " " + ap;
+  }
+  /* dn-note-canvas-start: ONLY note fields are passed in here.
+     Private customer fields are never part of this object. */
+  function drawDeliveryNote(d) {
+    var W = 1240, H = 1754;
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var x = cv.getContext("2d");
+    var NAVY = "#1c2b4a", INK = "#17203a", GREY = "#5a6378", LINE = "#9aa5bd", BG = "#eef1f7";
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
+    x.strokeStyle = NAVY; x.lineWidth = 5; x.strokeRect(28, 28, W - 56, H - 56);
+    x.lineWidth = 1.5; x.strokeRect(42, 42, W - 84, H - 84);
+    var L = 78, R = W - 78, CW = R - L, y = 66;
+    function wrap(text, maxW, font) {
+      x.font = font;
+      var words = String(text || "").split(/\s+/).filter(Boolean), lines = [], cur = "";
+      words.forEach(function (w) {
+        var t = cur ? cur + " " + w : w;
+        if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+      });
+      if (cur) lines.push(cur);
+      return lines.length ? lines : [""];
+    }
+    function center(text, yy, font, color) {
+      x.font = font; x.fillStyle = color || INK; x.textAlign = "center";
+      x.fillText(text, W / 2, yy); x.textAlign = "left";
+    }
+    // Header
+    x.fillStyle = NAVY; x.beginPath(); x.arc(L + 42, y + 42, 42, 0, Math.PI * 2); x.fill();
+    x.fillStyle = "#ffffff"; x.font = "900 52px Georgia, serif"; x.textAlign = "center";
+    x.fillText("R", L + 42, y + 60); x.textAlign = "left";
+    center("REHMANI  MOTORS", y + 52, "700 66px Georgia, 'Times New Roman', serif", NAVY);
+    center("U N C O M P R O M I S I N G   Q U A L I T Y .   U N M A T C H E D   S E R V I C E", y + 92, "700 19px Arial, sans-serif", GREY);
+    center("Vidyavihar West, Mumbai - 400086   |   9833464845   |   / Rehmani Motors", y + 126, "600 24px Arial, sans-serif", INK);
+    y += 152;
+    // Title bar
+    x.fillStyle = NAVY; x.fillRect(L, y, CW, 62);
+    center("D E L I V E R Y   N O T E", y + 43, "800 34px Arial, sans-serif", "#ffffff");
+    y += 62;
+    function sectionBar(text) {
+      x.fillStyle = NAVY; x.fillRect(L, y, CW, 42);
+      x.fillStyle = "#ffffff"; x.font = "800 22px Arial, sans-serif";
+      x.fillText(text, L + 18, y + 29);
+      y += 42;
+    }
+    function cell(cx, cy, w, h, label, value) {
+      x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(cx, cy, w, h);
+      x.fillStyle = BG; x.fillRect(cx, cy, Math.min(250, w * 0.42), h);
+      x.strokeRect(cx, cy, Math.min(250, w * 0.42), h);
+      x.fillStyle = NAVY; x.font = "800 19px Arial, sans-serif";
+      wrap(label, Math.min(250, w * 0.42) - 24, x.font).slice(0, 2).forEach(function (ln, i) {
+        x.fillText(ln, cx + 14, cy + 30 + i * 23);
+      });
+      x.fillStyle = INK; x.font = "600 23px Arial, sans-serif";
+      var vx = cx + Math.min(250, w * 0.42) + 16;
+      wrap(value || "—", w - Math.min(250, w * 0.42) - 30, x.font).slice(0, 3).forEach(function (ln, i) {
+        x.fillText(ln, vx, cy + 30 + i * 26);
+      });
+    }
+    function row2(h, l1, v1, l2, v2) {
+      var w1 = CW * 0.58, w2 = CW - w1;
+      cell(L, y, w1, h, l1, v1); cell(L + w1, y, w2, h, l2, v2); y += h;
+    }
+    function row1(h, l1, v1) { cell(L, y, CW, h, l1, v1); y += h; }
+    // Vehicle
+    sectionBar("VEHICLE DETAILS");
+    row2(46, "REGISTRATION NUMBER", d.reg, "YEAR", d.year);
+    row2(46, "MAKE & MODEL", d.model, "VARIANT", d.variant);
+    row2(46, "KILOMETER (KM)", d.km, "COLOR", d.color);
+    row2(46, "FUEL TYPE", d.fuel, "TRANSMISSION", d.transmission);
+    row1(46, "CHASSIS NUMBER", d.chassis);
+    row1(46, "ENGINE NUMBER", d.engine);
+    row2(46, "FINE / CHALLAN PENDING?", d.fine, "IF YES, AMOUNT", d.fineAmount);
+    y += 16;
+    // Buyer / Seller
+    var colW = CW / 2;
+    x.fillStyle = NAVY; x.fillRect(L, y, CW, 42);
+    x.fillStyle = "#ffffff"; x.font = "800 22px Arial, sans-serif";
+    x.fillText("BUYER DETAILS", L + 18, y + 29);
+    x.fillText("SELLER DETAILS", L + colW + 18, y + 29);
+    y += 42;
+    function partyCell(cx, cy, w, h, label, value) {
+      x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(cx, cy, w, h);
+      x.fillStyle = NAVY; x.font = "800 18px Arial, sans-serif";
+      x.fillText(label, cx + 14, cy + 27);
+      x.fillStyle = INK; x.font = "600 24px Arial, sans-serif";
+      wrap(value || "—", w - 28, x.font).slice(0, 3).forEach(function (ln, i) {
+        x.fillText(ln, cx + 14, cy + 58 + i * 28);
+      });
+    }
+    function partyRow(h, l1, v1, l2, v2) {
+      partyCell(L, y, colW, h, l1, v1); partyCell(L + colW, y, colW, h, l2, v2); y += h;
+    }
+    partyRow(72, "BUYER NAME", d.buyerName, "SELLER NAME", d.sellerName);
+    partyRow(96, "BUYER ADDRESS", d.buyerAddress, "SELLER ADDRESS", d.sellerAddress);
+    partyRow(72, "BUYER MOBILE NUMBER", d.buyerMobile, "SELLER MOBILE NUMBER", d.sellerMobile);
+    partyRow(72, "BUYER AADHAAR NUMBER", d.buyerAadhaar, "", "");
+    y += 14;
+    row2(48, "DATE", d.date, "TIME", d.time);
+    y += 16;
+    sectionBar("TRANSACTION DETAILS");
+    row1(46, "CAR SOLD AT PRICE", d.price);
+    row1(46, "TOKEN AMOUNT GIVEN", d.token);
+    row1(46, "BALANCE AMOUNT", d.balance);
+    row1(46, "BUYING DATE", d.buyingDate);
+    y += 18;
+    // Declaration
+    x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(L, y, CW, 172);
+    x.fillStyle = NAVY;
+    var dw = 300; x.fillRect(W / 2 - dw / 2, y - 18, dw, 38);
+    center("DECLARATION", y + 9, "800 23px Arial, sans-serif", "#ffffff");
+    var decl = "It is hereby declared that the vehicle is sold in its current condition and as seen by the buyer. " +
+      "From the date and time mentioned above, all the responsibility of the vehicle, including any accident, " +
+      "damage, mechanical or electrical issues, traffic challans, legal matters, taxes, fines or any other " +
+      "liabilities, shall be solely of the buyer. The seller shall not be held responsible for any such matters " +
+      "after this date and time. This delivery note is proof of the transfer of vehicle possession and responsibility.";
+    x.fillStyle = INK; x.font = "400 23px Arial, sans-serif";
+    wrap(decl, CW - 48, x.font).forEach(function (ln, i) { x.fillText(ln, L + 24, y + 52 + i * 31); });
+    y += 172 + 16;
+    // Signatures
+    x.strokeStyle = LINE; x.strokeRect(L, y, colW, 96); x.strokeRect(L + colW, y, colW, 96);
+    x.fillStyle = NAVY; x.font = "800 20px Arial, sans-serif";
+    x.fillText("BUYER SIGNATURE", L + 16, y + 32);
+    x.fillText("SELLER SIGNATURE", L + colW + 16, y + 32);
+    x.strokeStyle = GREY; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(L + 16, y + 74); x.lineTo(L + colW - 16, y + 74); x.stroke();
+    x.beginPath(); x.moveTo(L + colW + 16, y + 74); x.lineTo(R - 16, y + 74); x.stroke();
+    y += 96 + 32;
+    center("Thank you for choosing Rehmani Motors!", y, "italic 700 27px Georgia, serif", NAVY);
+    return cv;
+  }
+  /* dn-note-canvas-end */
+  function bindDelivery() {
+    var form = document.getElementById("dn-form");
+    if (!form) return;
+    var msg = document.getElementById("dn-msg");
+    function val(name) { return form.elements[name] ? form.elements[name].value.trim() : ""; }
+    function autoBalance() {
+      var bal = form.elements.balance;
+      if (bal.dataset.manual === "1") return;
+      var price = dnNum(val("price")), token = dnNum(val("token"));
+      bal.value = price ? Math.max(price - token, 0) : "";
+    }
+    ["price", "token"].forEach(function (n) {
+      form.elements[n].addEventListener("input", autoBalance);
+    });
+    form.elements.balance.addEventListener("input", function () {
+      this.dataset.manual = this.value.trim() ? "1" : "";
+    });
+    function collect() {
+      // Note object: internal fields are deliberately NOT copied here.
+      var note = {
+        reg: val("reg").toUpperCase(), year: val("year"), model: val("model"), variant: val("variant"),
+        km: val("km"), color: val("color"), fuel: val("fuel"), transmission: val("transmission"),
+        chassis: val("chassis").toUpperCase(), engine: val("engine").toUpperCase(),
+        fine: val("fine"), fineAmount: val("fine") === "Yes" ? dnMoney(val("fine_amount")) : "—",
+        buyerName: val("buyer_name"), buyerAddress: val("buyer_address"),
+        buyerMobile: val("buyer_mobile"), buyerAadhaar: val("buyer_aadhaar").replace(/(\d{4})(?=\d)/g, "$1 "),
+        sellerName: val("seller_name"), sellerAddress: val("seller_address"), sellerMobile: val("seller_mobile"),
+        date: dnFmtDate(val("delivery_date")), time: dnFmtTime(val("delivery_time")),
+        price: dnMoney(val("price")), token: dnMoney(val("token")), balance: dnMoney(val("balance")),
+        buyingDate: dnFmtDate(val("buying_date") || val("delivery_date"))
+      };
+      var internal = {
+        dob: val("internal_dob"), insurance: val("internal_insurance"),
+        transfer: !!(form.elements.internal_transfer && form.elements.internal_transfer.checked)
+      };
+      return { note: note, internal: internal };
+    }
+    function validate(c) {
+      if (!c.note.buyerName) return "Buyer name bharna zaroori hai.";
+      if (!c.note.model) return "Make & Model bharna zaroori hai.";
+      var phone = digits(c.note.buyerMobile);
+      if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
+      if (phone && !/^[6-9]\d{9}$/.test(phone)) return "Buyer mobile 10-digit sahi daalo, ya blank chhod do.";
+      var aad = digits(c.note.buyerAadhaar);
+      if (aad && aad.length !== 12) return "Buyer Aadhaar 12 digits ka hona chahiye, ya blank chhod do.";
+      return "";
+    }
+    function generate(c) {
+      var cv = drawDeliveryNote(c.note);
+      var url = cv.toDataURL("image/png");
+      var img = document.getElementById("dn-preview");
+      img.src = url;
+      var dl = document.getElementById("dn-download");
+      dl.href = url;
+      dl.download = "delivery-note-" + (c.note.reg || c.note.buyerName).replace(/\s+/g, "-").toLowerCase() + ".png";
+      var share = document.getElementById("dn-share");
+      share.classList.toggle("hidden", !(navigator.share && navigator.canShare));
+      share.onclick = function () {
+        cv.toBlob(function (blob) {
+          if (!blob) return;
+          var file = new File([blob], dl.download, { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: "Rehmani Motors Delivery Note" }).catch(function () {});
+          }
+        }, "image/png");
+      };
+      var result = document.getElementById("dn-result");
+      result.classList.remove("hidden");
+      result.scrollIntoView({ behavior: "smooth" });
+    }
+    function saveCustomerFromNote(c) {
+      var phone = digits(c.note.buyerMobile);
+      if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
+      var carNumber = c.note.reg.replace(/\s+/g, "");
+      var existing = state.customers.filter(function (x) {
+        return digits(x.phone) === phone && phone &&
+          String(x.car_number || "").toUpperCase().replace(/\s+/g, "") === carNumber;
+      })[0];
+      var carBought = [c.note.year, c.note.model, c.note.variant, c.note.fuel, c.note.transmission]
+        .filter(Boolean).join(" ");
+      var data = {
+        name: c.note.buyerName, phone: phone, car_number: carNumber,
+        aadhaar: digits(c.note.buyerAadhaar) || (existing ? existing.aadhaar || "" : ""),
+        dob: c.internal.dob || (existing ? existing.dob || "" : ""),
+        car_bought: carBought,
+        purchase_date: val("delivery_date"),
+        insurance_expiry: c.internal.insurance || (existing ? existing.insurance_expiry || "" : ""),
+        sold_price: String(dnNum(val("price")) || ""),
+        notes: "Delivery note: " + [c.note.buyerAddress,
+          c.note.token ? "Token " + c.note.token : "",
+          c.note.balance ? "Balance " + c.note.balance : ""].filter(Boolean).join(" • "),
+        transfer_done: c.internal.transfer
+      };
+      return api(existing ? "/api/customers?id=" + encodeURIComponent(existing.id) : "/api/customers", {
+        method: existing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function () { return existing ? "updated" : "added"; });
+    }
+    document.getElementById("dn-generate-only").addEventListener("click", function () {
+      var c = collect(), err = validate(c);
+      if (err) { msg.textContent = err; msg.className = "msg error"; return; }
+      generate(c);
+      msg.textContent = "✅ Note ban gaya (Customer Records me save nahi kiya). Download ya Share kar lo.";
+      msg.className = "msg";
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var c = collect(), err = validate(c);
+      if (err) { msg.textContent = err; msg.className = "msg error"; return; }
+      var btn = document.getElementById("dn-save-generate");
+      btn.disabled = true; btn.textContent = "Saving…";
+      saveCustomerFromNote(c).then(function (how) {
+        return loadAll().then(function () { return how; });
+      }).then(function (how) {
+        btn.disabled = false; btn.textContent = "💾 Save + Generate Note";
+        generate(c);
+        msg.textContent = "✅ Customer Records me " + (how === "updated" ? "update" : "save") +
+          " ho gaya (DOB/insurance/transfer ke saath) aur note ban gaya. Download ya Share kar lo.";
+        msg.className = "msg";
+      }).catch(function (err2) {
+        btn.disabled = false; btn.textContent = "💾 Save + Generate Note";
+        if (err2.status === 401) { logout("Session expired. Please login again."); return; }
+        msg.textContent = "Save nahi hua: " + err2.message + " — Generate Only se note bana sakte ho.";
+        msg.className = "msg error";
+      });
+    });
+  }
+
   function bindSection() {
     bindImport();
+    bindDelivery();
     bindInventory();
     bindTransfers();
     bindSearch("req-search", "reqSearch");
