@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v17-20261228">
+<meta name="rm-admin-version" content="admin-v18-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -182,10 +182,18 @@
   .dn-preview{width:100%;max-width:640px;display:block;margin:14px auto;border:1px solid var(--line-soft);
     border-radius:12px;box-shadow:var(--shadow)}
   .dn-line{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line-soft);
-    border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow);font-size:15px}
-  .dn-line b{font-size:16px}
-  .dn-line .sub{color:var(--muted);font-size:13.5px;margin-top:2px}
-  .dn-expanded{margin:-4px 0 14px}
+    border-radius:12px;padding:9px 12px;margin-bottom:7px;box-shadow:0 4px 14px rgba(63,58,160,.08);
+    font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+  .dn-line b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis}
+  .dn-line .dn-line-main{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+  .dn-line .sub{color:var(--muted);font-size:12.5px;margin-top:0}
+  .dn-line .dn-chev{color:var(--indigo);font-weight:900;flex:0 0 auto}
+  .dn-expanded{margin:-2px 0 14px}
+  .dn-readonly{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .dn-readonly .ro-field{border:1px solid var(--line-soft);border-radius:10px;padding:8px 11px;background:#f8f9ff}
+  .dn-readonly .ro-field span{display:block;font-size:11px;font-weight:850;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  .dn-readonly .ro-field b{font-size:14.5px;word-break:break-word}
+  @media(max-width:640px){.dn-readonly{grid-template-columns:1fr}}
   .form-toggle-row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 14px}
   .form-toggle{width:auto;margin:0}
   .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
@@ -215,7 +223,7 @@
     <div class="brand-mark">R</div>
     <h1>Rehmani Motors</h1>
     <div class="slogan">Buy Cars With Service History</div>
-    <p class="sub">Admin login — enter your password to view leads, sellers, customer records and upcoming events.</p>
+    <p class="sub">Admin login — enter your password to view leads, sellers, delivery notes and upcoming events.</p>
     <form id="login-form" autocomplete="off">
       <div class="pass-row">
         <input id="admin-key" type="password" placeholder="Enter admin password"
@@ -243,7 +251,6 @@
       <button class="nav-btn" type="button" data-section="sellers"><span class="ico">🚗</span>Sellers<span class="badge hidden" id="badge-sell"></span></button>
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
-      <button class="nav-btn" type="button" data-section="customers"><span class="ico">👥</span>Customer Records</button>
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
@@ -700,7 +707,7 @@
       stat("warm", warm.length, "Warm Leads", "8–30 days old enquiries", "requirements") +
       stat("", sell.length, "Sellers", state.pending.length + " photo approval pending", "sellers") +
       stat("", buy.length, "Buy Enquiries", "All requirements", "requirements") +
-      stat("", state.customers.length, "Customers", events.length + " events in 30 days", "customers") +
+      stat("", state.deliveryNotes.length, "🧾 Delivery Notes", events.length + " events in 30 days", "delivery") +
       stat("", totalViews.toLocaleString("en-IN"), "Car Views", rows.length + " cars listed", "profile") +
       stat(pendingTransfers.length ? "hot" : "", pendingTransfers.length, "📄 Pending Transfers",
         "RC transfer / documents baki", "transfers") +
@@ -726,7 +733,7 @@
     html += '<h2 class="group">📅 Upcoming Events — Next 30 Days (' + events.length + ")</h2>" +
       '<p class="hint">Customer birthdays, car purchase anniversaries and insurance expiry (day-before wale red me).</p>';
     html += events.length ? events.map(eventCard).join("")
-      : '<p class="msg">Next 30 days me koi birthday, anniversary ya insurance expiry nahi. Customer Records me dates add karne se yahan dikhega.</p>';
+      : '<p class="msg">Next 30 days me koi birthday, anniversary ya insurance expiry nahi. Delivery Note me dates add karne se yahan dikhega.</p>';
 
     html += '<h2 class="group">Car Views (' + totalViews.toLocaleString("en-IN") + ' total)</h2>' +
       '<table class="views-table"><thead><tr><th>Car</th><th class="count">Views</th></tr></thead><tbody>' +
@@ -824,19 +831,21 @@
   /* import-logic-end */
 
   function maskAadhaar(a) { return a ? "•••• •••• " + a.slice(-4) : ""; }
-  function renderCustomers() {
-    var q = state.crmSearch.trim().toLowerCase();
-    var list = state.customers.filter(function (c) {
-      if (!q) return true;
-      return [c.name, c.phone, c.car_number, c.car_bought].join(" ").toLowerCase().indexOf(q) !== -1;
-    });
-    var html = head("Customer Records", "Private — sirf aapko dikhta hai. Birthday, insurance expiry aur car anniversary reminders ke liye.");
-    html += formToggleRow(
-      formToggleBtn("customers", "➕ Add Customer — Form kholo", state.editingId),
-      formToggleBtn("import", "📥 Import Customers", state.importRows));
+  // Customer data lives hidden behind Delivery Note: the customers table is
+  // only the sync store, there is no Customer Records tab any more.
+  function linkedNoteForCustomer(customerId) {
+    if (!customerId) return null;
+    return state.deliveryNotes.filter(function (n) { return n.customer_id === customerId; })[0] || null;
+  }
+  function linkedNoteBtn(customerId) {
+    var n = linkedNoteForCustomer(customerId);
+    if (n) return '<button class="btn btn-edit btn-small" type="button" data-linked-note="' + esc(n.id) + '">🧾 Delivery Note kholo</button>';
+    return '<button class="btn btn-edit btn-small" type="button" data-goto="delivery">🧾 Delivery Note banao</button>';
+  }
+  function importCard() {
     var importPlan = state.importRows ? planImport(state.importRows, state.customers) : null;
-    html += '<div class="card' + (formOpen("import", state.importRows) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">📥 Import Customers (JSON file)</h2>' +
-      '<p class="msg" style="margin-top:0">Muse ki bheji hui customer-import JSON file select karo, preview dekho, phir Import dabao. Jo customer pehle se hai (same mobile + car number) wo automatic skip ho jayega — duplicate nahi banega.</p>' +
+    return '<div class="card' + (formOpen("import", state.importRows) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">📥 Import Customers (JSON file)</h2>' +
+      '<p class="msg" style="margin-top:0">Muse ki bheji hui customer-import JSON file select karo, preview dekho, phir Import dabao. Import hue customers ka data Delivery Note ke peeche save hoga — Insurance, Birthdays aur Transfer me automatic dikhega. Jo pehle se hai (same mobile + car number) wo skip ho jayega.</p>' +
       '<label style="display:block;font-weight:600;margin-bottom:10px">JSON file choose karo' +
       '<input id="crm-import-file" type="file" accept=".json,application/json" style="display:block;margin-top:6px"></label>' +
       '<div id="crm-import-preview">' +
@@ -854,53 +863,6 @@
       (importPlan && importPlan.toAdd.length ? '' : ' disabled') +
       ' style="width:auto;margin:0">Import</button></div>' +
       '<p class="msg" id="crm-import-msg">' + esc(state.importReport || "") + '</p></div>';
-    html += '<form id="crm-form" class="card' + (formOpen("customers", state.editingId) ? "" : " hidden") + '"><div class="crm-grid">' +
-      '<label>Customer name *<input name="name" required autocomplete="off"></label>' +
-      '<label>Mobile / WhatsApp<input name="phone" inputmode="tel" placeholder="10-digit number"></label>' +
-      '<label>Car number (registration)<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase"></label>' +
-      '<label>Aadhaar number (12 digits, optional)<input name="aadhaar" inputmode="numeric" autocomplete="off" placeholder="Leave blank if not available"></label>' +
-      dateField("Date of birth (birthday)", "dob") +
-      '<label>Car bought<input name="car_bought" placeholder="e.g. Honda City ZX 2018"></label>' +
-      dateField("Purchase / delivery date", "purchase_date") +
-      dateField("Insurance expiry date", "insurance_expiry") +
-      '<label>Price — car sold at (₹)<input name="sold_price" inputmode="numeric" placeholder="e.g. 613000"></label>' +
-      '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2"></textarea></label>' +
-      '<div class="switch-row transfer-pending" id="crm-transfer-row" style="grid-column:1/-1"><span class="switch">' +
-      '<input type="checkbox" name="transfer_done" id="crm-transfer-switch"><span class="track"></span></span>' +
-      '<span><span class="switch-lbl">Transfer ho gaya?</span><br>' +
-      '<span class="switch-sub">ON = transfer done (green), OFF = transfer pending (red). Save karte hi Transfer / Documents section me record apne aap ban/update ho jayega — dobara form nahi bharna.</span></span>' +
-      '<span class="tag tag-transfer-pending" id="crm-transfer-badge" style="margin-left:auto">TRANSFER PENDING</span></div>' +
-      '</div><div class="actions">' +
-      '<button class="btn btn-primary btn-small" type="submit" id="crm-save" style="width:auto;margin:0">Add Customer</button>' +
-      '<button class="btn btn-edit btn-small hidden" type="button" id="crm-cancel">Cancel edit</button>' +
-      '</div><p class="msg" id="crm-msg"></p></form>';
-    html += '<input class="search" id="crm-search" type="search" placeholder="Search name, phone, car number, car..." value="' + esc(state.crmSearch) + '">';
-    html += '<h2 class="group">All Customers (' + list.length + ")</h2>";
-    html += list.length ? list.map(function (c) {
-      return '<article class="card"><div class="card-top"><span class="card-name">' + esc(c.name) +
-        '</span><span class="card-time">' + esc(c.car_number || "") + '</span></div><div class="details">' +
-        detail("Phone", c.phone) + detail("Car", c.car_bought) +
-        detail("Price (sold at)", c.sold_price ? "₹" + Number(c.sold_price).toLocaleString("en-IN") : "") +
-        detail("Date of birth", c.dob ? fmtDate(c.dob) : "") +
-        detail("Purchase / delivery", c.purchase_date ? fmtDate(c.purchase_date) : "") +
-        detail("Insurance expiry", c.insurance_expiry ? fmtDate(c.insurance_expiry) : "") +
-        (c.aadhaar ? '<b>Aadhaar:</b> <span data-aadhaar="' + esc(c.id) + '">' + esc(maskAadhaar(c.aadhaar)) + "</span> " +
-          '<button class="btn btn-edit btn-small" type="button" data-reveal="' + esc(c.id) + '">Show</button><br>' : "") +
-        detail("Notes", c.notes) + '</div>' +
-        '<div class="switch-row ' + (c.transfer_done ? "transfer-done" : "transfer-pending") + '" style="margin-top:12px"><span class="switch">' +
-        '<input type="checkbox" data-crm-transfer="' + esc(c.id) + '"' + (c.transfer_done ? " checked" : "") +
-        ' aria-label="Transfer done switch"><span class="track"></span></span>' +
-        '<span><span class="switch-lbl">Transfer ' + (c.transfer_done ? "ho gaya ✅" : "pending hai") + '</span><br>' +
-        '<span class="switch-sub">' + (c.transfer_done ? "ON — Transfer section me Done dikhega" : "OFF — Transfer section me Pending dikhega") + '</span></span>' +
-        '<span class="tag ' + (c.transfer_done ? "tag-transfer-done" : "tag-transfer-pending") + '" style="margin-left:auto">' +
-        (c.transfer_done ? "TRANSFER DONE" : "TRANSFER PENDING") + '</span></div>' +
-        '<div class="actions">' +
-        waBtn(c.phone) + callBtn(c.phone) +
-        '<button class="btn btn-edit btn-small" type="button" data-crm-edit="' + esc(c.id) + '">Edit</button>' +
-        '<button class="btn btn-delete btn-small" type="button" data-crm-delete="' + esc(c.id) +
-        '" data-name="' + esc(c.name) + '">Delete</button></div></article>';
-    }).join("") : '<p class="msg">Abhi koi customer record nahi. Upar ➕ Add Customer button dabakar form kholo aur pehla customer add karo.</p>';
-    return html;
   }
 
   function renderProfile() {
@@ -1114,7 +1076,7 @@
       ' <span class="tag tag-' + esc(t.status) + '">' + transferStatusLabel(t.status) + "</span></span>" +
       '<span class="card-time">' + esc(t.customer_name || "") + "</span></div>" +
       '<div class="details">' +
-      (t.customer_id ? '<b>Source:</b> Customer Records se auto 🔄<br>' : "") +
+      (t.customer_id ? '<b>Source:</b> Delivery Note se auto 🔄<br>' : "") +
       detail("Car", t.car_name) + detail("Customer", t.customer_name) +
       detail("Phone", t.customer_phone) +
       detail("Customer se lena hai", t.docs_to_take) +
@@ -1124,6 +1086,7 @@
       detail("Transfer done", t.done_date ? fmtDate(t.done_date) : "") +
       detail("Notes", t.notes) + "</div>" +
       '<div class="actions">' + waBtn(t.customer_phone) + callBtn(t.customer_phone) +
+      (t.customer_id ? linkedNoteBtn(t.customer_id) : "") +
       '<button class="btn btn-edit btn-small" type="button" data-transfer-edit="' + esc(t.id) + '">Edit</button>' +
       (t.status !== "done"
         ? '<button class="btn btn-approve btn-small" type="button" data-transfer-done="' + esc(t.id) + '">Mark Done</button>' : "") +
@@ -1133,7 +1096,7 @@
   }
 
   /* ---------------- insurance ----------------
-     One merged list: Customer Records insurance_expiry (auto, incl. dates
+     One merged list: Delivery Note insurance_expiry (auto, incl. dates
      saved via Delivery Note internal box) + standalone insurance records
      (people who did not buy a car from us). Deduped by phone + expiry. */
   function insuranceWaText(r) {
@@ -1154,7 +1117,7 @@
     });
     (state.insurance || []).forEach(function (r) {
       var key = digits(r.phone) + "|" + r.insurance_expiry;
-      if (digits(r.phone) && seen[key]) return; // same person+date already from Customer Records
+      if (digits(r.phone) && seen[key]) return; // same person+date already from Delivery Note
       rows.push({ source: "standalone", id: r.id, name: r.name, phone: r.phone || "",
         car: r.car_model || "", car_number: r.car_number || "",
         expiry: r.insurance_expiry, days: daysUntil(r.insurance_expiry), notes: r.notes || "" });
@@ -1168,11 +1131,11 @@
     var daysTxt = r.days === null ? "" : r.days < 0 ? "EXPIRED " + Math.abs(r.days) + " day(s) pehle"
       : r.days === 0 ? "AAJ expire" : r.days === 1 ? "KAL expire" : r.days + " days baki";
     var tag = r.source === "customer"
-      ? '<span class="tag">Delivery Note / Customer Records se auto</span>'
+      ? '<span class="tag">Delivery Note se auto</span>'
       : '<span class="tag">Insurance customer</span>';
     var actions = (r.phone ? waBtn(r.phone, "WhatsApp Reminder", insuranceWaText(r)) + callBtn(r.phone) : "") +
       (r.source === "customer"
-        ? '<button class="btn btn-edit btn-small" type="button" data-ins-customer-edit="' + esc(r.id) + '">Customer Records me Edit</button>'
+        ? linkedNoteBtn(r.id)
         : '<button class="btn btn-edit btn-small" type="button" data-ins-edit="' + esc(r.id) + '">Edit</button>' +
           '<button class="btn btn-delete btn-small" type="button" data-ins-delete="' + esc(r.id) +
           '" data-name="' + esc(r.name) + '">Delete</button>');
@@ -1194,7 +1157,7 @@
     });
     var soon = all.filter(function (r) { return r.days !== null && r.days >= 0 && r.days <= 30; }).length;
     var expired = all.filter(function (r) { return r.days !== null && r.days < 0; }).length;
-    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Delivery Note ke internal box me jo insurance expiry save ki, wo Customer Records se hote hue yahan automatic dikhti hai. Jo customer humse car nahi liya, usko upar wale button se form kholkar add karo.");
+    var html = head("Insurance", "Saari insurance expiry dates ek jagah. Delivery Note ke internal box me jo insurance expiry save ki, wo yahan automatic dikhti hai. Jo customer humse car nahi liya, usko upar wale button se form kholkar add karo.");
     html += formToggleRow(formToggleBtn("insurance", "➕ Add Insurance Customer — Form kholo", state.insEditingId));
     html += '<form id="insurance-form" class="card' + (formOpen("insurance", state.insEditingId) ? "" : " hidden") + '"><h2 class="group" style="margin-top:0">' +
       (state.insEditingId ? "Edit Insurance Record" : "➕ Add Insurance Customer (car humse nahi li)") +
@@ -1219,7 +1182,7 @@
     html += '<input class="search" id="ins-search" type="search" placeholder="Search name, number, car, car number..." value="' + esc(state.insSearch) + '">';
     html += '<h2 class="group">Insurance Expiry — sabse pehle expire hone wali upar (' + list.length + ")</h2>";
     html += list.length ? list.map(insuranceCard).join("")
-      : '<p class="msg">Abhi koi insurance record nahi. Customer Records ya Delivery Note me insurance expiry date bharne se yahan automatic aa jayega, ya upar ➕ button dabakar form kholo aur alag insurance customer add karo.</p>';
+      : '<p class="msg">Abhi koi insurance record nahi. Delivery Note me insurance expiry date bharne se yahan automatic aa jayega, ya upar ➕ button dabakar form kholo aur alag insurance customer add karo.</p>';
     return html;
   }
   function bindInsurance() {
@@ -1268,7 +1231,7 @@
 
 
   /* ---------------- birthdays ----------------
-     One merged list: Customer Records dob (auto, incl. DOB saved via
+     One merged list: Delivery Note dob (auto, incl. DOB saved via
      Delivery Note internal box) + standalone birthday records.
      Deduped by phone + dob. Sorted by next birthday. */
   function birthdayWaText(r) {
@@ -1301,11 +1264,11 @@
     var daysTxt = r.days === null ? "" : r.days === 0 ? "AAJ BIRTHDAY 🎉"
       : r.days === 1 ? "KAL birthday" : r.days + " days baki";
     var tag = r.source === "customer"
-      ? '<span class="tag">Delivery Note / Customer Records se auto</span>'
+      ? '<span class="tag">Delivery Note se auto</span>'
       : '<span class="tag">Birthday record</span>';
     var actions = (r.phone ? waBtn(r.phone, "WhatsApp Wish", birthdayWaText(r)) + callBtn(r.phone) : "") +
       (r.source === "customer"
-        ? '<button class="btn btn-edit btn-small" type="button" data-bday-customer-edit="' + esc(r.id) + '">Customer Records me Edit</button>'
+        ? linkedNoteBtn(r.id)
         : '<button class="btn btn-edit btn-small" type="button" data-bday-edit="' + esc(r.id) + '">Edit</button>' +
           '<button class="btn btn-delete btn-small" type="button" data-bday-delete="' + esc(r.id) +
           '" data-name="' + esc(r.name) + '">Delete</button>');
@@ -1514,7 +1477,6 @@
       state.section === "sellers" ? renderSellers() :
       state.section === "inventory" ? renderInventory() :
       state.section === "transfers" ? renderTransfers() :
-      state.section === "customers" ? renderCustomers() :
       state.section === "insurance" ? renderInsurance() :
       state.section === "birthdays" ? renderBirthdays() :
       state.section === "delivery" ? renderDelivery() :
@@ -1643,41 +1605,49 @@
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var html = '<h2 class="group">🗂 Saved Delivery Notes (' + list.length + ')</h2>' +
-      '<p class="hint">Har note yahan save hota hai. Line par tap karo — poori note ki photo aur bhara hua form khul jayega. ' +
-      'WhatsApp button se buyer ko message jayega; photo bhejne ke liye Share button dabakar WhatsApp choose karo ' +
-      '(browser WhatsApp link me photo attach nahi kar sakta).</p>' +
+      '<p class="hint">Chhoti si line par tap karo — poora delivery note form (read-only) aur note ki photo khul jayegi. ' +
+      'Edit dabane par hi form editable hoga. WhatsApp photo ke liye Share button dabakar WhatsApp choose karo.</p>' +
       '<input class="search" id="dn-search" type="search" placeholder="Search buyer, car, number..." value="' + esc(state.dnSearch) + '">';
-    if (!list.length) return html + '<p class="msg">Abhi koi delivery note save nahi hai. Upar button dabakar form kholo, bhar kar Save + Generate ya Generate Only dabao — note yahan save ho jayega.</p>';
+    if (!list.length) return html + '<p class="msg">Abhi koi delivery note save nahi hai. Upar button dabakar form kholo, bhar kar Save + Generate dabao — note yahan save ho jayega aur Insurance / Birthdays / Transfer me automatic chala jayega.</p>';
     return html + list.map(function (n) {
       var d = n.data || {};
       var car = [d.year, d.model, d.variant].filter(Boolean).join(" ");
       var open = state.dnExpandedId === n.id;
       var line = '<button class="dn-line" type="button" data-dn-toggle="' + esc(n.id) + '">' +
-        '<b>' + esc(n.buyer_name || "Buyer") + '</b> — ' + esc(car || "Car") +
-        '<div class="sub">' + esc([n.car_number, n.delivery_date ? fmtDate(n.delivery_date) : "",
-          d.price ? "₹" + Number(String(d.price).replace(/[₹,\s]/g, "")).toLocaleString("en-IN") : ""]
-          .filter(Boolean).join(" • ")) + (open ? "  ▲" : "  ▼ tap karke kholo") + '</div></button>';
+        '<span class="dn-line-main"><b>' + esc(n.buyer_name || "Buyer") + '</b> — ' + esc(car || "Car") +
+        ' <span class="sub">' + esc([n.car_number, n.delivery_date ? fmtDate(n.delivery_date) : ""]
+          .filter(Boolean).join(" • ")) + '</span></span>' +
+        '<span class="dn-chev">' + (open ? "▲" : "▼") + '</span></button>';
       if (!open) return line;
       var aad = digits(d.buyer_aadhaar);
-      var details =
-        detail("Registration Number", d.reg) + detail("Year", d.year) +
-        detail("Make & Model", d.model) + detail("Variant", d.variant) +
-        detail("Kilometer (KM)", d.km) + detail("Color", d.color) +
-        detail("Fuel Type", d.fuel) + detail("Transmission", d.transmission) +
-        detail("Chassis Number", d.chassis) + detail("Engine Number", d.engine) +
-        detail("Fine / Challan Pending", d.fine + (d.fine === "Yes" && d.fine_amount ? " — ₹" + d.fine_amount : "")) +
-        detail("Buyer Name", d.buyer_name) + detail("Buyer Address", d.buyer_address) +
-        detail("Buyer Mobile", d.buyer_mobile) +
-        detail("Buyer Aadhaar", aad ? "•••• •••• " + aad.slice(-4) + " (poora note ki photo / Edit me hai)" : "") +
-        detail("Seller Name", d.seller_name) + detail("Seller Address", d.seller_address) +
-        detail("Seller Mobile", d.seller_mobile) +
-        detail("Delivery Date", fmtDate(d.delivery_date)) + detail("Delivery Time", dnFmtTime(d.delivery_time)) +
-        detail("Car Sold At Price", dnMoney(d.price)) + detail("Token Amount", dnMoney(d.token)) +
-        detail("Balance Amount", dnMoney(d.balance)) + detail("Buying Date", fmtDate(d.buying_date || d.delivery_date));
+      var linked = n.customer_id ? state.customers.filter(function (x) { return x.id === n.customer_id; })[0] : null;
+      function ro(label, value) {
+        return '<div class="ro-field"><span>' + esc(label) + '</span><b>' + esc(value || "—") + '</b></div>';
+      }
+      var readonly =
+        ro("Registration Number", d.reg) + ro("Year", d.year) +
+        ro("Make & Model", d.model) + ro("Variant", d.variant) +
+        ro("Kilometer (KM)", d.km) + ro("Color", d.color) +
+        ro("Fuel Type", d.fuel) + ro("Transmission", d.transmission) +
+        ro("Chassis Number", d.chassis) + ro("Engine Number", d.engine) +
+        ro("Fine / Challan Pending", d.fine + (d.fine === "Yes" && d.fine_amount ? " — ₹" + d.fine_amount : "")) +
+        ro("Buyer Name", d.buyer_name) + ro("Buyer Mobile", d.buyer_mobile) +
+        ro("Buyer Address", d.buyer_address) +
+        ro("Buyer Aadhaar", aad ? "•••• •••• " + aad.slice(-4) : "") +
+        ro("Seller Name", d.seller_name) + ro("Seller Mobile", d.seller_mobile) +
+        ro("Seller Address", d.seller_address) +
+        ro("Delivery Date", fmtDate(d.delivery_date)) + ro("Delivery Time", dnFmtTime(d.delivery_time)) +
+        ro("Car Sold At Price", dnMoney(d.price)) + ro("Token Amount", dnMoney(d.token)) +
+        ro("Balance Amount", dnMoney(d.balance)) + ro("Buying Date", fmtDate(d.buying_date || d.delivery_date)) +
+        (linked ? ro("🎂 Date of Birth (internal)", linked.dob ? fmtDate(linked.dob) : "") +
+          ro("🛡 Insurance Expiry (internal)", linked.insurance_expiry ? fmtDate(linked.insurance_expiry) : "") +
+          ro("📄 Transfer (internal)", linked.transfer_done ? "DONE ✅" : "PENDING 🔴") : "");
       var wa = dnWaLink(d);
       return line + '<article class="card dn-expanded" id="dn-expanded-' + esc(n.id) + '">' +
         '<img class="dn-preview" data-dn-img="' + esc(n.id) + '" alt="Saved delivery note image">' +
-        '<div class="details">' + details + '</div>' +
+        '<h2 class="group" style="margin:14px 0 4px">📋 Delivery Note Form (read-only)</h2>' +
+        '<p class="hint">Ye bhara hua form hai — yahan edit nahi hoga. Badalna ho to ✏️ Edit dabao.</p>' +
+        '<div class="dn-readonly">' + readonly + '</div>' +
         '<div class="actions">' +
         '<button class="btn btn-call btn-small" type="button" data-dn-view="' + esc(n.id) + '">👁 View</button>' +
         '<button class="btn btn-edit btn-small" type="button" data-dn-edit="' + esc(n.id) + '">✏️ Edit</button>' +
@@ -1694,9 +1664,11 @@
     var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     var time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     var editing = state.dnEditingId ? state.deliveryNotes.filter(function (n) { return n.id === state.dnEditingId; })[0] : null;
-    var html = head("Delivery Note", "Upar button dabakar form kholo, bharo, note ki photo (PNG) banao aur customer ko share karo. Har note neeche Saved Delivery Notes me save hota hai. DOB / insurance expiry sirf Customer Records ke liye hai — note par nahi jayega.");
-    html += formToggleRow(formToggleBtn("delivery", "🧾 Naya Delivery Note — Form kholo", state.dnEditingId));
-    if (editing) html += '<p class="msg"><b>✏️ Edit mode:</b> ' + esc(editing.buyer_name) + ' ka saved note edit kar rahe ho. Save karne par wahi note (aur customer record) update hoga, naya nahi banega.</p>';
+    var html = head("Delivery Note", "Upar button dabakar form kholo, bharo, note ki photo (PNG) banao aur customer ko share karo. Har note neeche Saved Delivery Notes me save hota hai. DOB / insurance expiry / transfer note par nahi jayega — wo seedha Insurance, Birthdays aur Transfer tab me automatic jayega.");
+    html += formToggleRow(formToggleBtn("delivery", "🧾 Naya Delivery Note — Form kholo", state.dnEditingId),
+      formToggleBtn("import", "📥 Import Customers", state.importRows));
+    html += importCard();
+    if (editing) html += '<p class="msg"><b>✏️ Edit mode:</b> ' + esc(editing.buyer_name) + ' ka saved note edit kar rahe ho. Save karne par wahi note update hoga aur Insurance / Birthdays / Transfer bhi automatic update ho jayenge, naya nahi banega.</p>';
     html += '<form id="dn-form" class="card' + (formOpen("delivery", state.dnEditingId) ? "" : " hidden") + '" autocomplete="off">' +
       '<h2 class="group" style="margin-top:0">🚗 Vehicle Details</h2><div class="crm-grid">' +
       dnField("Registration Number", "reg", 'placeholder="MH01AB1234" style="text-transform:uppercase"') +
@@ -2045,9 +2017,9 @@
         return n.id === state.dnEditingId; })[0] : null;
       saveNoteRecord(c, editingNote ? editingNote.customer_id : null).then(function (noteId) {
         return finishWithPreview(c, noteId,
-          "✅ Note ban gaya aur Saved Delivery Notes me save ho gaya (Customer Records me save nahi kiya). Download ya Share kar lo.");
+          "✅ Note ban gaya aur Saved Delivery Notes me save ho gaya. Download ya Share kar lo.");
       }).catch(function (err2) {
-        btn.disabled = false; btn.textContent = "Generate Only (customer save nahi, note save hoga)";
+        btn.disabled = false; btn.textContent = "Generate Only (sirf note, Insurance/Birthday/Transfer me nahi jayega)";
         if (err2.status === 401) { logout("Session expired. Please login again."); return; }
         generate(c);
         msg.textContent = "⚠️ Note ban gaya lekin save nahi hua: " + err2.message;
@@ -2064,8 +2036,7 @@
         return saveNoteRecord(c, res.id).then(function (noteId) { return { res: res, noteId: noteId }; });
       }).then(function (out) {
         return finishWithPreview(c, out.noteId,
-          "✅ Customer Records me " + (out.res.how === "updated" ? "update" : "save") +
-          " ho gaya (DOB/insurance/transfer ke saath), note Saved Delivery Notes me save ho gaya aur photo ban gayi. Download ya Share kar lo.");
+          "✅ Delivery Note save ho gaya — DOB Birthdays me, insurance Insurance tab me aur transfer Transfer tab me automatic chala gaya. Photo ban gayi, Download ya Share kar lo.");
       }).catch(function (err2) {
         btn.disabled = false;
         btn.textContent = state.dnEditingId ? "💾 Save Changes + Generate Note" : "💾 Save + Generate Note";
@@ -2157,76 +2128,8 @@
     bindChangePassword();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
-    bindSearch("crm-search", "crmSearch");
     bindSearch("dn-search", "dnSearch");
-    var form = document.getElementById("crm-form");
-    if (form) {
-      form.addEventListener("submit", saveCustomer);
-      var cancel = document.getElementById("crm-cancel");
-      if (cancel) cancel.addEventListener("click", function () { state.editingId = null; state.openForms.customers = false; render(); });
-      var tsw = document.getElementById("crm-transfer-switch");
-      if (tsw) tsw.addEventListener("change", syncCrmTransferBadge);
-      if (state.editingId) fillCrmForm(form);
-      syncCrmTransferBadge();
-    }
     syncDateSelects(main); // edit fills set hidden values; reflect in dropdowns
-  }
-  function syncCrmTransferBadge() {
-    var sw = document.getElementById("crm-transfer-switch");
-    var badge = document.getElementById("crm-transfer-badge");
-    var row = document.getElementById("crm-transfer-row");
-    if (!sw || !badge || !row) return;
-    var done = !!sw.checked;
-    badge.textContent = done ? "TRANSFER DONE" : "TRANSFER PENDING";
-    badge.className = "tag " + (done ? "tag-transfer-done" : "tag-transfer-pending");
-    badge.style.marginLeft = "auto";
-    row.classList.toggle("transfer-done", done);
-    row.classList.toggle("transfer-pending", !done);
-  }
-  function fillCrmForm(form) {
-    var c = state.customers.filter(function (x) { return x.id === state.editingId; })[0];
-    if (!c) { state.editingId = null; return; }
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes"]
-      .forEach(function (k) { if (form.elements[k]) form.elements[k].value = c[k] || ""; });
-    if (form.elements.transfer_done) form.elements.transfer_done.checked = !!c.transfer_done;
-    document.getElementById("crm-save").textContent = "Save Changes";
-    document.getElementById("crm-cancel").classList.remove("hidden");
-    form.scrollIntoView({ behavior: "smooth" });
-  }
-  function saveCustomer(e) {
-    e.preventDefault();
-    var form = e.target, data = {};
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes"]
-      .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
-    data.transfer_done = !!(form.elements.transfer_done && form.elements.transfer_done.checked);
-    var crmMsg = document.getElementById("crm-msg");
-    var dateErr = validateDateSelects(form);
-    if (dateErr) { crmMsg.textContent = dateErr; crmMsg.className = "msg error"; return; }
-    var priceRaw = String(data.sold_price || "").replace(/[₹,\s]/g, "");
-    if (priceRaw && !/^\d+(\.\d+)?$/.test(priceRaw)) {
-      crmMsg.textContent = "Price sirf number me daalo (e.g. 613000), ya blank chhod do.";
-      crmMsg.className = "msg error"; return;
-    }
-    data.sold_price = priceRaw;
-    var aadhaarDigits = data.aadhaar.replace(/\D/g, "");
-    if (aadhaarDigits && aadhaarDigits.length !== 12) {
-      crmMsg.textContent = "Aadhaar 12 digits ka hona chahiye, ya blank chhod do.";
-      crmMsg.className = "msg error"; return;
-    }
-    var btn = document.getElementById("crm-save");
-    btn.disabled = true; btn.textContent = "Saving…";
-    api(state.editingId ? "/api/customers?id=" + encodeURIComponent(state.editingId) : "/api/customers", {
-      method: state.editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
-    }).then(function () {
-      state.editingId = null; state.openForms.customers = false;
-      return loadAll();
-    }).then(render).catch(function (err) {
-      if (err.status === 401) { logout("Session expired. Please login again."); return; }
-      btn.disabled = false; btn.textContent = state.editingId ? "Save Changes" : "Add Customer";
-      crmMsg.textContent = err.message; crmMsg.className = "msg error";
-    });
   }
   function reloadOrLogout(err) {
     if (err && err.status === 401) { logout("Session expired. Please login again."); return; }
@@ -2234,23 +2137,6 @@
       if (e.status === 401) logout("Session expired. Please login again.");
     });
   }
-
-  main.addEventListener("change", function (e) {
-    var sw = e.target.closest("[data-crm-transfer]");
-    if (!sw) return;
-    var cid = Number(sw.getAttribute("data-crm-transfer"));
-    var cust = state.customers.filter(function (x) { return x.id === cid; })[0];
-    if (!cust) return;
-    var data = {};
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes"]
-      .forEach(function (k) { data[k] = cust[k] || ""; });
-    data.transfer_done = sw.checked;
-    sw.disabled = true;
-    api("/api/customers?id=" + encodeURIComponent(cid), {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
-    }).then(loadAll).then(render).catch(reloadOrLogout);
-  });
 
   main.addEventListener("click", function (e) {
     var profileRefresh = e.target.closest("[data-profile-refresh]");
@@ -2267,7 +2153,7 @@
     var formToggle = e.target.closest("[data-form-toggle]");
     if (formToggle) {
       var fkey = formToggle.getAttribute("data-form-toggle");
-      var editingMap = { customers: "editingId", inventory: "invEditingId",
+      var editingMap = { inventory: "invEditingId",
         transfers: "transferEditingId", insurance: "insEditingId",
         birthdays: "bdayEditingId", delivery: "dnEditingId" };
       var isOpen = formOpen(fkey, editingMap[fkey] ? state[editingMap[fkey]]
@@ -2281,7 +2167,7 @@
       } else {
         state.openForms[fkey] = true;
         render();
-        var formIds = { customers: "crm-form", inventory: "inv-form",
+        var formIds = { inventory: "inv-form",
           transfers: "transfer-form", insurance: "insurance-form",
           birthdays: "birthday-form", delivery: "dn-form" };
         var fel = formIds[fkey] ? document.getElementById(formIds[fkey]) : null;
@@ -2296,6 +2182,16 @@
     var goto = e.target.closest("[data-goto]");
     if (goto) { state.section = goto.getAttribute("data-goto"); render(); window.scrollTo(0, 0); return; }
 
+    var linkedNote = e.target.closest("[data-linked-note]");
+    if (linkedNote) {
+      state.dnExpandedId = Number(linkedNote.getAttribute("data-linked-note"));
+      state.dnEditingId = null; state.openForms.delivery = false;
+      state.section = "delivery"; render();
+      var lcard = document.getElementById("dn-expanded-" + state.dnExpandedId);
+      if (lcard) lcard.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.scrollTo(0, 0);
+      return;
+    }
     var dnToggle = e.target.closest("[data-dn-toggle]");
     if (dnToggle) {
       var tid = Number(dnToggle.getAttribute("data-dn-toggle"));
@@ -2323,7 +2219,7 @@
     var dnDel = e.target.closest("[data-dn-delete]");
     if (dnDel) {
       if (!window.confirm("Delete " + (dnDel.getAttribute("data-name") || "this buyer") +
-        " ka saved delivery note permanently? Customer record delete nahi hoga.")) return;
+        " ka saved delivery note permanently?")) return;
       dnDel.disabled = true;
       api("/api/delivery-notes?id=" + encodeURIComponent(dnDel.getAttribute("data-dn-delete")), { method: "DELETE" })
         .then(function () {
@@ -2364,12 +2260,6 @@
       state.openForms.birthdays = true;
       state.section = "birthdays"; render(); window.scrollTo(0, 0); return;
     }
-    var bdayCustEdit = e.target.closest("[data-bday-customer-edit]");
-    if (bdayCustEdit) {
-      state.editingId = Number(bdayCustEdit.getAttribute("data-bday-customer-edit"));
-      state.openForms.customers = true;
-      state.section = "customers"; render(); window.scrollTo(0, 0); return;
-    }
     var bdayDel = e.target.closest("[data-bday-delete]");
     if (bdayDel) {
       if (!window.confirm("Delete " + (bdayDel.getAttribute("data-name") || "this customer") +
@@ -2391,12 +2281,6 @@
       state.openForms.insurance = true;
       state.section = "insurance"; render(); window.scrollTo(0, 0); return;
     }
-    var insCustEdit = e.target.closest("[data-ins-customer-edit]");
-    if (insCustEdit) {
-      state.editingId = Number(insCustEdit.getAttribute("data-ins-customer-edit"));
-      state.openForms.customers = true;
-      state.section = "customers"; render(); window.scrollTo(0, 0); return;
-    }
     var insDel = e.target.closest("[data-ins-delete]");
     if (insDel) {
       if (!window.confirm("Delete " + (insDel.getAttribute("data-name") || "this customer") +
@@ -2410,29 +2294,6 @@
       return;
     }
 
-    var reveal = e.target.closest("[data-reveal]");
-    if (reveal) {
-      var rid = Number(reveal.getAttribute("data-reveal"));
-      var rc = state.customers.filter(function (x) { return x.id === rid; })[0];
-      var span = main.querySelector('[data-aadhaar="' + rid + '"]');
-      if (rc && span) {
-        var showing = reveal.textContent === "Hide";
-        span.textContent = showing ? maskAadhaar(rc.aadhaar)
-          : rc.aadhaar.replace(/(\d{4})(\d{4})(\d{4})/, "$1 $2 $3");
-        reveal.textContent = showing ? "Show" : "Hide";
-      }
-      return;
-    }
-    var edit = e.target.closest("[data-crm-edit]");
-    if (edit) { state.editingId = Number(edit.getAttribute("data-crm-edit")); state.openForms.customers = true; render(); return; }
-    var crmDel = e.target.closest("[data-crm-delete]");
-    if (crmDel) {
-      if (!window.confirm("Delete " + (crmDel.getAttribute("data-name") || "this customer") + "'s record permanently?")) return;
-      crmDel.disabled = true;
-      api("/api/customers?id=" + encodeURIComponent(crmDel.getAttribute("data-crm-delete")), { method: "DELETE" })
-        .then(function () { state.editingId = null; return loadAll(); }).then(render).catch(reloadOrLogout);
-      return;
-    }
     var invStatus = e.target.closest("[data-inv-status]");
     if (invStatus) {
       var st = invStatus.getAttribute("data-inv-status");
