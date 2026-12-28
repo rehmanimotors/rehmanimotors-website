@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v21-20261228">
+<meta name="rm-admin-version" content="admin-v22-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -1754,7 +1754,7 @@
       sellerMobile: d.seller_mobile || "",
       date: dnFmtDate(d.delivery_date), time: dnFmtTime(d.delivery_time),
       price: dnMoney(d.price), token: dnMoney(d.token), balance: dnMoney(d.balance),
-      buyingDate: dnFmtDate(d.buying_date || d.delivery_date)
+      buyingDate: dnFmtDate(d.buying_date || d.delivery_date), notes: d.notes || ""
     };
   }
   function dnWaLink(d) {
@@ -1810,7 +1810,7 @@
         ro("Delivery Date", fmtDate(d.delivery_date)) + ro("Delivery Time", dnFmtTime(d.delivery_time)) +
         ro("Car Sold At Price", dnMoney(d.price)) + ro("Token Amount", dnMoney(d.token)) +
         ro("Balance Amount", dnMoney(d.balance)) + ro("Buying Date", fmtDate(d.buying_date || d.delivery_date)) +
-        (d.notes ? '<div class="ro-field" style="grid-column:1/-1"><span>📝 Notes (internal — note par nahi gaya)</span><b>' + esc(d.notes).replace(/\n/g, "<br>") + '</b></div>' : "") +
+        (d.notes ? '<div class="ro-field" style="grid-column:1/-1"><span>📝 Notes (note par gaya — customer ko dikhega)</span><b>' + esc(d.notes).replace(/\n/g, "<br>") + '</b></div>' : "") +
         (linked ? ro("🎂 Date of Birth (internal)", linked.dob ? fmtDate(linked.dob) : "") +
           ro("🛡 Insurance Expiry (internal)", linked.insurance_expiry ? fmtDate(linked.insurance_expiry) : "") +
           ro("📄 Transfer (internal)", linked.transfer_done ? "DONE ✅" : "PENDING 🔴") : "");
@@ -1836,7 +1836,7 @@
     var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     var time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     var editing = state.dnEditingId ? state.deliveryNotes.filter(function (n) { return n.id === state.dnEditingId; })[0] : null;
-    var html = head("Delivery Note", "Upar button dabakar form kholo, bharo, note ki photo (PNG) banao aur customer ko share karo. Har note neeche Saved Delivery Notes me save hota hai. DOB / insurance expiry / transfer note par nahi jayega — wo seedha Insurance, Birthdays aur Transfer tab me automatic jayega.");
+    var html = head("Delivery Note", "Upar button dabakar form kholo, bharo, note ki photo (PNG) banao aur customer ko share karo. Har note neeche Saved Delivery Notes me save hota hai. Notes note par dikhega (customer ko bhi). DOB / insurance expiry / transfer note par nahi jayega — wo seedha Insurance, Birthdays aur Transfer tab me automatic jayega.");
     html += formToggleRow(formToggleBtn("delivery", "🧾 Naya Delivery Note — Form kholo", state.dnEditingId),
       formToggleBtn("import", "📥 Import Customers", state.importRows));
     html += importCard();
@@ -1877,8 +1877,8 @@
       dnField("Insurance Expiry Date (🛡 Insurance tab me automatic jayegi)", "internal_insurance", 'type="date"') +
       '<div class="switch-row"><span class="switch"><input type="checkbox" name="internal_transfer"><span class="track"></span></span>' +
       '<span><span class="switch-lbl">Transfer ho gaya?</span><br><span class="switch-sub">ON = done, OFF = pending</span></span></div>' +
-      '<label style="grid-column:1/-1">📝 Notes (sirf apne liye — note par NAHI jayega)<textarea name="internal_notes" rows="3" placeholder="Kuch bhi likho jo yaad rakhna hai..."></textarea></label>' +
       '</div></div>' +
+      '<div class="crm-grid" style="margin-top:10px"><label style="grid-column:1/-1">📝 Notes (note par dikhega — customer ko bhi dikhega)<textarea name="internal_notes" rows="3" placeholder="Jo notes likhoge wo delivery note par customer ko dikhega..."></textarea></label></div>' +
       '<p class="msg" id="dn-msg"></p>' +
       '<div class="actions">' +
       '<button class="btn btn-wa" type="submit" id="dn-save-generate">' + (editing ? "💾 Save Changes + Generate Note" : "💾 Save + Generate Note") + '</button>' +
@@ -1913,25 +1913,36 @@
     h = h % 12 || 12;
     return h + ":" + p[1] + " " + ap;
   }
-  /* dn-note-canvas-start: ONLY note fields are passed in here.
-     Private customer fields are never part of this object. */
+  /* dn-note-canvas-start: note fields + customer-visible notes only.
+     DOB / insurance / transfer are never part of this object. */
   function drawDeliveryNote(d) {
-    var W = 1240, H = 1754;
-    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var W = 1240;
+    // Draw on a tall canvas first, then crop to the real content height,
+    // so declaration/notes can never overlap the sections below.
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = 3200;
     var x = cv.getContext("2d");
     var NAVY = "#1c2b4a", INK = "#17203a", GREY = "#5a6378", LINE = "#9aa5bd", BG = "#eef1f7";
-    x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
-    x.strokeStyle = NAVY; x.lineWidth = 5; x.strokeRect(28, 28, W - 56, H - 56);
-    x.lineWidth = 1.5; x.strokeRect(42, 42, W - 84, H - 84);
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, 3200);
     var L = 78, R = W - 78, CW = R - L, y = 66;
     function wrap(text, maxW, font) {
       x.font = font;
-      var words = String(text || "").split(/\s+/).filter(Boolean), lines = [], cur = "";
-      words.forEach(function (w) {
-        var t = cur ? cur + " " + w : w;
-        if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+      var lines = [];
+      String(text || "").split(/\n/).forEach(function (para) {
+        var words = para.split(/\s+/).filter(Boolean), cur = "";
+        if (!words.length) { lines.push(""); return; }
+        words.forEach(function (w) {
+          // Break very long single words so they stay inside the box.
+          while (x.measureText(w).width > maxW && w.length > 1) {
+            var cut = w.length - 1;
+            while (cut > 1 && x.measureText(w.slice(0, cut)).width > maxW) cut--;
+            if (cur) { lines.push(cur); cur = ""; }
+            lines.push(w.slice(0, cut)); w = w.slice(cut);
+          }
+          var t = cur ? cur + " " + w : w;
+          if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+        });
+        if (cur) lines.push(cur);
       });
-      if (cur) lines.push(cur);
       return lines.length ? lines : [""];
     }
     function center(text, yy, font, color) {
@@ -1956,25 +1967,38 @@
       x.fillText(text, L + 18, y + 29);
       y += 42;
     }
-    function cell(cx, cy, w, h, label, value) {
-      x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(cx, cy, w, h);
-      x.fillStyle = BG; x.fillRect(cx, cy, Math.min(250, w * 0.42), h);
-      x.strokeRect(cx, cy, Math.min(250, w * 0.42), h);
-      x.fillStyle = NAVY; x.font = "800 19px Arial, sans-serif";
-      wrap(label, Math.min(250, w * 0.42) - 24, x.font).slice(0, 2).forEach(function (ln, i) {
-        x.fillText(ln, cx + 14, cy + 30 + i * 23);
-      });
-      x.fillStyle = INK; x.font = "600 23px Arial, sans-serif";
-      var vx = cx + Math.min(250, w * 0.42) + 16;
-      wrap(value || "—", w - Math.min(250, w * 0.42) - 30, x.font).slice(0, 3).forEach(function (ln, i) {
-        x.fillText(ln, vx, cy + 30 + i * 26);
-      });
+    var LABEL_FONT = "800 19px Arial, sans-serif", VALUE_FONT = "600 23px Arial, sans-serif";
+    function cellLines(w, label, value) {
+      var lw = Math.min(250, w * 0.42);
+      return { lw: lw,
+        label: wrap(label, lw - 24, LABEL_FONT),
+        value: wrap(value || "—", w - lw - 30, VALUE_FONT) };
     }
-    function row2(h, l1, v1, l2, v2) {
-      var w1 = CW * 0.58, w2 = CW - w1;
+    function cellHeight(w, label, value, minH) {
+      var c = cellLines(w, label, value);
+      return Math.max(minH || 46, c.label.length * 23 + 18, c.value.length * 26 + 18);
+    }
+    function cell(cx, cy, w, h, label, value) {
+      var c = cellLines(w, label, value);
+      x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(cx, cy, w, h);
+      x.fillStyle = BG; x.fillRect(cx, cy, c.lw, h);
+      x.strokeRect(cx, cy, c.lw, h);
+      x.fillStyle = NAVY; x.font = LABEL_FONT;
+      var ly = cy + (h - c.label.length * 23) / 2 + 17;
+      c.label.forEach(function (ln, i) { x.fillText(ln, cx + 14, ly + i * 23); });
+      x.fillStyle = INK; x.font = VALUE_FONT;
+      var vy = cy + (h - c.value.length * 26) / 2 + 19;
+      c.value.forEach(function (ln, i) { x.fillText(ln, cx + c.lw + 16, vy + i * 26); });
+    }
+    function row2(minH, l1, v1, l2, v2, frac) {
+      var w1 = CW * (frac || 0.58), w2 = CW - w1;
+      var h = Math.max(cellHeight(w1, l1, v1, minH), cellHeight(w2, l2, v2, minH));
       cell(L, y, w1, h, l1, v1); cell(L + w1, y, w2, h, l2, v2); y += h;
     }
-    function row1(h, l1, v1) { cell(L, y, CW, h, l1, v1); y += h; }
+    function row1(minH, l1, v1) {
+      var h = cellHeight(CW, l1, v1, minH);
+      cell(L, y, CW, h, l1, v1); y += h;
+    }
     // Vehicle
     sectionBar("VEHICLE DETAILS");
     row2(46, "REGISTRATION NUMBER", d.reg, "YEAR", d.year);
@@ -1983,7 +2007,7 @@
     row2(46, "FUEL TYPE", d.fuel, "TRANSMISSION", d.transmission);
     row1(46, "CHASSIS NUMBER", d.chassis);
     row1(46, "ENGINE NUMBER", d.engine);
-    row2(46, "FINE / CHALLAN PENDING?", d.fine, "IF YES, AMOUNT", d.fineAmount);
+    row2(52, "FINE / CHALLAN PENDING?", d.fine, "IF YES, AMOUNT", d.fineAmount, 0.54);
     y += 16;
     // Buyer / Seller
     var colW = CW / 2;
@@ -1992,16 +2016,20 @@
     x.fillText("BUYER DETAILS", L + 18, y + 29);
     x.fillText("SELLER DETAILS", L + colW + 18, y + 29);
     y += 42;
+    function partyLines(w, value) { return wrap(value || "—", w - 28, "600 24px Arial, sans-serif"); }
     function partyCell(cx, cy, w, h, label, value) {
       x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(cx, cy, w, h);
       x.fillStyle = NAVY; x.font = "800 18px Arial, sans-serif";
       x.fillText(label, cx + 14, cy + 27);
       x.fillStyle = INK; x.font = "600 24px Arial, sans-serif";
-      wrap(value || "—", w - 28, x.font).slice(0, 3).forEach(function (ln, i) {
+      partyLines(w, value).forEach(function (ln, i) {
         x.fillText(ln, cx + 14, cy + 58 + i * 28);
       });
     }
-    function partyRow(h, l1, v1, l2, v2) {
+    function partyRow(minH, l1, v1, l2, v2) {
+      var h = Math.max(minH,
+        58 + partyLines(colW, v1).length * 28 - 10,
+        58 + partyLines(colW, v2).length * 28 - 10);
       partyCell(L, y, colW, h, l1, v1); partyCell(L + colW, y, colW, h, l2, v2); y += h;
     }
     partyRow(72, "BUYER NAME", d.buyerName, "SELLER NAME", d.sellerName);
@@ -2016,20 +2044,34 @@
     row1(46, "TOKEN AMOUNT GIVEN", d.token);
     row1(46, "BALANCE AMOUNT", d.balance);
     row1(46, "BUYING DATE", d.buyingDate);
+    // Notes (customer-visible, only when written)
+    var notesText = String(d.notes || "").trim();
+    if (notesText) {
+      y += 16;
+      sectionBar("NOTES");
+      var noteLines = wrap(notesText, CW - 48, "400 23px Arial, sans-serif");
+      var noteH = noteLines.length * 31 + 30;
+      x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(L, y, CW, noteH);
+      x.fillStyle = INK; x.font = "400 23px Arial, sans-serif";
+      noteLines.forEach(function (ln, i) { x.fillText(ln, L + 24, y + 42 + i * 31); });
+      y += noteH;
+    }
     y += 18;
-    // Declaration
-    x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(L, y, CW, 172);
-    x.fillStyle = NAVY;
-    var dw = 300; x.fillRect(W / 2 - dw / 2, y - 18, dw, 38);
-    center("DECLARATION", y + 9, "800 23px Arial, sans-serif", "#ffffff");
+    // Declaration — box height from actual wrapped lines, no overflow.
     var decl = "It is hereby declared that the vehicle is sold in its current condition and as seen by the buyer. " +
       "From the date and time mentioned above, all the responsibility of the vehicle, including any accident, " +
       "damage, mechanical or electrical issues, traffic challans, legal matters, taxes, fines or any other " +
       "liabilities, shall be solely of the buyer. The seller shall not be held responsible for any such matters " +
       "after this date and time. This delivery note is proof of the transfer of vehicle possession and responsibility.";
+    var declLines = wrap(decl, CW - 48, "400 23px Arial, sans-serif");
+    var declH = 44 + declLines.length * 31 + 16;
+    x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(L, y, CW, declH);
+    x.fillStyle = NAVY;
+    var dw = 300; x.fillRect(W / 2 - dw / 2, y - 18, dw, 38);
+    center("DECLARATION", y + 9, "800 23px Arial, sans-serif", "#ffffff");
     x.fillStyle = INK; x.font = "400 23px Arial, sans-serif";
-    wrap(decl, CW - 48, x.font).forEach(function (ln, i) { x.fillText(ln, L + 24, y + 52 + i * 31); });
-    y += 172 + 16;
+    declLines.forEach(function (ln, i) { x.fillText(ln, L + 24, y + 56 + i * 31); });
+    y += declH + 16;
     // Signatures
     x.strokeStyle = LINE; x.strokeRect(L, y, colW, 96); x.strokeRect(L + colW, y, colW, 96);
     x.fillStyle = NAVY; x.font = "800 20px Arial, sans-serif";
@@ -2038,9 +2080,17 @@
     x.strokeStyle = GREY; x.lineWidth = 1;
     x.beginPath(); x.moveTo(L + 16, y + 74); x.lineTo(L + colW - 16, y + 74); x.stroke();
     x.beginPath(); x.moveTo(L + colW + 16, y + 74); x.lineTo(R - 16, y + 74); x.stroke();
-    y += 96 + 32;
+    y += 96 + 40;
     center("Thank you for choosing Rehmani Motors!", y, "italic 700 27px Georgia, serif", NAVY);
-    return cv;
+    // Crop to content and draw the page border around the final height.
+    var H = y + 52;
+    var out = document.createElement("canvas"); out.width = W; out.height = H;
+    var o = out.getContext("2d");
+    o.fillStyle = "#ffffff"; o.fillRect(0, 0, W, H);
+    o.drawImage(cv, 0, 0);
+    o.strokeStyle = NAVY; o.lineWidth = 5; o.strokeRect(28, 28, W - 56, H - 56);
+    o.lineWidth = 1.5; o.strokeRect(42, 42, W - 84, H - 84);
+    return out;
   }
   /* dn-note-canvas-end */
   function bindDelivery() {
@@ -2082,7 +2132,7 @@
         sellerName: val("seller_name"), sellerAddress: val("seller_address"), sellerMobile: val("seller_mobile"),
         date: dnFmtDate(val("delivery_date")), time: dnFmtTime(val("delivery_time")),
         price: dnMoney(val("price")), token: dnMoney(val("token")), balance: dnMoney(val("balance")),
-        buyingDate: dnFmtDate(val("buying_date") || val("delivery_date"))
+        buyingDate: dnFmtDate(val("buying_date") || val("delivery_date")), notes: val("internal_notes")
       };
       raw.notes = val("internal_notes");
       var internal = {
