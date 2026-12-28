@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v5-20261228">
+<meta name="rm-admin-version" content="admin-v6-20261228">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -601,6 +601,7 @@
       '<label>Car bought<input name="car_bought" placeholder="e.g. Honda City ZX 2018"></label>' +
       '<label>Purchase / delivery date<input name="purchase_date" type="date"></label>' +
       '<label>Insurance expiry date<input name="insurance_expiry" type="date"></label>' +
+      '<label>Price — car sold at (₹)<input name="sold_price" inputmode="numeric" placeholder="e.g. 613000"></label>' +
       '<label style="grid-column:1/-1">Notes<textarea name="notes" rows="2"></textarea></label>' +
       '<div class="switch-row" style="grid-column:1/-1"><span class="switch">' +
       '<input type="checkbox" name="transfer_done" id="crm-transfer-switch"><span class="track"></span></span>' +
@@ -616,6 +617,7 @@
       return '<article class="card"><div class="card-top"><span class="card-name">' + esc(c.name) +
         '</span><span class="card-time">' + esc(c.car_number || "") + '</span></div><div class="details">' +
         detail("Phone", c.phone) + detail("Car", c.car_bought) +
+        detail("Price (sold at)", c.sold_price ? "₹" + Number(c.sold_price).toLocaleString("en-IN") : "") +
         detail("Date of birth", c.dob ? fmtDate(c.dob) : "") +
         detail("Purchase / delivery", c.purchase_date ? fmtDate(c.purchase_date) : "") +
         detail("Insurance expiry", c.insurance_expiry ? fmtDate(c.insurance_expiry) : "") +
@@ -799,7 +801,6 @@
       var data = { photos: state.invPhotos };
       ["name","year","price","fuel","transmission","km","owner","location","service_history","description"]
         .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
-    data.transfer_done = !!(form.elements.transfer_done && form.elements.transfer_done.checked);
       var editing = state.invEditingId
         ? state.invCars.filter(function (x) { return x.dbId === state.invEditingId; })[0] : null;
       data.status = editing ? (editing.status || "available") : "available";
@@ -991,7 +992,7 @@
   function fillCrmForm(form) {
     var c = state.customers.filter(function (x) { return x.id === state.editingId; })[0];
     if (!c) { state.editingId = null; return; }
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"]
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes"]
       .forEach(function (k) { if (form.elements[k]) form.elements[k].value = c[k] || ""; });
     if (form.elements.transfer_done) form.elements.transfer_done.checked = !!c.transfer_done;
     document.getElementById("crm-save").textContent = "Save Changes";
@@ -1001,9 +1002,16 @@
   function saveCustomer(e) {
     e.preventDefault();
     var form = e.target, data = {};
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"]
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes"]
       .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
+    data.transfer_done = !!(form.elements.transfer_done && form.elements.transfer_done.checked);
     var crmMsg = document.getElementById("crm-msg");
+    var priceRaw = String(data.sold_price || "").replace(/[₹,\s]/g, "");
+    if (priceRaw && !/^\d+(\.\d+)?$/.test(priceRaw)) {
+      crmMsg.textContent = "Price sirf number me daalo (e.g. 613000), ya blank chhod do.";
+      crmMsg.className = "msg error"; return;
+    }
+    data.sold_price = priceRaw;
     var aadhaarDigits = data.aadhaar.replace(/\D/g, "");
     if (aadhaarDigits && aadhaarDigits.length !== 12) {
       crmMsg.textContent = "Aadhaar 12 digits ka hona chahiye, ya blank chhod do.";
@@ -1038,7 +1046,7 @@
     var cust = state.customers.filter(function (x) { return x.id === cid; })[0];
     if (!cust) return;
     var data = {};
-    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes"]
+    ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes"]
       .forEach(function (k) { data[k] = cust[k] || ""; });
     data.transfer_done = sw.checked;
     sw.disabled = true;

@@ -2,7 +2,7 @@
 // Admin only: every method requires x-admin-key matching env.ADMIN_KEY
 // (same check as /api/leads). Never public. Stores customer name, phone,
 // car registration number, Aadhaar number, date of birth, car bought,
-// purchase/delivery date, insurance expiry date, notes in D1.
+// purchase/delivery date, sold price, insurance expiry date, notes in D1.
 // Aadhaar values are never logged.
 
 function json(body, status = 200) {
@@ -44,6 +44,7 @@ async function ensureTable(db) {
       car_bought TEXT NOT NULL DEFAULT '',
       purchase_date TEXT NOT NULL DEFAULT '',
       insurance_expiry TEXT NOT NULL DEFAULT '',
+      sold_price INTEGER NOT NULL DEFAULT 0,
       notes TEXT NOT NULL DEFAULT '',
       transfer_done INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -63,6 +64,8 @@ async function ensureTable(db) {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_customers_insurance ON customers (insurance_expiry)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_transfers_status ON transfers (status)`),
   ]);
+  await ensureColumn(db, "customers", "sold_price",
+    "ALTER TABLE customers ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
   await ensureColumn(db, "customers", "transfer_done",
     "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
   await ensureColumn(db, "transfers", "customer_id",
@@ -122,6 +125,7 @@ function parseBody(body) {
     car_bought: s("car_bought", 160),
     purchase_date: s("purchase_date", 10),
     insurance_expiry: s("insurance_expiry", 10),
+    sold_price: (() => { const raw = String(body.sold_price ?? "").replace(/[₹,\s]/g, ""); return raw === "" ? 0 : Number(raw); })(),
     notes: s("notes", 1000),
     transfer_done: (body.transfer_done === true || body.transfer_done === 1 || body.transfer_done === "1" || body.transfer_done === "on") ? 1 : 0,
   };
@@ -131,6 +135,8 @@ function parseBody(body) {
   if (!validDate(c.dob)) return { error: "Date of birth is not a valid date." };
   if (!validDate(c.purchase_date)) return { error: "Purchase/delivery date is not a valid date." };
   if (!validDate(c.insurance_expiry)) return { error: "Insurance expiry date is not a valid date." };
+  if (!Number.isFinite(c.sold_price) || c.sold_price < 0 || c.sold_price > 100000000) return { error: "Price sahi daalo (₹ me, sirf number), ya blank chhod do." };
+  c.sold_price = Math.round(c.sold_price);
   return { customer: c };
 }
 async function readJson(request) {
@@ -140,7 +146,7 @@ async function readJson(request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad");
   return body;
 }
-const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes","transfer_done"];
+const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes","transfer_done"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
