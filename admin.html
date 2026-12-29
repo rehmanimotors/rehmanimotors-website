@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v34-20261229">
+<meta name="rm-admin-version" content="admin-v35-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -420,7 +420,7 @@
   <main class="main" id="main"></main>
 </div>
 
-<script src="cars.js?v=20261228admin4"></script>
+<script src="cars.js?v=20261229speed"></script>
 <script>
 (function () {
   "use strict";
@@ -664,8 +664,22 @@
     });
   }
   function verifyAndLoad(key) {
-    state.key = key;
-    return loadAll(); // /api/leads 401s on a wrong password -> nothing renders
+    // Speed: password checked once at /api/admin-login, then a fast token
+    // is used for every API call (no heavy password check per request).
+    if (key.indexOf("tok1.") === 0) { state.key = key; return loadAll(); }
+    return fetch("/api/admin-login", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: key })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok || !body.token) {
+          var e = new Error(body.error || "Login nahi hua. Dobara try karo.");
+          e.status = res.status; throw e;
+        }
+        state.key = body.token;
+        return loadAll();
+      });
+    });
   }
   function enterApp() {
     sessionStorage.setItem("rm_admin_key", state.key);
@@ -1553,8 +1567,8 @@
       if (code !== confirm) { msg.textContent = "Code aur confirm code match nahi kar rahe."; return; }
       var btn = setForm.querySelector('button[type="submit"]');
       btn.disabled = true; btn.textContent = "Set ho raha hai…";
-      costingAuthPost({ action: "set", code: code, confirm: confirm }).then(function () {
-        state.costCode = code; state.costCodeSet = true; state.costUnlocked = true; state.costMsg = "";
+      costingAuthPost({ action: "set", code: code, confirm: confirm }).then(function (r) {
+        state.costCode = (r && r.costToken) || code; state.costCodeSet = true; state.costUnlocked = true; state.costMsg = "";
         return loadCosting();
       }).then(render).catch(function (err) {
         btn.disabled = false; btn.textContent = "Code Set Karke Costing Kholo";
@@ -1568,8 +1582,8 @@
       var msg = document.getElementById("cost-auth-msg");
       var btn = unlockForm.querySelector('button[type="submit"]');
       btn.disabled = true; btn.textContent = "Check ho raha hai…";
-      costingAuthPost({ action: "verify", code: code }).then(function () {
-        state.costCode = code; state.costUnlocked = true; state.costMsg = "";
+      costingAuthPost({ action: "verify", code: code }).then(function (r) {
+        state.costCode = (r && r.costToken) || code; state.costUnlocked = true; state.costMsg = "";
         return loadCosting();
       }).then(render).catch(function (err) {
         btn.disabled = false; btn.textContent = "🔓 Unlock Costing";
@@ -1592,8 +1606,8 @@
       if (code !== confirm) { msg.textContent = "Naya code aur confirm code match nahi kar rahe."; msg.className = "msg error"; return; }
       var btn = changeForm.querySelector('button[type="submit"]');
       btn.disabled = true; btn.textContent = "Change ho raha hai…";
-      costingAuthPost({ action: "change", current: current, code: code, confirm: confirm }).then(function () {
-        state.costCode = code; state.costChangeOpen = false;
+      costingAuthPost({ action: "change", current: current, code: code, confirm: confirm }).then(function (r) {
+        state.costCode = (r && r.costToken) || code; state.costChangeOpen = false;
         state.costMsg = "✅ Security code change ho gaya. Ab naya code hi chalega.";
         render();
       }).catch(function (err) {
@@ -3478,7 +3492,7 @@
       }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (body) {
           if (!res.ok) throw new Error(body.error || "Password change nahi hua. Dobara try karo.");
-          state.key = next;
+          state.key = body.token || next;
           sessionStorage.setItem("rm_admin_key", state.key);
           form.reset();
           msg.textContent = "✅ Password change ho gaya. Ab naya password hi chalega.";

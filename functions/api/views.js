@@ -1,3 +1,4 @@
+import { once } from "./_schema.js";
 // Cloudflare Pages Function: /api/views
 // GET  -> { views: { carId: count, ... } }  real stored counts from D1 (binding: DB)
 // POST { carId } -> increment that car's view count by 1, once per visitor per car per day
@@ -27,7 +28,7 @@ function json(body, status = 200, extraHeaders = {}) {
   });
 }
 
-async function ensureTable(db) {
+async function ensureTableRaw(db) {
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS car_views (
@@ -105,3 +106,5 @@ export async function onRequestPost({ request, env }) {
     }
   );
 }
+// Speed: schema ensure once per warm isolate, not every request.
+const ensureTable = once(ensureTableRaw);

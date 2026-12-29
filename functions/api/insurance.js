@@ -1,4 +1,5 @@
 import { adminOk as sharedAdminOk } from "./_admin-auth.js";
+import { once } from "./_schema.js";
 // /api/insurance — PRIVATE standalone insurance-expiry records. Admin only.
 // For people who did NOT buy a car from Rehmani Motors but want insurance
 // renewal reminders. Customers who bought a car keep insurance_expiry in
@@ -13,7 +14,7 @@ function originOk(request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 async function adminOk(request, env) { return sharedAdminOk(request, env); }
-async function ensureTable(db) {
+async function ensureTableRaw(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS insurance_records (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -134,3 +135,5 @@ export async function onRequestDelete({ request, env }) {
   if (!(r.meta?.changes ?? 0)) return json({ error: "Record not found." }, 404);
   return json({ ok: true, deleted: 1 });
 }
+// Speed: schema ensure once per warm isolate, not every request.
+const ensureTable = once(ensureTableRaw);

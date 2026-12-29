@@ -1,4 +1,5 @@
 import { adminOk as sharedAdminOk } from "./_admin-auth.js";
+import { once } from "./_schema.js";
 // /api/todos — PRIVATE team To-Do list. Admin only (single admin login;
 // assignee is a name, so Zeb/Hannan/team can all add + assign tasks).
 function json(body, status = 200) {
@@ -11,7 +12,7 @@ function originOk(request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 async function adminOk(request, env) { return sharedAdminOk(request, env); }
-async function ensureTable(db) {
+async function ensureTableRaw(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS todos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -132,3 +133,5 @@ export async function onRequestDelete({ request, env }) {
   if (!(r.meta?.changes ?? 0)) return json({ error: "Task not found." }, 404);
   return json({ ok: true, deleted: 1 });
 }
+// Speed: schema ensure once per warm isolate, not every request.
+const ensureTable = once(ensureTableRaw);

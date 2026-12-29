@@ -1,4 +1,5 @@
 import { adminOk as sharedAdminOk } from "./_admin-auth.js";
+import { once } from "./_schema.js";
 // Cloudflare Pages Function: /api/leads
 // POST -> save Buy/Sell lead in D1. Sell leads may include up to 6 car photos
 //   (data URLs), stored PRIVATE in seller_photos as 'pending' — never public.
@@ -51,7 +52,7 @@ async function ipHash(request) {
   return sha256Hex("rm-leads:" + ip);
 }
 async function adminOk(request, env) { return sharedAdminOk(request, env); }
-async function ensureTables(db) {
+async function ensureTablesRaw(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS leads (
         id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL,
@@ -297,3 +298,5 @@ export async function onRequestDelete({ request, env }) {
   if (!deleted) return json({ error: "Lead not found." }, 404);
   return json({ ok: true, deleted });
 }
+// Speed: schema ensure once per warm isolate, not every request.
+const ensureTables = once(ensureTablesRaw);

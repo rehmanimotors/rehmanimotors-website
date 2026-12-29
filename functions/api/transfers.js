@@ -1,4 +1,5 @@
 import { adminOk as sharedAdminOk } from "./_admin-auth.js";
+import { once, ensureColumns, LINKED_SPEC } from "./_schema.js";
 // /api/transfers — PRIVATE RC transfer / documents tracker. Admin only.
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status,
@@ -10,11 +11,7 @@ function originOk(request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 async function adminOk(request, env) { return sharedAdminOk(request, env); }
-async function ensureColumn(db, table, col, ddl) {
-  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
-  if (!(results || []).some((r) => r.name === col)) await db.prepare(ddl).run();
-}
-async function ensureTable(db) {
+const ensureTable = once(async function ensureTableRaw(db) {
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS transfers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -27,79 +24,32 @@ async function ensureTable(db) {
       done_date TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
-    db.prepare(`CREATE INDEX IF NOT EXISTS idx_transfers_status ON transfers (status)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS customers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
+      aadhaar TEXT NOT NULL DEFAULT '', dob TEXT NOT NULL DEFAULT '',
+      car_bought TEXT NOT NULL DEFAULT '', purchase_date TEXT NOT NULL DEFAULT '',
+      insurance_expiry TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+      transfer_done INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      car_key TEXT NOT NULL UNIQUE,
+      car_name TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
+      documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+      documents_with_number TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
   ]);
-  await ensureColumn(db, "transfers", "customer_id",
-    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
-  for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
-                     "docs_given_to_phone","docs_given_to_type","documents_note",
-                     "documents_with","documents_with_name","documents_with_number"]) {
-    await ensureColumn(db, "transfers", col,
-      `ALTER TABLE transfers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
-  }
-  // customers table may not exist yet if Transfer section is used first
-  await db.prepare(`CREATE TABLE IF NOT EXISTS customers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-    phone TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
-    aadhaar TEXT NOT NULL DEFAULT '', dob TEXT NOT NULL DEFAULT '',
-    car_bought TEXT NOT NULL DEFAULT '', purchase_date TEXT NOT NULL DEFAULT '',
-    insurance_expiry TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
-    transfer_done INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
-  await ensureColumn(db, "customers", "transfer_done",
-    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
-  for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
-                     "docs_given_to_phone","docs_given_to_type","documents_note",
-                     "documents_with","documents_with_name","documents_with_number"])
-    await ensureColumn(db, "customers", col,
-      `ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
-  await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
-    ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
-  // inventory_costing may not exist yet; minimal shell so Documents With
-  // changed here syncs back to Costing (its own API adds the rest).
-  await db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    car_key TEXT NOT NULL UNIQUE,
-    car_name TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
-    documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
-    documents_with_number TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
-  for (const col of ["documents_with", "documents_with_name", "documents_with_number"])
-    await ensureColumn(db, "inventory_costing", col,
-      `ALTER TABLE inventory_costing ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  await ensureColumns(db, LINKED_SPEC);
+  await db.batch([
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_transfers_status ON transfers (status)`),
+    db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
+      ON transfers (customer_id) WHERE customer_id IS NOT NULL`),
+  ]);
+});
 
-  // Full column migration: koi dusri API ne pehle minimal shell table bana
-  // di ho to bhi saare columns aa jayein, purana data safe rahe.
-  const TEXT_COLS = {
-    inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
-      "buyer_name","notes","documents_with","documents_with_name","documents_with_number"],
-    transfers: ["car_number","car_name","customer_name","customer_phone","status",
-      "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
-      "purchase_from_name","purchase_from_phone","docs_given_to_name",
-      "docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name","documents_with_number"],
-    customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
-      "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
-      "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name","documents_with_number"],
-  };
-  for (const [table, cols] of Object.entries(TEXT_COLS))
-    for (const col of cols)
-      await ensureColumn(db, table, col,
-        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
-  await ensureColumn(db, "inventory_costing", "purchase_price",
-    "ALTER TABLE inventory_costing ADD COLUMN purchase_price INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "inventory_costing", "sold_price",
-    "ALTER TABLE inventory_costing ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "customers", "sold_price",
-    "ALTER TABLE customers ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "customers", "transfer_done",
-    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "transfers", "customer_id",
-    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
-}
 const DOC_WITH = ["zeb", "company", "agent", "customer"];
 // Documents With sync: Transfer -> matching Costing record (car number
 // first, else exact car name), so both sections always show the same.

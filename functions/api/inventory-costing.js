@@ -1,4 +1,5 @@
 import { adminOk as sharedAdminOk, costingOk } from "./_admin-auth.js";
+import { once, ensureColumns, LINKED_SPEC } from "./_schema.js";
 // /api/inventory-costing — PRIVATE car costing records. Admin only.
 // One record per car keyed by car_key (static car id or added-car slug):
 // buying date, car name/number, purchase price, expense entries
@@ -15,42 +16,33 @@ function originOk(request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 async function adminOk(request, env) { return sharedAdminOk(request, env); }
-async function ensureColumn(db, table, col, ddl) {
-  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
-  if (!(results || []).some((r) => r.name === col)) await db.prepare(ddl).run();
-}
 const DOC_WITH = ["zeb", "company", "agent", "customer"];
-async function ensureTable(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    car_key TEXT NOT NULL UNIQUE,
-    car_name TEXT NOT NULL DEFAULT '',
-    car_number TEXT NOT NULL DEFAULT '',
-    buying_date TEXT NOT NULL DEFAULT '',
-    purchase_price INTEGER NOT NULL DEFAULT 0,
-    expenses TEXT NOT NULL DEFAULT '[]',
-    selling_date TEXT NOT NULL DEFAULT '',
-    sold_price INTEGER NOT NULL DEFAULT 0,
-    buyer_name TEXT NOT NULL DEFAULT '',
-    notes TEXT NOT NULL DEFAULT '',
-    documents_with TEXT NOT NULL DEFAULT '',
-    documents_with_name TEXT NOT NULL DEFAULT '',
-    documents_with_number TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
-  for (const col of ["documents_with", "documents_with_name", "documents_with_number"])
-    await ensureColumn(db, "inventory_costing", col,
-      `ALTER TABLE inventory_costing ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
-  // transfers/customers may not exist yet if Costing is used first; create
-  // minimal shells (their own APIs add the rest) so Documents With can sync.
+const ensureTable = once(async function ensureTableRaw(db) {
   await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      car_key TEXT NOT NULL UNIQUE,
+      car_name TEXT NOT NULL DEFAULT '',
+      car_number TEXT NOT NULL DEFAULT '',
+      buying_date TEXT NOT NULL DEFAULT '',
+      purchase_price INTEGER NOT NULL DEFAULT 0,
+      expenses TEXT NOT NULL DEFAULT '[]',
+      selling_date TEXT NOT NULL DEFAULT '',
+      sold_price INTEGER NOT NULL DEFAULT 0,
+      buyer_name TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      documents_with TEXT NOT NULL DEFAULT '',
+      documents_with_name TEXT NOT NULL DEFAULT '',
+      documents_with_number TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS transfers (
       id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER,
       car_number TEXT NOT NULL DEFAULT '', car_name TEXT NOT NULL DEFAULT '',
       customer_name TEXT NOT NULL DEFAULT '', customer_phone TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
       documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
-    documents_with_number TEXT NOT NULL DEFAULT '',
+      documents_with_number TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS customers (
@@ -58,45 +50,13 @@ async function ensureTable(db) {
       phone TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
       car_bought TEXT NOT NULL DEFAULT '',
       documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
-    documents_with_number TEXT NOT NULL DEFAULT '',
+      documents_with_number TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
   ]);
-  for (const table of ["transfers", "customers"])
-    for (const col of ["documents_with", "documents_with_name", "documents_with_number"])
-      await ensureColumn(db, table, col,
-        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  await ensureColumns(db, LINKED_SPEC);
+});
 
-  // Full column migration: koi dusri API ne pehle minimal shell table bana
-  // di ho to bhi saare columns aa jayein, purana data safe rahe.
-  const TEXT_COLS = {
-    inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
-      "buyer_name","notes","documents_with","documents_with_name","documents_with_number"],
-    transfers: ["car_number","car_name","customer_name","customer_phone","status",
-      "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
-      "purchase_from_name","purchase_from_phone","docs_given_to_name",
-      "docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name","documents_with_number"],
-    customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
-      "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
-      "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name","documents_with_number"],
-  };
-  for (const [table, cols] of Object.entries(TEXT_COLS))
-    for (const col of cols)
-      await ensureColumn(db, table, col,
-        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
-  await ensureColumn(db, "inventory_costing", "purchase_price",
-    "ALTER TABLE inventory_costing ADD COLUMN purchase_price INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "inventory_costing", "sold_price",
-    "ALTER TABLE inventory_costing ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "customers", "sold_price",
-    "ALTER TABLE customers ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "customers", "transfer_done",
-    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
-  await ensureColumn(db, "transfers", "customer_id",
-    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
-}
 // Documents With sync: costing -> matching Transfer record + customer record
 // (match by car number first, else exact car name). Same value everywhere,
 // so Zeb can later change it from Transfer pending list without costing code.

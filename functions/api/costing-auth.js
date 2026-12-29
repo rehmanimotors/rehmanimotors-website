@@ -1,7 +1,7 @@
 // /api/costing-auth — Costing security code (separate from admin password).
 // Admin key required for every action. Code stored only as salted PBKDF2 hash.
 // GET: {codeSet, unlocked}  POST {action:"set"|"verify"|"change", ...}
-import { adminOk, verifyAdminPassword, costingCodeSet, verifyCostingCode, setCostingCode } from "./_admin-auth.js";
+import { adminOk, verifyAdminPassword, costingCodeSet, verifyCostingCode, setCostingCode, issueCostingToken } from "./_admin-auth.js";
 function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}})}
 function originOk(request){const o=request.headers.get("Origin");if(!o)return true;try{return new URL(o).host===new URL(request.url).host}catch{return false}}
 function codeError(code){
@@ -26,7 +26,7 @@ export async function onRequestPost({request,env}){
   if(action==="verify"){
     if(!isSet) return json({error:"Security code abhi set nahi hai.",codeSet:false},409);
     const ok=await verifyCostingCode(String(body.code||""),env);
-    return ok ? json({ok:true,unlocked:true}) : json({error:"Galat security code."},401);
+    return ok ? json({ok:true,unlocked:true,costToken:await issueCostingToken(env)}) : json({error:"Galat security code."},401);
   }
   if(action==="set"){
     if(isSet) return json({error:"Security code pehle se set hai. Change option use karo.",codeSet:true},409);
@@ -35,7 +35,7 @@ export async function onRequestPost({request,env}){
     if(code!==confirm) return json({error:"Code aur confirm code match nahi kar rahe."},400);
     if(await verifyAdminPassword(code,env)) return json({error:"Costing code admin password se alag rakho."},400);
     await setCostingCode(env,code);
-    return json({ok:true,codeSet:true,unlocked:true});
+    return json({ok:true,codeSet:true,unlocked:true,costToken:await issueCostingToken(env)});
   }
   if(action==="change"){
     if(!isSet) return json({error:"Security code abhi set nahi hai.",codeSet:false},409);
