@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v31-20261229">
+<meta name="rm-admin-version" content="admin-v32-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -348,6 +348,7 @@
       <button class="nav-btn" type="button" data-section="sellers"><span class="ico">🚗</span>Sellers<span class="badge hidden" id="badge-sell"></span></button>
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
       <button class="nav-btn" type="button" data-section="costing"><span class="ico">🔐</span>Costing</button>
+      <button class="nav-btn" type="button" data-section="profit"><span class="ico">📊</span>Profit / Loss</button>
       <button class="nav-btn" type="button" data-section="papers"><span class="ico">📋</span>Car Papers</button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
@@ -378,7 +379,7 @@
     invSearch: "", invEditingId: null, invPhotos: [], costing: [], costOpenKey: null,
     costCode: "", costUnlocked: false, costCodeSet: null, costChecking: false, costSearch: "", costChangeOpen: false, costMsg: "",
     transferSearch: "", transferFilter: "pending", transferEditingId: null,
-    papersSearch: "", papersFilter: "all",
+    papersSearch: "", papersFilter: "all", profitSearch: "", profitFilter: "all", profitSort: "date",
     importRows: null, importFileName: "", importReport: "",
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
     insurance: [], insSearch: "", insFilter: "all", insEditingId: null,
@@ -1373,7 +1374,7 @@
     state.costCode = ""; state.costUnlocked = false; state.costing = [];
     state.costOpenKey = null; state.costChangeOpen = false;
     state.costMsg = msg || "";
-    if (state.section === "costing") render();
+    if (state.section === "costing" || state.section === "profit") render();
   }
   function loadCosting() {
     return api("/api/inventory-costing", { headers: { "x-costing-code": state.costCode } })
@@ -1384,12 +1385,12 @@
     state.costChecking = true;
     api("/api/costing-auth").then(function (r) {
       state.costCodeSet = !!r.codeSet; state.costChecking = false;
-      if (state.section === "costing") render();
+      if (state.section === "costing" || state.section === "profit") render();
     }).catch(function (err) {
       state.costChecking = false;
       if (err.status === 401) { logout("Session expired. Please login again."); return; }
       state.costMsg = err.message;
-      if (state.section === "costing") render();
+      if (state.section === "costing" || state.section === "profit") render();
     });
   }
   function allCarsList() {
@@ -2111,6 +2112,166 @@
       return String(a.car_name).localeCompare(String(b.car_name));
     });
   }
+
+  /* ---------------- Profit / Loss (costing code ke peeche) ----------------
+     Costing + Delivery Note + Customer + Transfer + Inventory match:
+     car number pehle, phir car name. Locked = koi amount nahi dikhta. */
+  function profitRows() {
+    var rows = [];
+    function findRow(num, name, key) {
+      if (key) { var byKey = rows.filter(function (r) { return r.costing_key === key || r.inv_id === key; })[0]; if (byKey) return byKey; }
+      var n = normCarNum(num), nm = normCarName(name);
+      if (n) { var byNum = rows.filter(function (r) { return normCarNum(r.car_number) === n; })[0]; if (byNum) return byNum; }
+      if (nm) return rows.filter(function (r) { return normCarName(r.car_name) === nm && !normCarNum(r.car_number); })[0] ||
+        rows.filter(function (r) { return normCarName(r.car_name) === nm; })[0] || null;
+      return null;
+    }
+    function blank() { return { car_name:"", car_number:"", buying_date:"", purchase:0, kharcha:0,
+      buyer:"", buyer_phone:"", sale_date:"", sold_price:0, costing_key:"", note_id:null,
+      customer_id:null, inv_id:"", inv_status:"", asking:0, sources:[] }; }
+    function src(r,x){ if(r.sources.indexOf(x)===-1) r.sources.push(x); }
+    // 1) Costing — buying/kharcha ka source
+    (state.costing || []).forEach(function (rec) {
+      var t = costingTotals(rec); var r = blank();
+      r.car_name = rec.car_name || ""; r.car_number = rec.car_number || "";
+      r.buying_date = rec.buying_date || ""; r.purchase = t.purchase; r.kharcha = t.kharcha;
+      r.buyer = rec.buyer_name || ""; r.sale_date = rec.selling_date || "";
+      r.sold_price = t.sold; r.costing_key = rec.car_key; src(r,"Costing"); rows.push(r);
+    });
+    // 2) Delivery Notes — kis ko bechi, kab, kitne me
+    (state.deliveryNotes || []).forEach(function (n) {
+      var d = n.data || {};
+      var carName = [d.year, d.model, d.variant].filter(Boolean).join(" ");
+      var r = findRow(n.car_number || d.reg, carName, "");
+      if (!r) { r = blank(); rows.push(r); }
+      if (!r.car_name) r.car_name = carName;
+      if (!r.car_number) r.car_number = n.car_number || d.reg || "";
+      r.buyer = n.buyer_name || d.buyer_name || r.buyer;
+      if (!r.buyer_phone) r.buyer_phone = d.buyer_mobile || "";
+      if (n.delivery_date || d.delivery_date) r.sale_date = n.delivery_date || d.delivery_date;
+      var price = Number(String(d.price || "").replace(/[^\d]/g, "")) || 0;
+      if (price) r.sold_price = price;
+      if (!r.note_id) r.note_id = n.id;
+      if (!r.customer_id && n.customer_id) r.customer_id = n.customer_id;
+      src(r,"Delivery Note");
+    });
+    // 3) Customers (import/delivery sync) — sold price/date fallback
+    dedupedCustomers().forEach(function (c) {
+      var r = (c.id && rows.filter(function (x) { return x.customer_id === c.id; })[0]) ||
+        findRow(c.car_number, c.car_bought, "");
+      if (!r) { r = blank(); rows.push(r); }
+      if (!r.car_name) r.car_name = c.car_bought || "";
+      if (!r.car_number) r.car_number = c.car_number || "";
+      if (!r.buyer) { r.buyer = c.name || ""; r.buyer_phone = c.phone || ""; }
+      if (!r.sale_date && c.purchase_date) r.sale_date = c.purchase_date;
+      if (!r.sold_price && Number(c.sold_price)) r.sold_price = Number(c.sold_price);
+      if (!r.customer_id) r.customer_id = c.id;
+      src(r,"Customer");
+    });
+    // 4) Transfer — buyer/sale date fallback
+    transferRows().forEach(function (t) {
+      var r = findRow(t.car_number, t.car_name, "");
+      if (!r) return; // sirf transfer wali gaadi profit me nahi (costing/delivery nahi)
+      if (!r.buyer) { r.buyer = t.customer_name || ""; r.buyer_phone = t.customer_phone || ""; }
+      if (!r.sale_date && t.sale_date) r.sale_date = t.sale_date;
+      src(r,"Transfer");
+    });
+    // 5) Inventory — unsold stock + asking price
+    allCarsList().forEach(function (c) {
+      var r = findRow("", c.name, c.id);
+      if (!r) { r = blank(); r.car_name = c.name; rows.push(r); }
+      if (!r.inv_id) { r.inv_id = c.id; r.inv_status = c.status || ""; r.asking = Number(String(c.price||"").replace(/[^\d]/g,"")) || 0; }
+      if (!r.costing_key) r.costing_key = c.id;
+      src(r,"Inventory");
+    });
+    rows.forEach(function (r) {
+      r.total = (r.purchase || 0) + (r.kharcha || 0);
+      r.sold = !!(r.sold_price || (r.buyer && r.sale_date) || r.inv_status === "sold");
+      r.profit = (r.sold && r.sold_price && r.purchase) ? r.sold_price - r.total : null;
+    });
+    return rows;
+  }
+  function renderProfit() {
+    var html = head("📊 Profit / Loss",
+      "Har gaadi: kab li, kitne ki li, kharcha, total kitne ki padi — phir kis ko bechi, kab bechi, kitne me bechi aur profit/loss. Sirf aapke liye.");
+    if (!state.costUnlocked) {
+      if (state.costCodeSet === null) checkCostingCodeSet();
+      return html + '<div class="card cost-lock"><h2 class="group">🔐 Profit / Loss Locked</h2>' +
+        '<p class="hint">Purchase, kharcha aur profit private hai — dekhne ke liye pehle Costing ka security code daalo.</p>' +
+        '<div class="actions"><button class="btn btn-primary btn-small" type="button" data-goto-costing="">🔐 Costing Unlock Karo</button></div></div>';
+    }
+    var all = profitRows();
+    var soldRows = all.filter(function (r) { return r.sold; });
+    var unsoldRows = all.filter(function (r) { return !r.sold; });
+    var invested = all.reduce(function (a,r){ return a + r.total; }, 0);
+    var totalSoldAmt = soldRows.reduce(function (a,r){ return a + (r.sold_price||0); }, 0);
+    var totalProfit = soldRows.reduce(function (a,r){ return a + (r.profit==null?0:r.profit); }, 0);
+    var profitKnown = soldRows.filter(function (r){ return r.profit!=null; }).length;
+    var unsoldValue = unsoldRows.reduce(function (a,r){ return a + r.total; }, 0);
+    html += '<div class="cost-hero"><div class="ch-title">📊 Profit / Loss Summary — Sirf Aapke Liye</div>' +
+      '<div class="ch-total ' + (totalProfit>=0?"":"") + '">' + (totalProfit>=0?"Profit ":"Loss ") + fmtINR(Math.abs(totalProfit)) + '</div>' +
+      '<div class="ch-sub">' + profitKnown + ' biki gaadiyon ka total profit/loss (jinki costing bhari hai)</div>' +
+      '<div class="cost-stats">' +
+      '<div class="cost-stat"><div class="cs-lbl">Total Invested (sab gaadiyan padi)</div><div class="cs-val">' + fmtINR(invested) + '</div></div>' +
+      '<div class="cost-stat"><div class="cs-lbl">Total Sold (' + soldRows.length + ' gaadi)</div><div class="cs-val">' + fmtINR(totalSoldAmt) + '</div></div>' +
+      '<div class="cost-stat"><div class="cs-lbl">Unsold Stock Value (' + unsoldRows.length + ' gaadi padi)</div><div class="cs-val">' + fmtINR(unsoldValue) + '</div></div>' +
+      '</div><div class="actions"><button class="btn btn-delete btn-small" type="button" id="cost-lock-btn">🔒 Lock Karo</button></div></div>';
+    html += '<div class="filter-row">' +
+      [["all","All ("+all.length+")"],["sold","Sold ("+soldRows.length+")"],["unsold","Unsold / Stock ("+unsoldRows.length+")"]]
+      .map(function(f){ return '<button class="chip'+(state.profitFilter===f[0]?" active":"")+'" type="button" data-profit-filter="'+f[0]+'">'+f[1]+'</button>'; }).join("") +
+      '<select id="profit-sort" style="padding:9px 12px;border-radius:999px;border:1px solid var(--line)">' +
+      [["date","Sort: Sale date (nayi pehle)"],["buying","Sort: Purchase date"],["profit","Sort: Profit (zyada pehle)"],["loss","Sort: Loss (zyada pehle)"]]
+      .map(function(o){ return '<option value="'+o[0]+'"'+(state.profitSort===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("") +
+      '</select></div>';
+    html += '<input class="search" id="profit-search" type="search" placeholder="Search car, number, buyer..." value="' + esc(state.profitSearch) + '">';
+    var q = state.profitSearch.trim().toLowerCase();
+    var list = all.filter(function (r) {
+      if (state.profitFilter === "sold" && !r.sold) return false;
+      if (state.profitFilter === "unsold" && r.sold) return false;
+      if (!q) return true;
+      return [r.car_name, r.car_number, r.buyer, r.buyer_phone].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    list.sort(function (a,b) {
+      if (state.profitSort === "profit") return (b.profit==null?-1e15:b.profit) - (a.profit==null?-1e15:a.profit);
+      if (state.profitSort === "loss") return (a.profit==null?1e15:a.profit) - (b.profit==null?1e15:b.profit);
+      if (state.profitSort === "buying") return String(b.buying_date).localeCompare(String(a.buying_date));
+      return String(b.sale_date || b.buying_date).localeCompare(String(a.sale_date || a.buying_date));
+    });
+    html += '<h2 class="group">Gaadiyan (' + list.length + ')</h2>';
+    if (!list.length) return html + '<p class="msg">Is filter me koi gaadi nahi mili. Costing me buying price/kharcha bharo, Delivery Note se sale automatic aayegi.</p>';
+    html += list.map(function (r) {
+      var profitHtml = r.profit != null
+        ? '<span class="' + (r.profit>=0?"cost-profit":"cost-loss") + '">' + (r.profit>=0?"✅ Profit ":"🔴 Loss ") + fmtINR(Math.abs(r.profit)) + '</span>'
+        : (r.sold ? '<span class="cost-loss">Costing adhoori — buying price bharo, profit niklega</span>'
+                  : '<span>Stock me hai' + (r.asking ? ' • Asking ' + fmtINR(r.asking) : '') + '</span>');
+      return '<article class="card cost-card"><div class="card-top"><span class="card-name">🚗 ' + esc(r.car_name || "Car") +
+        ' <span class="tag">' + (r.sold ? "SOLD" : "STOCK") + '</span></span>' +
+        '<span class="card-time">' + esc(r.car_number || "Number —") + '</span></div>' +
+        '<div class="cost-summary"><div class="cs-row"><span>📅 <b>Date of Purchase:</b> ' + esc(r.buying_date ? fmtDate(r.buying_date) : "—") +
+        '</span><span><b>Buying:</b> ' + (r.purchase ? fmtINR(r.purchase) : "—") + '</span></div>' +
+        '<div class="cs-row"><span><b>Kharcha:</b> ' + fmtINR(r.kharcha) + '</span>' +
+        '<span><b>Total padi:</b> ' + (r.total ? fmtINR(r.total) : "—") + '</span></div>' +
+        (r.sold ? '<div class="cs-row"><span>👤 <b>Sold to:</b> ' + esc(r.buyer || "—") + '</span>' +
+          '<span><b>Date of Sale:</b> ' + esc(r.sale_date ? fmtDate(r.sale_date) : "—") + '</span></div>' +
+          '<div class="cs-row"><span><b>Sold price:</b> ' + (r.sold_price ? fmtINR(r.sold_price) : "—") + '</span>' +
+          '<span>' + profitHtml + '</span></div>'
+          : '<div class="cs-row"><span>' + profitHtml + '</span></div>') +
+        '</div><div class="details">' + detail("Data kahan se aaya", r.sources.join(" + ")) + '</div>' +
+        '<div class="actions">' +
+        '<button class="btn btn-edit btn-small" type="button" data-goto-costing="' + esc(r.costing_key || "") + '">🔐 Costing Edit</button>' +
+        (r.note_id ? '<button class="btn btn-edit btn-small" type="button" data-goto-delivery="' + esc(r.note_id) + '">🧾 Delivery Note</button>' : "") +
+        '</div></article>';
+    }).join("");
+    return html;
+  }
+  function bindProfit() {
+    bindSearch("profit-search", "profitSearch");
+    var sort = document.getElementById("profit-sort");
+    if (sort) sort.addEventListener("change", function () { state.profitSort = sort.value; render(); });
+    var lockBtn = document.getElementById("cost-lock-btn");
+    if (lockBtn && state.section === "profit") lockBtn.addEventListener("click", function () { lockCosting(""); });
+  }
+
   function renderPapers() {
     var all = papersRows();
     var pend = all.filter(function (r) { return r.transfer_status && r.transfer_status !== "done"; }).length;
@@ -2524,6 +2685,7 @@
       state.section === "sellers" ? renderSellers() :
       state.section === "inventory" ? renderInventory() :
       state.section === "costing" ? renderCosting() :
+      state.section === "profit" ? renderProfit() :
       state.section === "papers" ? renderPapers() :
       state.section === "transfers" ? renderTransfers() :
       state.section === "insurance" ? renderInsurance() :
@@ -3353,6 +3515,7 @@
     bindCostingAuth();
     bindTransfers();
     bindPapers();
+    bindProfit();
     bindInsurance();
     bindBirthdays();
     bindTodos();
@@ -3696,6 +3859,8 @@
         .then(render).catch(reloadOrLogout);
       return;
     }
+    var profitFilterBtn = e.target.closest("[data-profit-filter]");
+    if (profitFilterBtn) { state.profitFilter = profitFilterBtn.getAttribute("data-profit-filter"); render(); return; }
     var papersFilterBtn = e.target.closest("[data-papers-filter]");
     if (papersFilterBtn) { state.papersFilter = papersFilterBtn.getAttribute("data-papers-filter"); render(); return; }
     var gotoCosting = e.target.closest("[data-goto-costing]");
