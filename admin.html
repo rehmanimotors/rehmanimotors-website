@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v30-20261229">
+<meta name="rm-admin-version" content="admin-v31-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -348,6 +348,7 @@
       <button class="nav-btn" type="button" data-section="sellers"><span class="ico">🚗</span>Sellers<span class="badge hidden" id="badge-sell"></span></button>
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
       <button class="nav-btn" type="button" data-section="costing"><span class="ico">🔐</span>Costing</button>
+      <button class="nav-btn" type="button" data-section="papers"><span class="ico">📋</span>Car Papers</button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
@@ -377,6 +378,7 @@
     invSearch: "", invEditingId: null, invPhotos: [], costing: [], costOpenKey: null,
     costCode: "", costUnlocked: false, costCodeSet: null, costChecking: false, costSearch: "", costChangeOpen: false, costMsg: "",
     transferSearch: "", transferFilter: "pending", transferEditingId: null,
+    papersSearch: "", papersFilter: "all",
     importRows: null, importFileName: "", importReport: "",
     deliveryNotes: [], dnEditingId: null, dnExpandedId: null, dnSearch: "",
     insurance: [], insSearch: "", insFilter: "all", insEditingId: null,
@@ -1150,10 +1152,11 @@
     var o = DOC_WITH_OPTS.filter(function (x) { return x.v === v; })[0];
     return o ? o.label : "";
   }
-  function docWithBadge(v, name) {
-    if (!v) return "";
-    return ' <span class="tag tag-doc-' + esc(v) + '">📄 Documents: ' +
-      esc(docWithLabel(v)) + (name ? " — " + esc(name) : "") + "</span>";
+  function docWithBadge(v, name, number) {
+    if (!v && !name && !number) return "";
+    return ' <span class="tag tag-doc-' + esc(v || "zeb") + '">📄 Documents: ' +
+      esc(docWithLabel(v) || "—") + (name ? " — " + esc(name) : "") +
+      (number ? " • " + esc(number) : "") + "</span>";
   }
   function docWithOptions(selected) {
     return '<option value="">Select karo — documents kiske paas hain?</option>' +
@@ -1216,6 +1219,8 @@
     var docWith = (rec && rec.documents_with) || (matchedTransfer && matchedTransfer.documents_with) || "";
     var docWithName = (rec && rec.documents_with_name) ||
       (matchedTransfer && matchedTransfer.documents_with_name) || "";
+    var docWithNumber = (rec && rec.documents_with_number) ||
+      (matchedTransfer && matchedTransfer.documents_with_number) || "";
     var summary = rec && (t.purchase || t.kharcha)
       ? '<div class="cost-summary"><div class="cs-row"><span>🧾 <b>Purchase:</b> ' + fmtINR(t.purchase) +
         '</span><span><b>Kharcha:</b> ' + fmtINR(t.kharcha) + "</span></div>" +
@@ -1224,10 +1229,10 @@
           (rec.selling_date ? " (" + fmtDate(rec.selling_date) + ")" : "") +
           '</span><span class="' + (t.profit >= 0 ? "cost-profit" : "cost-loss") + '">' +
           (t.profit >= 0 ? "Profit " : "Loss ") + fmtINR(Math.abs(t.profit)) + "</span></div>" : "") +
-        (docWith ? '<div style="margin-top:8px">' + docWithBadge(docWith, docWithName) + "</div>" : "") +
+        (docWith ? '<div style="margin-top:8px">' + docWithBadge(docWith, docWithName, docWithNumber) + "</div>" : "") +
         "</div>"
       : '<div class="cost-summary empty">🧾 Costing abhi nahi bhari — buying price aur kharcha daalo, total automatic niklega.' +
-        (docWith ? '<div style="margin-top:8px">' + docWithBadge(docWith, docWithName) + "</div>" : "") +
+        (docWith ? '<div style="margin-top:8px">' + docWithBadge(docWith, docWithName, docWithNumber) + "</div>" : "") +
         "</div>";
     var html = summary +
       '<div class="actions"><button class="btn ' + (open ? "btn-edit" : "btn-primary") +
@@ -1236,10 +1241,11 @@
     if (!open) return html;
     rec = rec || { car_name: c.name, car_number: "", buying_date: "", purchase_price: "",
       expenses: [], selling_date: "", sold_price: "", buyer_name: "", notes: "",
-      documents_with: "", documents_with_name: "" };
+      documents_with: "", documents_with_name: "", documents_with_number: "" };
     if (!rec.documents_with && matchedTransfer) {
       rec = Object.assign({}, rec, { documents_with: matchedTransfer.documents_with || "",
-        documents_with_name: matchedTransfer.documents_with_name || "" });
+        documents_with_name: matchedTransfer.documents_with_name || "",
+        documents_with_number: matchedTransfer.documents_with_number || "" });
     }
     html += '<form class="cost-form" data-cost-form="' + esc(c.id) + '" data-car-name="' + esc(c.name) +
       '" data-car-kind="' + esc(c.kind) + '" data-car-dbid="' + esc(c.dbId || "") +
@@ -1254,8 +1260,10 @@
       '<div class="cost-section"><div class="cost-section-title">📄 Documents With</div><div class="crm-grid">' +
       '<label>Documents abhi kiske paas hain?<select name="documents_with">' +
         docWithOptions(rec.documents_with || "") + "</select></label>" +
-      '<label>Naam (optional)<input name="documents_with_name" placeholder="e.g. company / agent ka naam" value="' +
+      '<label>Naam (e.g. Raju Sir)<input name="documents_with_name" placeholder="e.g. Raju Sir / company / agent ka naam" value="' +
         esc(rec.documents_with_name || "") + '"></label>' +
+      '<label>Number (team call kar sake)<input name="documents_with_number" inputmode="tel" placeholder="10-digit number" value="' +
+        esc(rec.documents_with_number || "") + '"></label>' +
       '</div><p class="hint" style="margin:10px 0 0">Ye Transfer / Documents me bhi dikhega — wahan se bina costing khole change kar sakte ho, yahan automatic update ho jayega.</p></div>' +
       '<div class="cost-section"><div class="cost-section-title">🧾 Kharcha</div>' +
       '<div data-exp-list>' + ((rec.expenses && rec.expenses.length ? rec.expenses : [null])
@@ -1332,7 +1340,8 @@
           buyer_name: form.elements.buyer_name.value.trim(),
           notes: form.elements.notes.value.trim(),
           documents_with: form.elements.documents_with.value,
-          documents_with_name: form.elements.documents_with_name.value.trim()
+          documents_with_name: form.elements.documents_with_name.value.trim(),
+          documents_with_number: form.elements.documents_with_number.value.trim()
         };
         var markSold = form.elements.mark_sold.checked && (data.selling_date || data.sold_price);
         var btn = form.querySelector('button[type="submit"]');
@@ -1683,7 +1692,7 @@
     return '<article class="card' + (t.status === "pending" || t.status === "not_started" ? " soon" : "") + '">' +
       '<div class="card-top"><span class="card-name">' + esc(t.car_number || t.car_name || "Car") +
       ' <span class="tag tag-' + esc(t.status) + '">' + transferStatusLabel(t.status) + "</span>" +
-      docWithBadge(t.documents_with, t.documents_with_name) + "</span>" +
+      docWithBadge(t.documents_with, t.documents_with_name, t.documents_with_number) + "</span>" +
       '<span class="card-time">' + esc(t.customer_name || "") + "</span></div>" +
       '<div class="details">' +
       (t.customer_id ? '<b>Source:</b> Delivery Note se auto 🔄<br>' : "") +
@@ -1693,6 +1702,7 @@
       detail("Documents Given To", [t.docs_given_to_name,
         t.docs_given_to_type ? "(" + (t.docs_given_to_type === "agent" ? "Agent" : "Buyer") + ")" : "",
         t.docs_given_to_phone].filter(Boolean).join(" ")) +
+      detail("Documents With", [docWithLabel(t.documents_with), t.documents_with_name, t.documents_with_number].filter(Boolean).join(" — ")) +
       detail("Documents Note", t.documents_note) +
       detail("Customer se lena hai", t.docs_to_take) +
       detail("Customer ko dena hai", t.docs_to_give) +
@@ -1703,13 +1713,17 @@
       '<div class="doc-quick"><span class="dq-lbl">📄 Documents With:</span>' +
       '<select data-doc-with="' + esc(t.id) + '" aria-label="Documents kiske paas hain">' +
         docWithOptions(t.documents_with || "") + "</select>" +
-      '<input data-doc-with-name="' + esc(t.id) + '" placeholder="Naam (optional)" value="' +
+      '<input data-doc-with-name="' + esc(t.id) + '" placeholder="Naam (e.g. Raju Sir)" value="' +
         esc(t.documents_with_name || "") + '">' +
+      '<input data-doc-with-number="' + esc(t.id) + '" inputmode="tel" placeholder="Number" value="' +
+        esc(t.documents_with_number || "") + '">' +
       '<span class="hint" style="margin:0" data-doc-with-msg="' + esc(t.id) + '"></span></div>' +
       '<div class="actions">' + waBtn(t.customer_phone, "WhatsApp Customer") + callBtn(t.customer_phone, "Call Customer") +
       waBtn(t.purchase_from_phone, "WhatsApp Dealer") + callBtn(t.purchase_from_phone, "Call Dealer") +
       waBtn(t.docs_given_to_phone, "WhatsApp " + (t.docs_given_to_type === "agent" ? "Agent" : "Docs Wale ko")) +
       callBtn(t.docs_given_to_phone, "Call " + (t.docs_given_to_type === "agent" ? "Agent" : "Docs Wale ko")) +
+      waBtn(t.documents_with_number, "WhatsApp Documents Wale ko") +
+      callBtn(t.documents_with_number, "Call Documents Wale ko") +
       (t.customer_id ? linkedNoteBtn(t.customer_id) : "") +
       '<button class="btn btn-edit btn-small" type="button" data-transfer-edit="' + esc(t.id) + '">Edit</button>' +
       (t.status !== "done"
@@ -1992,13 +2006,186 @@
     });
   }
 
+  /* ---------------- Car Papers (sab ek saath) ----------------
+     Ek row per car: Costing + Transfer + Delivery Note + Customer +
+     Inventory ka data match karke (car number pehle, phir car name).
+     Costing locked ho to costing fields nahi dikhte — sirf unlock prompt. */
+  function papersRows() {
+    var rows = [];
+    function keyOf(num, name) {
+      var n = normCarNum(num);
+      if (n) return "num:" + n;
+      var nm = normCarName(name);
+      return nm ? "name:" + nm : "";
+    }
+    function findRow(num, name) {
+      var n = normCarNum(num), nm = normCarName(name);
+      if (n) {
+        var byNum = rows.filter(function (r) { return normCarNum(r.car_number) === n; })[0];
+        if (byNum) return byNum;
+      }
+      if (nm) return rows.filter(function (r) {
+        return normCarName(r.car_name) === nm && !normCarNum(r.car_number);
+      })[0] || rows.filter(function (r) { return normCarName(r.car_name) === nm; })[0] || null;
+      return null;
+    }
+    function blankRow() {
+      return { car_name: "", car_number: "", seller: "", seller_phone: "",
+        buyer: "", buyer_phone: "", documents_with: "", documents_with_name: "",
+        documents_with_number: "", transfer_status: "", transfer_id: null,
+        customer_id: null, note_id: null, costing_key: "", inv_id: "",
+        inv_status: "", sources: [] };
+    }
+    function fillDoc(r, src) {
+      if (!src) return;
+      if (!r.documents_with && src.documents_with) r.documents_with = src.documents_with;
+      if (!r.documents_with_name && src.documents_with_name) r.documents_with_name = src.documents_with_name;
+      if (!r.documents_with_number && src.documents_with_number) r.documents_with_number = src.documents_with_number;
+    }
+    // 1) Transfer records — sabse complete source
+    transferRows().forEach(function (t) {
+      var r = blankRow();
+      r.car_name = t.car_name || ""; r.car_number = t.car_number || "";
+      r.seller = t.purchase_from_name || ""; r.seller_phone = t.purchase_from_phone || "";
+      r.buyer = t.customer_name || ""; r.buyer_phone = t.customer_phone || "";
+      r.transfer_status = t.status || "pending"; r.transfer_id = t.id;
+      r.customer_id = t.customer_id || null; r.sources.push("Transfer");
+      fillDoc(r, t);
+      rows.push(r);
+    });
+    // 2) Customers (Delivery Note internal data) jo transfer se match na hue
+    dedupedCustomers().forEach(function (c) {
+      var r = (c.id && rows.filter(function (x) { return x.customer_id === c.id; })[0]) ||
+        findRow(c.car_number, c.car_bought);
+      if (!r) { r = blankRow(); rows.push(r); }
+      if (!r.car_name) r.car_name = c.car_bought || "";
+      if (!r.car_number) r.car_number = c.car_number || "";
+      if (!r.seller) r.seller = c.purchase_from_name || "";
+      if (!r.seller_phone) r.seller_phone = c.purchase_from_phone || "";
+      if (!r.buyer) { r.buyer = c.name || ""; r.buyer_phone = c.phone || ""; }
+      if (!r.transfer_status) r.transfer_status = c.transfer_done ? "done" : "pending";
+      if (!r.customer_id) r.customer_id = c.id;
+      if (r.sources.indexOf("Customer") === -1) r.sources.push("Customer");
+      fillDoc(r, c);
+    });
+    // 3) Delivery Notes
+    (state.deliveryNotes || []).forEach(function (n) {
+      var d = n.data || {};
+      var carName = [d.year, d.model, d.variant].filter(Boolean).join(" ");
+      var r = (n.customer_id && rows.filter(function (x) { return x.customer_id === n.customer_id; })[0]) ||
+        findRow(n.car_number || d.reg, carName);
+      if (!r) { r = blankRow(); rows.push(r); }
+      if (!r.car_name) r.car_name = carName;
+      if (!r.car_number) r.car_number = n.car_number || d.reg || "";
+      if (!r.buyer) { r.buyer = n.buyer_name || d.buyer_name || ""; r.buyer_phone = d.buyer_mobile || ""; }
+      if (!r.note_id) r.note_id = n.id;
+      if (r.sources.indexOf("Delivery Note") === -1) r.sources.push("Delivery Note");
+    });
+    // 4) Inventory cars
+    allCarsList().forEach(function (c) {
+      var r = findRow("", c.name);
+      if (!r) { r = blankRow(); r.car_name = c.name; rows.push(r); }
+      if (!r.inv_id) { r.inv_id = c.id; r.inv_status = c.status || ""; }
+      if (r.sources.indexOf("Inventory") === -1) r.sources.push("Inventory");
+    });
+    // 5) Costing — sirf unlock hone par (locked = data load hi nahi hota)
+    if (state.costUnlocked) {
+      (state.costing || []).forEach(function (rec) {
+        var r = rows.filter(function (x) { return x.inv_id && x.inv_id === rec.car_key; })[0] ||
+          findRow(rec.car_number, rec.car_name);
+        if (!r) { r = blankRow(); rows.push(r); }
+        if (!r.car_name) r.car_name = rec.car_name || "";
+        if (!r.car_number) r.car_number = rec.car_number || "";
+        if (!r.buyer && rec.buyer_name) r.buyer = rec.buyer_name;
+        r.costing_key = rec.car_key;
+        if (r.sources.indexOf("Costing") === -1) r.sources.push("Costing");
+        fillDoc(r, rec);
+      });
+    }
+    rows.forEach(function (r) {
+      if (!r.costing_key && r.inv_id) r.costing_key = r.inv_id;
+    });
+    return rows.sort(function (a, b) {
+      var rank = function (r) { return r.transfer_status === "done" ? 2 : r.transfer_status ? 0 : 1; };
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      return String(a.car_name).localeCompare(String(b.car_name));
+    });
+  }
+  function renderPapers() {
+    var all = papersRows();
+    var pend = all.filter(function (r) { return r.transfer_status && r.transfer_status !== "done"; }).length;
+    var done = all.filter(function (r) { return r.transfer_status === "done"; }).length;
+    var q = state.papersSearch.trim().toLowerCase();
+    var list = all.filter(function (r) {
+      if (state.papersFilter === "pending" && !(r.transfer_status && r.transfer_status !== "done")) return false;
+      if (state.papersFilter === "done" && r.transfer_status !== "done") return false;
+      if (!q) return true;
+      return [r.car_name, r.car_number, r.seller, r.seller_phone, r.buyer, r.buyer_phone,
+        docWithLabel(r.documents_with), r.documents_with_name, r.documents_with_number,
+        transferStatusLabel(r.transfer_status)]
+        .join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    var html = head("📋 Car Papers — Sab Ek Saath",
+      "Har gaadi ek line me: seller (jis company/dealer se li), buyer, documents abhi kiske paas hain (naam + number) aur transfer hua ya nahi. Data Costing, Transfer, Delivery Note aur Inventory se match karke aata hai.");
+    if (!state.costUnlocked) {
+      html += '<div class="card"><p class="msg" style="margin-top:0">🔐 Costing locked hai — seller/buyer/documents ki jo detail sirf Costing me hai wo yahan nahi dikhegi. ' +
+        'Poori detail ke liye Costing unlock karo.</p>' +
+        '<div class="actions"><button class="btn btn-primary btn-small" type="button" data-goto-costing="">🔐 Costing Unlock Karo</button></div></div>';
+    }
+    html += '<div class="filter-row">' +
+      [["all", "All (" + all.length + ")"], ["pending", "Transfer Pending (" + pend + ")"],
+       ["done", "Transfer Done (" + done + ")"]].map(function (f) {
+        return '<button class="chip' + (state.papersFilter === f[0] ? " active" : "") +
+          '" type="button" data-papers-filter="' + f[0] + '">' + f[1] + "</button>";
+      }).join("") + "</div>";
+    html += '<input class="search" id="papers-search" type="search" placeholder="Search car, number, seller, buyer, documents wale ka naam/number..." value="' + esc(state.papersSearch) + '">';
+    html += '<h2 class="group">Gaadiyan (' + list.length + ")</h2>";
+    if (!list.length) return html + '<p class="msg">Is filter me koi gaadi nahi mili.</p>';
+    html += list.map(function (r) {
+      var st = r.transfer_status;
+      var stTag = st
+        ? ' <span class="tag tag-' + esc(st) + '">Transfer ' + transferStatusLabel(st) + "</span>"
+        : ' <span class="tag">Transfer record nahi</span>';
+      var docTxt = [docWithLabel(r.documents_with), r.documents_with_name, r.documents_with_number]
+        .filter(Boolean).join(" — ");
+      return '<article class="card' + (st && st !== "done" ? " soon" : "") + '">' +
+        '<div class="card-top"><span class="card-name">🚗 ' + esc(r.car_name || "Car") + stTag +
+        docWithBadge(r.documents_with, r.documents_with_name, r.documents_with_number) + "</span>" +
+        '<span class="card-time">' + esc(r.car_number || "Number —") + "</span></div>" +
+        '<div class="details">' +
+        detail("Car number", r.car_number) +
+        detail("Seller / Purchase From (company/dealer)", [r.seller, r.seller_phone].filter(Boolean).join(" • ") || "—") +
+        detail("Buyer", [r.buyer, r.buyer_phone].filter(Boolean).join(" • ") || "—") +
+        detail("📄 Documents With", docTxt || "— (abhi set nahi)") +
+        detail("Transfer status", st ? transferStatusLabel(st) : "Record nahi hai") +
+        (r.inv_status ? detail("Inventory status", r.inv_status) : "") +
+        detail("Data kahan se aaya", r.sources.join(" + ")) +
+        "</div>" +
+        '<div class="actions">' +
+        waBtn(r.documents_with_number, "WhatsApp Documents Wale ko") +
+        callBtn(r.documents_with_number, "Call Documents Wale ko") +
+        waBtn(r.seller_phone, "WhatsApp Seller") + callBtn(r.seller_phone, "Call Seller") +
+        waBtn(r.buyer_phone, "WhatsApp Buyer") + callBtn(r.buyer_phone, "Call Buyer") +
+        (r.transfer_id ? '<button class="btn btn-edit btn-small" type="button" data-transfer-edit="' + esc(r.transfer_id) + '">✏️ Transfer Edit</button>'
+          : '<button class="btn btn-edit btn-small" type="button" data-goto="transfers">📄 Transfer</button>') +
+        (r.note_id ? '<button class="btn btn-edit btn-small" type="button" data-goto-delivery="' + esc(r.note_id) + '">🧾 Delivery Note</button>' : "") +
+        '<button class="btn btn-edit btn-small" type="button" data-goto-costing="' + esc(r.costing_key || "") + '">🔐 Costing</button>' +
+        '<button class="btn btn-edit btn-small" type="button" data-goto="inventory">🚘 Inventory</button>' +
+        "</div></article>";
+    }).join("");
+    return html;
+  }
+  function bindPapers() {
+    bindSearch("papers-search", "papersSearch");
+  }
+
   function renderTransfers() {
     var q = state.transferSearch.trim().toLowerCase();
     var list = transferRows().filter(function (t) {
       if (state.transferFilter === "pending" && t.status === "done") return false;
       if (state.transferFilter === "done" && t.status !== "done") return false;
       if (!q) return true;
-      return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes, t.purchase_from_name, t.purchase_from_phone, t.docs_given_to_name, t.docs_given_to_phone, t.documents_note, t.documents_with, docWithLabel(t.documents_with), t.documents_with_name]
+      return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes, t.purchase_from_name, t.purchase_from_phone, t.docs_given_to_name, t.docs_given_to_phone, t.documents_note, t.documents_with, docWithLabel(t.documents_with), t.documents_with_name, t.documents_with_number]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var pend = transferRows().filter(function (t) { return t.status !== "done"; }).length;
@@ -2023,7 +2210,8 @@
       '<label>Documents kisko diye?<select name="docs_given_to_type"><option value="">Select karo</option><option value="buyer">Buyer</option><option value="agent">Agent</option></select></label>' +
       '<label>📄 Documents With — abhi kiske paas hain?<select name="documents_with">' +
         docWithOptions("") + "</select></label>" +
-      '<label>Documents With — Naam (optional)<input name="documents_with_name" placeholder="e.g. company / agent ka naam"></label>' +
+      '<label>Documents With — Naam (e.g. Raju Sir)<input name="documents_with_name" placeholder="e.g. Raju Sir / company / agent ka naam"></label>' +
+      '<label>Documents With — Number<input name="documents_with_number" inputmode="tel" placeholder="10-digit number — team call kar sake"></label>' +
       '<label style="grid-column:1/-1">📄 Documents Note (kya buyer se liya, kya agent ko submit kiya)<textarea name="documents_note" rows="3" placeholder="e.g. Buyer se Aadhaar + PAN liya. Agent ko RC book, Form 29/30, insurance copy submit kiya."></textarea></label>' +
       '<label style="grid-column:1/-1">Customer se lena hai (pending documents)<textarea name="docs_to_take" rows="2" placeholder="e.g. Aadhaar copy, PAN, address proof"></textarea></label>' +
       '<label style="grid-column:1/-1">Customer ko dena hai<textarea name="docs_to_give" rows="2" placeholder="e.g. RC book, insurance copy, NOC"></textarea></label>' +
@@ -2055,7 +2243,7 @@
         "submitted_date","done_date","docs_to_take","docs_to_give","notes",
         "purchase_from_name","purchase_from_phone","docs_given_to_name",
         "docs_given_to_phone","docs_given_to_type","documents_note",
-        "documents_with","documents_with_name"]
+        "documents_with","documents_with_name","documents_with_number"]
         .forEach(function (k) { if (form.elements[k]) form.elements[k].value = t[k] || ""; });
       form.scrollIntoView({ behavior: "smooth" });
     }
@@ -2070,7 +2258,7 @@
         "submitted_date","done_date","docs_to_take","docs_to_give","notes",
         "purchase_from_name","purchase_from_phone","docs_given_to_name",
         "docs_given_to_phone","docs_given_to_type","documents_note",
-        "documents_with","documents_with_name"]
+        "documents_with","documents_with_name","documents_with_number"]
         .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
       var tDateErr = validateDateSelects(form);
       if (tDateErr) {
@@ -2336,6 +2524,7 @@
       state.section === "sellers" ? renderSellers() :
       state.section === "inventory" ? renderInventory() :
       state.section === "costing" ? renderCosting() :
+      state.section === "papers" ? renderPapers() :
       state.section === "transfers" ? renderTransfers() :
       state.section === "insurance" ? renderInsurance() :
       state.section === "birthdays" ? renderBirthdays() :
@@ -2524,6 +2713,7 @@
           ro("📄 Transfer (internal)", linked.transfer_done ? "DONE ✅" : "PENDING 🔴") +
         ro("Purchase From (dealer)", [linked.purchase_from_name, linked.purchase_from_phone].filter(Boolean).join(" • ")) +
         ro("Documents Given To", [linked.docs_given_to_name, linked.docs_given_to_type, linked.docs_given_to_phone].filter(Boolean).join(" ")) +
+        ro("Documents With", [docWithLabel(linked.documents_with), linked.documents_with_name, linked.documents_with_number].filter(Boolean).join(" — ")) +
         ro("Documents Note", linked.documents_note) : "");
       var wa = dnWaLink(d);
       return line + '<article class="card dn-expanded" id="dn-expanded-' + esc(n.id) + '">' +
@@ -3162,6 +3352,7 @@
     bindCosting();
     bindCostingAuth();
     bindTransfers();
+    bindPapers();
     bindInsurance();
     bindBirthdays();
     bindTodos();
@@ -3182,7 +3373,7 @@
      "insurance_expiry","sold_price","notes","transfer_done",
      "purchase_from_name","purchase_from_phone","docs_given_to_name",
      "docs_given_to_phone","docs_given_to_type","documents_note",
-     "documents_with","documents_with_name"]
+     "documents_with","documents_with_name","documents_with_number"]
       .forEach(function (k) { data[k] = c[k] == null ? "" : c[k]; });
     data[field] = "";
     api("/api/customers?id=" + encodeURIComponent(customerId), {
@@ -3204,13 +3395,16 @@
   main.addEventListener("change", function (e) {
     var sel = e.target.closest("[data-doc-with]");
     var nameInp = e.target.closest("[data-doc-with-name]");
-    if (!sel && !nameInp) return;
-    var id = Number((sel || nameInp).getAttribute(sel ? "data-doc-with" : "data-doc-with-name"));
+    var numInp = e.target.closest("[data-doc-with-number]");
+    if (!sel && !nameInp && !numInp) return;
+    var srcEl = sel || nameInp || numInp;
+    var id = Number(srcEl.getAttribute(sel ? "data-doc-with" : nameInp ? "data-doc-with-name" : "data-doc-with-number"));
     var rec = state.transfers.filter(function (x) { return x.id === id; })[0];
     if (!rec) return;
     var card = e.target.closest("article") || main;
     var selEl = card.querySelector('[data-doc-with="' + id + '"]');
     var nameEl = card.querySelector('[data-doc-with-name="' + id + '"]');
+    var numEl = card.querySelector('[data-doc-with-number="' + id + '"]');
     var msgEl = card.querySelector('[data-doc-with-msg="' + id + '"]');
     var payload = {};
     ["car_number","car_name","customer_name","customer_phone","status","docs_to_take",
@@ -3220,8 +3414,10 @@
       .forEach(function (k) { payload[k] = rec[k] || ""; });
     payload.documents_with = selEl ? selEl.value : (rec.documents_with || "");
     payload.documents_with_name = nameEl ? nameEl.value.trim() : (rec.documents_with_name || "");
+    payload.documents_with_number = numEl ? numEl.value.trim() : (rec.documents_with_number || "");
     if (selEl) selEl.disabled = true;
     if (nameEl) nameEl.disabled = true;
+    if (numEl) numEl.disabled = true;
     if (msgEl) msgEl.textContent = "Saving…";
     api("/api/transfers?id=" + encodeURIComponent(id), { method: "PATCH",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
@@ -3230,6 +3426,7 @@
         if (msgEl) msgEl.textContent = err.message;
         if (selEl) selEl.disabled = false;
         if (nameEl) nameEl.disabled = false;
+        if (numEl) numEl.disabled = false;
       });
   });
   main.addEventListener("click", function (e) {
@@ -3499,6 +3696,21 @@
         .then(render).catch(reloadOrLogout);
       return;
     }
+    var papersFilterBtn = e.target.closest("[data-papers-filter]");
+    if (papersFilterBtn) { state.papersFilter = papersFilterBtn.getAttribute("data-papers-filter"); render(); return; }
+    var gotoCosting = e.target.closest("[data-goto-costing]");
+    if (gotoCosting) {
+      state.section = "costing";
+      if (state.costUnlocked) state.costOpenKey = gotoCosting.getAttribute("data-goto-costing") || null;
+      render(); window.scrollTo(0, 0); return;
+    }
+    var gotoDelivery = e.target.closest("[data-goto-delivery]");
+    if (gotoDelivery) {
+      state.section = "delivery";
+      var dnId = Number(gotoDelivery.getAttribute("data-goto-delivery"));
+      if (dnId) state.dnExpandedId = dnId;
+      render(); window.scrollTo(0, 0); return;
+    }
     var tFilter = e.target.closest("[data-transfer-filter]");
     if (tFilter) { state.transferFilter = tFilter.getAttribute("data-transfer-filter"); render(); return; }
     var tEdit = e.target.closest("[data-transfer-edit]");
@@ -3517,7 +3729,7 @@
       ["car_number","car_name","customer_name","customer_phone","docs_to_take","docs_to_give",
         "sale_date","submitted_date","notes","purchase_from_name","purchase_from_phone",
         "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
-        "documents_with","documents_with_name"].forEach(function (k) { payload[k] = rec[k] || ""; });
+        "documents_with","documents_with_name","documents_with_number"].forEach(function (k) { payload[k] = rec[k] || ""; });
       payload.status = "done";
       payload.done_date = new Date().toISOString().slice(0, 10);
       api("/api/transfers?id=" + encodeURIComponent(tid), { method: "PATCH",

@@ -35,9 +35,10 @@ async function ensureTable(db) {
     notes TEXT NOT NULL DEFAULT '',
     documents_with TEXT NOT NULL DEFAULT '',
     documents_with_name TEXT NOT NULL DEFAULT '',
+    documents_with_number TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
-  for (const col of ["documents_with", "documents_with_name"])
+  for (const col of ["documents_with", "documents_with_name", "documents_with_number"])
     await ensureColumn(db, "inventory_costing", col,
       `ALTER TABLE inventory_costing ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   // transfers/customers may not exist yet if Costing is used first; create
@@ -49,6 +50,7 @@ async function ensureTable(db) {
       customer_name TEXT NOT NULL DEFAULT '', customer_phone TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending',
       documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+    documents_with_number TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS customers (
@@ -56,11 +58,12 @@ async function ensureTable(db) {
       phone TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
       car_bought TEXT NOT NULL DEFAULT '',
       documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+    documents_with_number TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
   ]);
   for (const table of ["transfers", "customers"])
-    for (const col of ["documents_with", "documents_with_name"])
+    for (const col of ["documents_with", "documents_with_name", "documents_with_number"])
       await ensureColumn(db, table, col,
         `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
 
@@ -68,16 +71,16 @@ async function ensureTable(db) {
   // di ho to bhi saare columns aa jayein, purana data safe rahe.
   const TEXT_COLS = {
     inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
-      "buyer_name","notes","documents_with","documents_with_name"],
+      "buyer_name","notes","documents_with","documents_with_name","documents_with_number"],
     transfers: ["car_number","car_name","customer_name","customer_phone","status",
       "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
       "purchase_from_name","purchase_from_phone","docs_given_to_name",
       "docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name"],
+      "documents_with","documents_with_name","documents_with_number"],
     customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
       "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
       "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name"],
+      "documents_with","documents_with_name","documents_with_number"],
   };
   for (const [table, cols] of Object.entries(TEXT_COLS))
     for (const col of cols)
@@ -103,29 +106,35 @@ async function syncDocumentsWith(db, rec) {
   let synced = 0;
   if (num) {
     const a = await db.prepare(
-      `UPDATE transfers SET documents_with = ?, documents_with_name = ?,
+      `UPDATE transfers SET documents_with = ?, documents_with_name = ?, documents_with_number = ?,
          updated_at = datetime('now')
        WHERE replace(replace(upper(car_number), ' ', ''), '-', '') = ?`
-    ).bind(rec.documents_with, rec.documents_with_name, num).run();
+    ).bind(rec.documents_with, rec.documents_with_name, rec.documents_with_number || "", num).run();
     const b = await db.prepare(
-      `UPDATE customers SET documents_with = ?, documents_with_name = ?,
+      `UPDATE customers SET documents_with = ?, documents_with_name = ?, documents_with_number = ?,
          updated_at = datetime('now')
        WHERE replace(replace(upper(car_number), ' ', ''), '-', '') = ?`
-    ).bind(rec.documents_with, rec.documents_with_name, num).run();
+    ).bind(rec.documents_with, rec.documents_with_name, rec.documents_with_number || "", num).run();
     synced = (a.meta?.changes || 0) + (b.meta?.changes || 0);
   }
   if (!synced && name) {
     const a = await db.prepare(
-      `UPDATE transfers SET documents_with = ?, documents_with_name = ?,
+      `UPDATE transfers SET documents_with = ?, documents_with_name = ?, documents_with_number = ?,
          updated_at = datetime('now') WHERE lower(trim(car_name)) = ?`
-    ).bind(rec.documents_with, rec.documents_with_name, name).run();
+    ).bind(rec.documents_with, rec.documents_with_name, rec.documents_with_number || "", name).run();
     const b = await db.prepare(
-      `UPDATE customers SET documents_with = ?, documents_with_name = ?,
+      `UPDATE customers SET documents_with = ?, documents_with_name = ?, documents_with_number = ?,
          updated_at = datetime('now') WHERE lower(trim(car_bought)) = ?`
-    ).bind(rec.documents_with, rec.documents_with_name, name).run();
+    ).bind(rec.documents_with, rec.documents_with_name, rec.documents_with_number || "", name).run();
     synced = (a.meta?.changes || 0) + (b.meta?.changes || 0);
   }
   return synced;
+}
+function cleanPhone(v) {
+  let d = String(v || "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d;
 }
 function validDate(v) {
   if (!v) return true;
@@ -151,11 +160,14 @@ function parseBody(body) {
     notes: s("notes", 1000),
     documents_with: DOC_WITH.includes(body.documents_with) ? body.documents_with : "",
     documents_with_name: s("documents_with_name", 120),
+    documents_with_number: cleanPhone(body.documents_with_number),
   };
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(r.car_key)) return { error: "Invalid car." };
   if (!validDate(r.buying_date)) return { error: "Buying date sahi select karo (Day, Month, Year teeno)." };
   if (!validDate(r.selling_date)) return { error: "Selling date sahi select karo (Day, Month, Year teeno)." };
   if (r.purchase_price < 0 || r.sold_price < 0) return { error: "Amount sahi daalo." };
+  if (r.documents_with_number && !/^[6-9]\d{9}$/.test(r.documents_with_number))
+    return { error: "Documents With ka number 10-digit sahi daalo, ya blank chhod do." };
   const raw = Array.isArray(body.expenses) ? body.expenses.slice(0, 100) : [];
   const expenses = [];
   for (const e of raw) {
@@ -189,7 +201,7 @@ async function readJson(request) {
 }
 const COLS = ["car_key","car_name","car_number","buying_date","purchase_price",
   "expenses","selling_date","sold_price","buyer_name","notes",
-  "documents_with","documents_with_name"];
+  "documents_with","documents_with_name","documents_with_number"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);

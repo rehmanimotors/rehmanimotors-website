@@ -33,7 +33,7 @@ async function ensureTable(db) {
     "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
   for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
                      "docs_given_to_phone","docs_given_to_type","documents_note",
-                     "documents_with","documents_with_name"]) {
+                     "documents_with","documents_with_name","documents_with_number"]) {
     await ensureColumn(db, "transfers", col,
       `ALTER TABLE transfers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   }
@@ -51,7 +51,7 @@ async function ensureTable(db) {
     "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
   for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
                      "docs_given_to_phone","docs_given_to_type","documents_note",
-                     "documents_with","documents_with_name"])
+                     "documents_with","documents_with_name","documents_with_number"])
     await ensureColumn(db, "customers", col,
       `ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
@@ -63,9 +63,10 @@ async function ensureTable(db) {
     car_key TEXT NOT NULL UNIQUE,
     car_name TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
     documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+    documents_with_number TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
-  for (const col of ["documents_with", "documents_with_name"])
+  for (const col of ["documents_with", "documents_with_name", "documents_with_number"])
     await ensureColumn(db, "inventory_costing", col,
       `ALTER TABLE inventory_costing ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
 
@@ -73,16 +74,16 @@ async function ensureTable(db) {
   // di ho to bhi saare columns aa jayein, purana data safe rahe.
   const TEXT_COLS = {
     inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
-      "buyer_name","notes","documents_with","documents_with_name"],
+      "buyer_name","notes","documents_with","documents_with_name","documents_with_number"],
     transfers: ["car_number","car_name","customer_name","customer_phone","status",
       "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
       "purchase_from_name","purchase_from_phone","docs_given_to_name",
       "docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name"],
+      "documents_with","documents_with_name","documents_with_number"],
     customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
       "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
       "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
-      "documents_with","documents_with_name"],
+      "documents_with","documents_with_name","documents_with_number"],
   };
   for (const [table, cols] of Object.entries(TEXT_COLS))
     for (const col of cols)
@@ -106,18 +107,18 @@ async function syncCostingDocuments(db, t) {
   const num = String(t.car_number || "").toUpperCase().replace(/[\s-]/g, "");
   if (num) {
     const r = await db.prepare(
-      `UPDATE inventory_costing SET documents_with = ?, documents_with_name = ?,
+      `UPDATE inventory_costing SET documents_with = ?, documents_with_name = ?, documents_with_number = ?,
          updated_at = datetime('now')
        WHERE replace(replace(upper(car_number), ' ', ''), '-', '') = ?`
-    ).bind(t.documents_with, t.documents_with_name, num).run();
+    ).bind(t.documents_with, t.documents_with_name, t.documents_with_number || "", num).run();
     if (r.meta?.changes) return r.meta.changes;
   }
   const name = String(t.car_name || "").trim().toLowerCase();
   if (!name) return 0;
   const r = await db.prepare(
-    `UPDATE inventory_costing SET documents_with = ?, documents_with_name = ?,
+    `UPDATE inventory_costing SET documents_with = ?, documents_with_name = ?, documents_with_number = ?,
        updated_at = datetime('now') WHERE lower(trim(car_name)) = ?`
-  ).bind(t.documents_with, t.documents_with_name, name).run();
+  ).bind(t.documents_with, t.documents_with_name, t.documents_with_number || "", name).run();
   return r.meta?.changes || 0;
 }
 // Reflect a linked transfer edit back into Customer Records (switch + details).
@@ -134,12 +135,12 @@ async function syncBack(db, transferId, t) {
        purchase_from_name = ?, purchase_from_phone = ?,
        docs_given_to_name = ?, docs_given_to_phone = ?,
        docs_given_to_type = ?, documents_note = ?,
-       documents_with = ?, documents_with_name = ?,
+       documents_with = ?, documents_with_name = ?, documents_with_number = ?,
        updated_at = datetime('now') WHERE id = ?`
   ).bind(t.status === "done" ? 1 : 0, t.car_number, t.car_name, t.customer_name,
     t.customer_phone, t.sale_date, t.purchase_from_name, t.purchase_from_phone,
     t.docs_given_to_name, t.docs_given_to_phone, t.docs_given_to_type,
-    t.documents_note, t.documents_with, t.documents_with_name,
+    t.documents_note, t.documents_with, t.documents_with_name, t.documents_with_number || "",
     row.customer_id).run();
 }
 function cleanPhone(v) {
@@ -173,6 +174,7 @@ function parseBody(body) {
     documents_note: s("documents_note", 1500),
     documents_with: DOC_WITH.includes(body.documents_with) ? body.documents_with : "",
     documents_with_name: s("documents_with_name", 120),
+    documents_with_number: cleanPhone(body.documents_with_number),
   };
   if (!t.car_number && !t.car_name && !t.customer_name)
     return { error: "Car number, car name ya customer name — kuch to bharo." };
@@ -182,6 +184,8 @@ function parseBody(body) {
     return { error: "Purchase From ka number 10-digit sahi daalo, ya blank chhod do." };
   if (t.docs_given_to_phone && !/^[6-9]\d{9}$/.test(t.docs_given_to_phone))
     return { error: "Documents Given To ka number 10-digit sahi daalo, ya blank chhod do." };
+  if (t.documents_with_number && !/^[6-9]\d{9}$/.test(t.documents_with_number))
+    return { error: "Documents With ka number 10-digit sahi daalo, ya blank chhod do." };
   for (const k of ["sale_date", "submitted_date", "done_date"])
     if (!validDate(t[k])) return { error: "Ek date galat hai — dobara check karo." };
   return { transfer: t };
@@ -197,7 +201,7 @@ const COLS = ["car_number","car_name","customer_name","customer_phone","status",
   "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
   "purchase_from_name","purchase_from_phone","docs_given_to_name",
   "docs_given_to_phone","docs_given_to_type","documents_note",
-  "documents_with","documents_with_name"];
+  "documents_with","documents_with_name","documents_with_number"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
