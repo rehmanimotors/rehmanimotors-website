@@ -282,9 +282,15 @@ export async function onRequestPatch({ request, env }) {
   const { customer, error } = parseBody(body);
   if (error) return json({ error }, 400);
   await ensureTable(env.DB);
-  const prev = await env.DB.prepare("SELECT transfer_done, notes, documents_with, documents_with_name, documents_with_number FROM customers WHERE id = ?").bind(id).first();
-  // Delivery Note form Documents With nahi bhejta — blank aaye to purana
-  // value rakho, Transfer/Costing se set kiya hua wipe na ho.
+  const prev = await env.DB.prepare("SELECT transfer_done, notes, documents_with, documents_with_name, documents_with_number, purchase_from_name, purchase_from_phone, docs_given_to_name, docs_given_to_phone, docs_given_to_type, documents_note FROM customers WHERE id = ?").bind(id).first();
+  // Delivery Note form Purchase From / Documents Given To / Documents With
+  // nahi bhejta — blank aaye to purana value rakho, Transfer/Costing se
+  // set kiya hua wipe na ho.
+  if (prev) {
+    for (const k of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
+                     "docs_given_to_phone","docs_given_to_type","documents_note"])
+      if (!customer[k] && prev[k]) customer[k] = prev[k];
+  }
   if (!customer.documents_with && prev) {
     customer.documents_with = prev.documents_with || "";
     if (!customer.documents_with_name) customer.documents_with_name = prev.documents_with_name || "";

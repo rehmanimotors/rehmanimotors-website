@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v33-20261229">
+<meta name="rm-admin-version" content="admin-v34-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -3015,11 +3015,6 @@
       dnField("Insurance Expiry Date (🛡 Insurance tab me automatic jayegi)", "internal_insurance", 'type="date"') +
       '<div class="switch-row"><span class="switch"><input type="checkbox" name="internal_transfer"><span class="track"></span></span>' +
       '<span><span class="switch-lbl">Transfer ho gaya?</span><br><span class="switch-sub">ON = done, OFF = pending</span></span></div>' +
-      dnField("Purchase From — Dealer ka naam (📄 Transfer tab me jayega)", "internal_purchase_from_name", 'placeholder="Jis dealer se gaadi li"') +
-      dnField("Purchase From — Dealer number", "internal_purchase_from_phone", 'inputmode="tel" placeholder="10-digit number"') +
-      dnField("Documents Given To — Naam", "internal_docs_given_to_name", 'placeholder="Buyer ya Agent ka naam"') +
-      dnField("Documents Given To — Number", "internal_docs_given_to_phone", 'inputmode="tel" placeholder="10-digit number"') +
-      '<label>Documents kisko diye?<select name="internal_docs_given_to_type"><option value="">Select karo</option><option value="buyer">Buyer</option><option value="agent">Agent</option></select></label>' +
       '<label style="grid-column:1/-1">📄 Documents Note (kya buyer se liya, kya agent ko submit kiya)<textarea name="internal_documents_note" rows="3" placeholder="e.g. Buyer se Aadhaar + PAN liya. Agent ko RC book, Form 29/30 submit kiya."></textarea></label>' +
       '</div></div>' +
       '<div class="crm-grid" style="margin-top:10px"><label style="grid-column:1/-1">📝 Notes (note par dikhega — customer ko bhi dikhega)<textarea name="internal_notes" rows="3" placeholder="Jo notes likhoge wo delivery note par customer ko dikhega..."></textarea></label></div>' +
@@ -3283,11 +3278,6 @@
         notes: val("internal_notes"),
         dob: val("internal_dob"), insurance: val("internal_insurance"),
         transfer: !!(form.elements.internal_transfer && form.elements.internal_transfer.checked),
-        purchase_from_name: val("internal_purchase_from_name"),
-        purchase_from_phone: val("internal_purchase_from_phone"),
-        docs_given_to_name: val("internal_docs_given_to_name"),
-        docs_given_to_phone: val("internal_docs_given_to_phone"),
-        docs_given_to_type: val("internal_docs_given_to_type"),
         documents_note: val("internal_documents_note")
       };
       return { note: note, raw: raw, internal: internal };
@@ -3318,12 +3308,6 @@
       var phone = digits(c.note.buyerMobile);
       if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
       if (phone && !/^[6-9]\d{9}$/.test(phone)) return "Buyer mobile 10-digit sahi daalo, ya blank chhod do.";
-      var pf = digits(c.internal.purchase_from_phone);
-      if (pf.length === 12 && pf.indexOf("91") === 0) pf = pf.slice(2);
-      if (pf && !/^[6-9]\d{9}$/.test(pf)) return "Purchase From ka number 10-digit sahi daalo, ya blank chhod do.";
-      var dg = digits(c.internal.docs_given_to_phone);
-      if (dg.length === 12 && dg.indexOf("91") === 0) dg = dg.slice(2);
-      if (dg && !/^[6-9]\d{9}$/.test(dg)) return "Documents Given To ka number 10-digit sahi daalo, ya blank chhod do.";
       var aad = digits(c.note.buyerAadhaar);
       if (aad && aad.length !== 12) return "Buyer Aadhaar 12 digits ka hona chahiye, ya blank chhod do.";
       return "";
@@ -3381,11 +3365,11 @@
           c.note.token ? "Token " + c.note.token : "",
           c.note.balance ? "Balance " + c.note.balance : ""].filter(Boolean).join(" • ")].filter(Boolean).join("\n"),
         transfer_done: c.internal.transfer,
-        purchase_from_name: c.internal.purchase_from_name || (existing ? existing.purchase_from_name || "" : ""),
-        purchase_from_phone: c.internal.purchase_from_phone || (existing ? existing.purchase_from_phone || "" : ""),
-        docs_given_to_name: c.internal.docs_given_to_name || (existing ? existing.docs_given_to_name || "" : ""),
-        docs_given_to_phone: c.internal.docs_given_to_phone || (existing ? existing.docs_given_to_phone || "" : ""),
-        docs_given_to_type: c.internal.docs_given_to_type || (existing ? existing.docs_given_to_type || "" : ""),
+        purchase_from_name: existing ? existing.purchase_from_name || "" : "", // DN form me nahi hai — Transfer wala value preserve
+        purchase_from_phone: existing ? existing.purchase_from_phone || "" : "", // DN form me nahi hai — Transfer wala value preserve
+        docs_given_to_name: existing ? existing.docs_given_to_name || "" : "", // DN form me nahi hai — Transfer wala value preserve
+        docs_given_to_phone: existing ? existing.docs_given_to_phone || "" : "", // DN form me nahi hai — Transfer wala value preserve
+        docs_given_to_type: existing ? existing.docs_given_to_type || "" : "", // DN form me nahi hai — Transfer wala value preserve
         documents_note: c.internal.documents_note || (existing ? existing.documents_note || "" : "")
       };
       return api(existing ? "/api/customers?id=" + encodeURIComponent(existing.id) : "/api/customers", {
@@ -3450,7 +3434,7 @@
           if (form.elements.internal_dob) form.elements.internal_dob.value = linked.dob || "";
           if (form.elements.internal_insurance) form.elements.internal_insurance.value = linked.insurance_expiry || "";
           if (form.elements.internal_transfer) form.elements.internal_transfer.checked = !!linked.transfer_done;
-          ["purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note"]
+          ["documents_note"]
             .forEach(function (k) { if (form.elements["internal_" + k]) form.elements["internal_" + k].value = linked[k] || ""; });
         }
         form.scrollIntoView({ behavior: "smooth" });
