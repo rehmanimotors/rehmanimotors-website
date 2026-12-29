@@ -61,12 +61,50 @@ async function ensureTable(db) {
   await ensureColumn(db, "transfers", "customer_id",
     "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
   for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
-                     "docs_given_to_phone","docs_given_to_type","documents_note"]) {
+                     "docs_given_to_phone","docs_given_to_type","documents_note",
+                     "documents_with","documents_with_name"]) {
     await ensureColumn(db, "customers", col,
       `ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
     await ensureColumn(db, "transfers", col,
       `ALTER TABLE transfers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   }
+  await db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    car_key TEXT NOT NULL UNIQUE,
+    car_name TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
+    documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+
+  // Full column migration: koi dusri API ne pehle minimal shell table bana
+  // di ho to bhi saare columns aa jayein, purana data safe rahe.
+  const TEXT_COLS = {
+    inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
+      "buyer_name","notes","documents_with","documents_with_name"],
+    transfers: ["car_number","car_name","customer_name","customer_phone","status",
+      "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
+      "purchase_from_name","purchase_from_phone","docs_given_to_name",
+      "docs_given_to_phone","docs_given_to_type","documents_note",
+      "documents_with","documents_with_name"],
+    customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
+      "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
+      "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
+      "documents_with","documents_with_name"],
+  };
+  for (const [table, cols] of Object.entries(TEXT_COLS))
+    for (const col of cols)
+      await ensureColumn(db, table, col,
+        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  await ensureColumn(db, "inventory_costing", "purchase_price",
+    "ALTER TABLE inventory_costing ADD COLUMN purchase_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "inventory_costing", "sold_price",
+    "ALTER TABLE inventory_costing ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "customers", "sold_price",
+    "ALTER TABLE customers ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "customers", "transfer_done",
+    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "transfers", "customer_id",
+    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
     ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
 }
@@ -81,9 +119,10 @@ async function syncTransfer(db, customerId, c, prevDone, prevNotes) {
     `INSERT INTO transfers (customer_id, car_number, car_name, customer_name,
        customer_phone, status, sale_date, done_date, notes,
        purchase_from_name, purchase_from_phone, docs_given_to_name,
-       docs_given_to_phone, docs_given_to_type, documents_note)
+       docs_given_to_phone, docs_given_to_type, documents_note,
+       documents_with, documents_with_name)
      VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN date('now') ELSE '' END, ?,
-       ?, ?, ?, ?, ?, ?)
+       ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(customer_id) WHERE customer_id IS NOT NULL DO UPDATE SET
        car_number = COALESCE(NULLIF(excluded.car_number, ''), transfers.car_number),
        car_name = COALESCE(NULLIF(excluded.car_name, ''), transfers.car_name),
@@ -102,12 +141,15 @@ async function syncTransfer(db, customerId, c, prevDone, prevNotes) {
        docs_given_to_phone = COALESCE(NULLIF(excluded.docs_given_to_phone, ''), transfers.docs_given_to_phone),
        docs_given_to_type = COALESCE(NULLIF(excluded.docs_given_to_type, ''), transfers.docs_given_to_type),
        documents_note = COALESCE(NULLIF(excluded.documents_note, ''), transfers.documents_note),
+       documents_with = COALESCE(NULLIF(excluded.documents_with, ''), transfers.documents_with),
+       documents_with_name = COALESCE(NULLIF(excluded.documents_with_name, ''), transfers.documents_with_name),
        updated_at = datetime('now')`
   ).bind(customerId, c.car_number, c.car_bought, c.name, c.phone, status,
     c.purchase_date, c.transfer_done,
     (prevNotes !== undefined && prevNotes === c.notes) ? "" : c.notes,
     c.purchase_from_name, c.purchase_from_phone, c.docs_given_to_name,
     c.docs_given_to_phone, c.docs_given_to_type, c.documents_note,
+    c.documents_with || "", c.documents_with_name || "",
     changed ? 1 : 0, changed ? 1 : 0).run();
 }
 function cleanPhone(v) {
@@ -142,6 +184,8 @@ function parseBody(body) {
     docs_given_to_phone: cleanPhone(body.docs_given_to_phone),
     docs_given_to_type: ["buyer","agent"].includes(body.docs_given_to_type) ? body.docs_given_to_type : "",
     documents_note: s("documents_note", 1500),
+    documents_with: ["zeb","company","agent","customer"].includes(body.documents_with) ? body.documents_with : "",
+    documents_with_name: s("documents_with_name", 120),
   };
   if (!c.name) return { error: "Customer name is required." };
   if (c.phone && !/^[6-9]\d{9}$/.test(c.phone)) return { error: "Enter a valid 10-digit mobile/WhatsApp number, or leave it blank." };
@@ -162,7 +206,7 @@ async function readJson(request) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("bad");
   return body;
 }
-const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes","transfer_done","purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note"];
+const COLS = ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","sold_price","notes","transfer_done","purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note","documents_with","documents_with_name"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
@@ -198,7 +242,7 @@ export async function onRequestPost({ request, env }) {
     if (matches.length) {
       const keep = matches[0];
       const merged = { ...customer };
-      for (const k of ["car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes","purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note"])
+      for (const k of ["car_number","aadhaar","dob","car_bought","purchase_date","insurance_expiry","notes","purchase_from_name","purchase_from_phone","docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note","documents_with","documents_with_name"])
         if (!merged[k] && keep[k]) merged[k] = keep[k];
       if (!merged.sold_price && keep.sold_price) merged.sold_price = keep.sold_price;
       await env.DB.prepare(
@@ -234,7 +278,13 @@ export async function onRequestPatch({ request, env }) {
   const { customer, error } = parseBody(body);
   if (error) return json({ error }, 400);
   await ensureTable(env.DB);
-  const prev = await env.DB.prepare("SELECT transfer_done, notes FROM customers WHERE id = ?").bind(id).first();
+  const prev = await env.DB.prepare("SELECT transfer_done, notes, documents_with, documents_with_name FROM customers WHERE id = ?").bind(id).first();
+  // Delivery Note form Documents With nahi bhejta — blank aaye to purana
+  // value rakho, Transfer/Costing se set kiya hua wipe na ho.
+  if (!customer.documents_with && prev) {
+    customer.documents_with = prev.documents_with || "";
+    if (!customer.documents_with_name) customer.documents_with_name = prev.documents_with_name || "";
+  }
   const result = await env.DB.prepare(
     `UPDATE customers SET ${COLS.map((k) => k + " = ?").join(", ")}, updated_at = datetime('now') WHERE id = ?`
   ).bind(...COLS.map((k) => customer[k]), id).run();

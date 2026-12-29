@@ -32,7 +32,8 @@ async function ensureTable(db) {
   await ensureColumn(db, "transfers", "customer_id",
     "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
   for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
-                     "docs_given_to_phone","docs_given_to_type","documents_note"]) {
+                     "docs_given_to_phone","docs_given_to_type","documents_note",
+                     "documents_with","documents_with_name"]) {
     await ensureColumn(db, "transfers", col,
       `ALTER TABLE transfers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   }
@@ -49,11 +50,75 @@ async function ensureTable(db) {
   await ensureColumn(db, "customers", "transfer_done",
     "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
   for (const col of ["purchase_from_name","purchase_from_phone","docs_given_to_name",
-                     "docs_given_to_phone","docs_given_to_type","documents_note"])
+                     "docs_given_to_phone","docs_given_to_type","documents_note",
+                     "documents_with","documents_with_name"])
     await ensureColumn(db, "customers", col,
       `ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfers_customer
     ON transfers (customer_id) WHERE customer_id IS NOT NULL`).run();
+  // inventory_costing may not exist yet; minimal shell so Documents With
+  // changed here syncs back to Costing (its own API adds the rest).
+  await db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    car_key TEXT NOT NULL UNIQUE,
+    car_name TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
+    documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  for (const col of ["documents_with", "documents_with_name"])
+    await ensureColumn(db, "inventory_costing", col,
+      `ALTER TABLE inventory_costing ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+
+  // Full column migration: koi dusri API ne pehle minimal shell table bana
+  // di ho to bhi saare columns aa jayein, purana data safe rahe.
+  const TEXT_COLS = {
+    inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
+      "buyer_name","notes","documents_with","documents_with_name"],
+    transfers: ["car_number","car_name","customer_name","customer_phone","status",
+      "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
+      "purchase_from_name","purchase_from_phone","docs_given_to_name",
+      "docs_given_to_phone","docs_given_to_type","documents_note",
+      "documents_with","documents_with_name"],
+    customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
+      "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
+      "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
+      "documents_with","documents_with_name"],
+  };
+  for (const [table, cols] of Object.entries(TEXT_COLS))
+    for (const col of cols)
+      await ensureColumn(db, table, col,
+        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  await ensureColumn(db, "inventory_costing", "purchase_price",
+    "ALTER TABLE inventory_costing ADD COLUMN purchase_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "inventory_costing", "sold_price",
+    "ALTER TABLE inventory_costing ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "customers", "sold_price",
+    "ALTER TABLE customers ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "customers", "transfer_done",
+    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "transfers", "customer_id",
+    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
+}
+const DOC_WITH = ["zeb", "company", "agent", "customer"];
+// Documents With sync: Transfer -> matching Costing record (car number
+// first, else exact car name), so both sections always show the same.
+async function syncCostingDocuments(db, t) {
+  const num = String(t.car_number || "").toUpperCase().replace(/[\s-]/g, "");
+  if (num) {
+    const r = await db.prepare(
+      `UPDATE inventory_costing SET documents_with = ?, documents_with_name = ?,
+         updated_at = datetime('now')
+       WHERE replace(replace(upper(car_number), ' ', ''), '-', '') = ?`
+    ).bind(t.documents_with, t.documents_with_name, num).run();
+    if (r.meta?.changes) return r.meta.changes;
+  }
+  const name = String(t.car_name || "").trim().toLowerCase();
+  if (!name) return 0;
+  const r = await db.prepare(
+    `UPDATE inventory_costing SET documents_with = ?, documents_with_name = ?,
+       updated_at = datetime('now') WHERE lower(trim(car_name)) = ?`
+  ).bind(t.documents_with, t.documents_with_name, name).run();
+  return r.meta?.changes || 0;
 }
 // Reflect a linked transfer edit back into Customer Records (switch + details).
 async function syncBack(db, transferId, t) {
@@ -69,11 +134,13 @@ async function syncBack(db, transferId, t) {
        purchase_from_name = ?, purchase_from_phone = ?,
        docs_given_to_name = ?, docs_given_to_phone = ?,
        docs_given_to_type = ?, documents_note = ?,
+       documents_with = ?, documents_with_name = ?,
        updated_at = datetime('now') WHERE id = ?`
   ).bind(t.status === "done" ? 1 : 0, t.car_number, t.car_name, t.customer_name,
     t.customer_phone, t.sale_date, t.purchase_from_name, t.purchase_from_phone,
     t.docs_given_to_name, t.docs_given_to_phone, t.docs_given_to_type,
-    t.documents_note, row.customer_id).run();
+    t.documents_note, t.documents_with, t.documents_with_name,
+    row.customer_id).run();
 }
 function cleanPhone(v) {
   let d = String(v || "").replace(/\D/g, "");
@@ -104,6 +171,8 @@ function parseBody(body) {
     docs_given_to_phone: cleanPhone(body.docs_given_to_phone),
     docs_given_to_type: ["buyer","agent"].includes(body.docs_given_to_type) ? body.docs_given_to_type : "",
     documents_note: s("documents_note", 1500),
+    documents_with: DOC_WITH.includes(body.documents_with) ? body.documents_with : "",
+    documents_with_name: s("documents_with_name", 120),
   };
   if (!t.car_number && !t.car_name && !t.customer_name)
     return { error: "Car number, car name ya customer name — kuch to bharo." };
@@ -127,7 +196,8 @@ async function readJson(request) {
 const COLS = ["car_number","car_name","customer_name","customer_phone","status",
   "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
   "purchase_from_name","purchase_from_phone","docs_given_to_name",
-  "docs_given_to_phone","docs_given_to_type","documents_note"];
+  "docs_given_to_phone","docs_given_to_type","documents_note",
+  "documents_with","documents_with_name"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
@@ -161,12 +231,15 @@ export async function onRequestPost({ request, env }) {
       ).bind(...COLS.map(k => transfer[k]), keepId).run();
       for (const dup of results.slice(1))
         await env.DB.prepare("DELETE FROM transfers WHERE id = ?").bind(dup.id).run();
+      await syncBack(env.DB, keepId, transfer);
+      await syncCostingDocuments(env.DB, transfer);
       return json({ ok: true, id: keepId, updated: true, duplicatesRemoved: results.length - 1 });
     }
   }
   const r = await env.DB.prepare(
     `INSERT INTO transfers (${COLS.join(", ")}) VALUES (${COLS.map(() => "?").join(", ")})`
   ).bind(...COLS.map(k => transfer[k])).run();
+  await syncCostingDocuments(env.DB, transfer);
   return json({ ok: true, id: r.meta?.last_row_id ?? null }, 201);
 }
 export async function onRequestPatch({ request, env }) {
@@ -185,6 +258,7 @@ export async function onRequestPatch({ request, env }) {
   ).bind(...COLS.map(k => transfer[k]), id).run();
   if (!(r.meta?.changes ?? 0)) return json({ error: "Record not found." }, 404);
   await syncBack(env.DB, id, transfer);
+  await syncCostingDocuments(env.DB, transfer);
   return json({ ok: true, id });
 }
 export async function onRequestDelete({ request, env }) {

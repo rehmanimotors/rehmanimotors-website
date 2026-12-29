@@ -15,6 +15,11 @@ function originOk(request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 async function adminOk(request, env) { return sharedAdminOk(request, env); }
+async function ensureColumn(db, table, col, ddl) {
+  const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!(results || []).some((r) => r.name === col)) await db.prepare(ddl).run();
+}
+const DOC_WITH = ["zeb", "company", "agent", "customer"];
 async function ensureTable(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS inventory_costing (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,8 +33,99 @@ async function ensureTable(db) {
     sold_price INTEGER NOT NULL DEFAULT 0,
     buyer_name TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
+    documents_with TEXT NOT NULL DEFAULT '',
+    documents_with_name TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')))`).run();
+  for (const col of ["documents_with", "documents_with_name"])
+    await ensureColumn(db, "inventory_costing", col,
+      `ALTER TABLE inventory_costing ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  // transfers/customers may not exist yet if Costing is used first; create
+  // minimal shells (their own APIs add the rest) so Documents With can sync.
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER,
+      car_number TEXT NOT NULL DEFAULT '', car_name TEXT NOT NULL DEFAULT '',
+      customer_name TEXT NOT NULL DEFAULT '', customer_phone TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS customers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '', car_number TEXT NOT NULL DEFAULT '',
+      car_bought TEXT NOT NULL DEFAULT '',
+      documents_with TEXT NOT NULL DEFAULT '', documents_with_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')))`),
+  ]);
+  for (const table of ["transfers", "customers"])
+    for (const col of ["documents_with", "documents_with_name"])
+      await ensureColumn(db, table, col,
+        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+
+  // Full column migration: koi dusri API ne pehle minimal shell table bana
+  // di ho to bhi saare columns aa jayein, purana data safe rahe.
+  const TEXT_COLS = {
+    inventory_costing: ["car_name","car_number","buying_date","expenses","selling_date",
+      "buyer_name","notes","documents_with","documents_with_name"],
+    transfers: ["car_number","car_name","customer_name","customer_phone","status",
+      "docs_to_take","docs_to_give","sale_date","submitted_date","done_date","notes",
+      "purchase_from_name","purchase_from_phone","docs_given_to_name",
+      "docs_given_to_phone","docs_given_to_type","documents_note",
+      "documents_with","documents_with_name"],
+    customers: ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
+      "insurance_expiry","notes","purchase_from_name","purchase_from_phone",
+      "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
+      "documents_with","documents_with_name"],
+  };
+  for (const [table, cols] of Object.entries(TEXT_COLS))
+    for (const col of cols)
+      await ensureColumn(db, table, col,
+        `ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  await ensureColumn(db, "inventory_costing", "purchase_price",
+    "ALTER TABLE inventory_costing ADD COLUMN purchase_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "inventory_costing", "sold_price",
+    "ALTER TABLE inventory_costing ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "customers", "sold_price",
+    "ALTER TABLE customers ADD COLUMN sold_price INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "customers", "transfer_done",
+    "ALTER TABLE customers ADD COLUMN transfer_done INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "transfers", "customer_id",
+    "ALTER TABLE transfers ADD COLUMN customer_id INTEGER");
+}
+// Documents With sync: costing -> matching Transfer record + customer record
+// (match by car number first, else exact car name). Same value everywhere,
+// so Zeb can later change it from Transfer pending list without costing code.
+async function syncDocumentsWith(db, rec) {
+  const num = String(rec.car_number || "").toUpperCase().replace(/[\s-]/g, "");
+  const name = String(rec.car_name || "").trim().toLowerCase();
+  let synced = 0;
+  if (num) {
+    const a = await db.prepare(
+      `UPDATE transfers SET documents_with = ?, documents_with_name = ?,
+         updated_at = datetime('now')
+       WHERE replace(replace(upper(car_number), ' ', ''), '-', '') = ?`
+    ).bind(rec.documents_with, rec.documents_with_name, num).run();
+    const b = await db.prepare(
+      `UPDATE customers SET documents_with = ?, documents_with_name = ?,
+         updated_at = datetime('now')
+       WHERE replace(replace(upper(car_number), ' ', ''), '-', '') = ?`
+    ).bind(rec.documents_with, rec.documents_with_name, num).run();
+    synced = (a.meta?.changes || 0) + (b.meta?.changes || 0);
+  }
+  if (!synced && name) {
+    const a = await db.prepare(
+      `UPDATE transfers SET documents_with = ?, documents_with_name = ?,
+         updated_at = datetime('now') WHERE lower(trim(car_name)) = ?`
+    ).bind(rec.documents_with, rec.documents_with_name, name).run();
+    const b = await db.prepare(
+      `UPDATE customers SET documents_with = ?, documents_with_name = ?,
+         updated_at = datetime('now') WHERE lower(trim(car_bought)) = ?`
+    ).bind(rec.documents_with, rec.documents_with_name, name).run();
+    synced = (a.meta?.changes || 0) + (b.meta?.changes || 0);
+  }
+  return synced;
 }
 function validDate(v) {
   if (!v) return true;
@@ -53,6 +149,8 @@ function parseBody(body) {
     sold_price: money(body.sold_price),
     buyer_name: s("buyer_name", 120),
     notes: s("notes", 1000),
+    documents_with: DOC_WITH.includes(body.documents_with) ? body.documents_with : "",
+    documents_with_name: s("documents_with_name", 120),
   };
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(r.car_key)) return { error: "Invalid car." };
   if (!validDate(r.buying_date)) return { error: "Buying date sahi select karo (Day, Month, Year teeno)." };
@@ -90,7 +188,8 @@ async function readJson(request) {
   return body;
 }
 const COLS = ["car_key","car_name","car_number","buying_date","purchase_price",
-  "expenses","selling_date","sold_price","buyer_name","notes"];
+  "expenses","selling_date","sold_price","buyer_name","notes",
+  "documents_with","documents_with_name"];
 
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);
@@ -117,7 +216,8 @@ export async function onRequestPost({ request, env }) {
      ON CONFLICT(car_key) DO UPDATE SET ${COLS.slice(1).map(k => k + " = excluded." + k).join(", ")},
      updated_at = datetime('now')`
   ).bind(...COLS.map(k => record[k])).run();
-  return json({ ok: true, car_key: record.car_key });
+  const synced = await syncDocumentsWith(env.DB, record);
+  return json({ ok: true, car_key: record.car_key, documentsSynced: synced });
 }
 export async function onRequestDelete({ request, env }) {
   if (!env.DB) return json({ error: "Storage is not set up yet." }, 503);

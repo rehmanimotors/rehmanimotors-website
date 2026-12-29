@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v29-20261229">
+<meta name="rm-admin-version" content="admin-v30-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -222,6 +222,81 @@
   .tag-normal{background:var(--tint);color:var(--indigo)}
   .tag-low{background:rgba(91,95,122,.14);color:var(--muted)}
   .tag-assignee{background:rgba(124,58,237,.13);color:var(--violet)}
+
+
+  /* ---------- Costing (premium, phone-first) + Documents With ---------- */
+  .cost-hero{background:linear-gradient(145deg,#1e1b4b,#4f46c8 55%,#7c3aed);color:#fff;
+    border-radius:22px;padding:20px 18px 16px;margin:16px 0 14px;
+    box-shadow:0 18px 38px rgba(63,58,160,.32);border:1px solid rgba(255,255,255,.18)}
+  .cost-hero .ch-title{font-size:13px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+  .cost-hero .ch-total{font-size:30px;font-weight:900;line-height:1.15;margin-top:4px;letter-spacing:-.01em}
+  .cost-hero .ch-sub{font-size:13.5px;opacity:.88;font-weight:650}
+  .cost-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+  .cost-stat{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);
+    border-radius:16px;padding:12px 14px;backdrop-filter:blur(4px)}
+  .cost-stat .cs-lbl{font-size:11.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+  .cost-stat .cs-val{font-size:20px;font-weight:900;margin-top:2px}
+  .cost-stat .cs-val.pos{color:#86efac}.cost-stat .cs-val.neg{color:#fda4af}
+  .cost-hero .actions{margin-top:14px}
+  .cost-hero .btn-edit{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff}
+  .cost-hero .btn-delete{background:rgba(255,255,255,.1);border-color:rgba(253,164,175,.7);color:#fecdd3}
+  .cost-hero .msg{color:#fff;padding:8px 0 0}
+  .cost-hero .crm-grid label{color:rgba(255,255,255,.9)}
+  .cost-card{border-radius:20px;padding:18px;border:1px solid rgba(91,91,214,.18)}
+  .cost-card .card-name{font-size:18px}
+  .cost-summary{margin-top:12px;border-radius:16px;padding:14px 16px;line-height:1.65;
+    background:linear-gradient(145deg,#eef0fd,#f5f3ff);border:1px solid rgba(91,91,214,.22);font-size:14.5px;color:#33375a}
+  .cost-summary .cs-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .cost-summary .cs-big{font-size:19px;font-weight:900;color:var(--indigo);margin-top:6px}
+  .cost-summary.empty{background:#f8f9ff;border-style:dashed;color:var(--muted)}
+  .cost-form{border-radius:20px;padding:18px;margin-top:12px;
+    background:linear-gradient(180deg,#fff,#fbfbff);border:1.5px solid rgba(91,91,214,.3);
+    box-shadow:0 14px 34px rgba(63,58,160,.14)}
+  .cost-form h2.group{margin:0 0 4px;font-size:20px}
+  .cost-section{margin-top:18px;padding:16px;border-radius:16px;background:#f8f9ff;
+    border:1px solid var(--line-soft)}
+  .cost-section-title{font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--indigo);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .cost-form label{font-size:13px;font-weight:800;color:var(--muted);display:block}
+  .cost-form input,.cost-form select,.cost-form textarea{width:100%;margin-top:6px;padding:13px 14px;
+    border:1.5px solid var(--line-soft);border-radius:14px;font-size:16px;background:#fff;color:var(--ink);font:inherit;
+    transition:border-color .15s ease,box-shadow .15s ease}
+  .cost-form input:focus,.cost-form select:focus,.cost-form textarea:focus{outline:none;
+    border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,58,237,.16)}
+  .cost-form .exp-row{background:#fff;border:1px solid var(--line-soft);border-radius:14px;
+    padding:12px;margin-bottom:10px;align-items:end}
+  .cost-live{margin-top:14px;border-radius:16px;padding:16px;color:#fff;line-height:1.65;font-size:15px;
+    background:linear-gradient(145deg,#312e81,#5b5bd6);box-shadow:0 12px 26px rgba(63,58,160,.28)}
+  .cost-live .cost-total{color:#fff;font-size:20px;font-weight:900}
+  .cost-live .cost-profit{color:#86efac}.cost-live .cost-loss{color:#fda4af}
+  .cost-check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:13px 14px;
+    border-radius:14px;background:#fff7ed;border:1px dashed #f59e0b;font-size:14px;font-weight:700;color:#7c2d12}
+  .cost-check input{width:20px;height:20px;margin:1px 0 0;flex:0 0 20px;accent-color:var(--violet)}
+  .cost-form .actions .btn-primary{flex:1;min-width:180px}
+  .cost-lock{max-width:480px;margin:18px auto;border-radius:22px;padding:26px 22px;text-align:center}
+  .cost-lock h2.group{margin-top:0}
+  .cost-lock .crm-grid{grid-template-columns:1fr;text-align:left}
+  .tag-doc-zeb{background:rgba(91,91,214,.14);color:var(--indigo);border:1px solid rgba(91,91,214,.35)}
+  .tag-doc-company{background:rgba(217,119,6,.16);color:#b45309;border:1px solid rgba(217,119,6,.4)}
+  .tag-doc-agent{background:rgba(124,58,237,.14);color:var(--violet);border:1px solid rgba(124,58,237,.35)}
+  .tag-doc-customer{background:rgba(22,163,74,.14);color:#15803d;border:1px solid rgba(22,163,74,.35)}
+  .doc-quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding:11px 12px;
+    border-radius:14px;background:#f8f9ff;border:1px solid var(--line-soft)}
+  .doc-quick .dq-lbl{font-weight:900;font-size:13.5px;color:var(--indigo)}
+  .doc-quick select,.doc-quick input{padding:10px 12px;border:1.5px solid var(--line-soft);
+    border-radius:12px;font-size:15px;background:#fff;color:var(--ink);font:inherit;font-weight:750}
+  .doc-quick select:focus,.doc-quick input:focus{outline:none;border-color:var(--violet);
+    box-shadow:0 0 0 3px rgba(124,58,237,.16)}
+  .doc-quick input{flex:1;min-width:130px}
+  .doc-quick select:disabled,.doc-quick input:disabled{opacity:.55}
+  @media(max-width:640px){
+    .cost-hero .ch-total{font-size:25px}
+    .cost-form,.cost-card{padding:14px}
+    .cost-section{padding:13px}
+    .cost-form .exp-row{grid-template-columns:1fr auto}
+    .cost-form .exp-row label:nth-child(2){grid-column:1/-1;order:3}
+    .doc-quick select{flex:1}
+  }
 
   @media(max-width:820px){
     .app{flex-direction:column}
@@ -1062,6 +1137,47 @@
     return btns;
   }
 
+
+  /* Documents With: documents abhi kiske paas hain — Zeb / Company /
+     Agent / Customer. Costing aur Transfer dono me same value, sync hoti hai. */
+  var DOC_WITH_OPTS = [
+    { v: "zeb", label: "Zeb (mere paas)" },
+    { v: "company", label: "Company" },
+    { v: "agent", label: "Agent" },
+    { v: "customer", label: "Customer" }
+  ];
+  function docWithLabel(v) {
+    var o = DOC_WITH_OPTS.filter(function (x) { return x.v === v; })[0];
+    return o ? o.label : "";
+  }
+  function docWithBadge(v, name) {
+    if (!v) return "";
+    return ' <span class="tag tag-doc-' + esc(v) + '">📄 Documents: ' +
+      esc(docWithLabel(v)) + (name ? " — " + esc(name) : "") + "</span>";
+  }
+  function docWithOptions(selected) {
+    return '<option value="">Select karo — documents kiske paas hain?</option>' +
+      DOC_WITH_OPTS.map(function (o) {
+        return '<option value="' + o.v + '"' + (selected === o.v ? " selected" : "") +
+          ">" + esc(o.label) + "</option>";
+      }).join("");
+  }
+  function normCarNum(v) { return String(v || "").toUpperCase().replace(/[\s-]/g, ""); }
+  function normCarName(v) {
+    return String(v || "").trim().toLowerCase().replace(/^\d{4}\s+/, "").replace(/\s+/g, " ");
+  }
+  function transferMatchForCosting(c, rec) {
+    var num = normCarNum(rec && rec.car_number);
+    var rows = transferRows();
+    if (num) {
+      var byNum = rows.filter(function (t) { return normCarNum(t.car_number) === num; })[0];
+      if (byNum) return byNum;
+    }
+    var names = [normCarName(rec && rec.car_name), normCarName(c && c.name)].filter(Boolean);
+    return rows.filter(function (t) {
+      return names.indexOf(normCarName(t.car_name)) !== -1;
+    })[0] || null;
+  }
   function fmtINR(n) { return "₹" + (Number(n) || 0).toLocaleString("en-IN"); }
   function costingFor(carKey) {
     return state.costing.filter(function (x) { return x.car_key === carKey; })[0] || null;
@@ -1096,45 +1212,64 @@
     var rec = costingFor(c.id);
     var t = costingTotals(rec);
     var open = state.costOpenKey === c.id;
+    var matchedTransfer = transferMatchForCosting(c, rec);
+    var docWith = (rec && rec.documents_with) || (matchedTransfer && matchedTransfer.documents_with) || "";
+    var docWithName = (rec && rec.documents_with_name) ||
+      (matchedTransfer && matchedTransfer.documents_with_name) || "";
     var summary = rec && (t.purchase || t.kharcha)
-      ? '<div class="cost-line">🧾 <b>Purchase:</b> ' + fmtINR(t.purchase) +
-        " • <b>Kharcha:</b> " + fmtINR(t.kharcha) +
-        '<br><span class="cost-total">Gaadi abhi tak ' + fmtINR(t.total) + " ki padi hai</span>" +
-        (t.sold ? '<br><b>Sold:</b> ' + fmtINR(t.sold) +
+      ? '<div class="cost-summary"><div class="cs-row"><span>🧾 <b>Purchase:</b> ' + fmtINR(t.purchase) +
+        '</span><span><b>Kharcha:</b> ' + fmtINR(t.kharcha) + "</span></div>" +
+        '<div class="cs-big">Gaadi abhi tak ' + fmtINR(t.total) + " ki padi hai</div>" +
+        (t.sold ? '<div class="cs-row"><span><b>Sold:</b> ' + fmtINR(t.sold) +
           (rec.selling_date ? " (" + fmtDate(rec.selling_date) + ")" : "") +
-          ' • <span class="' + (t.profit >= 0 ? "cost-profit" : "cost-loss") + '">' +
-          (t.profit >= 0 ? "Profit " : "Loss ") + fmtINR(Math.abs(t.profit)) + "</span>" : "") +
+          '</span><span class="' + (t.profit >= 0 ? "cost-profit" : "cost-loss") + '">' +
+          (t.profit >= 0 ? "Profit " : "Loss ") + fmtINR(Math.abs(t.profit)) + "</span></div>" : "") +
+        (docWith ? '<div style="margin-top:8px">' + docWithBadge(docWith, docWithName) + "</div>" : "") +
         "</div>"
-      : '<div class="cost-line">🧾 Costing abhi nahi bhari — buying price aur kharcha daalo, total automatic niklega.</div>';
+      : '<div class="cost-summary empty">🧾 Costing abhi nahi bhari — buying price aur kharcha daalo, total automatic niklega.' +
+        (docWith ? '<div style="margin-top:8px">' + docWithBadge(docWith, docWithName) + "</div>" : "") +
+        "</div>";
     var html = summary +
       '<div class="actions"><button class="btn ' + (open ? "btn-edit" : "btn-primary") +
       ' btn-small" type="button" data-cost-toggle="' + esc(c.id) + '">' +
       (open ? "✕ Costing band karo" : "🧾 Costing / Kharcha") + "</button></div>";
     if (!open) return html;
     rec = rec || { car_name: c.name, car_number: "", buying_date: "", purchase_price: "",
-      expenses: [], selling_date: "", sold_price: "", buyer_name: "", notes: "" };
-    html += '<form class="card" data-cost-form="' + esc(c.id) + '" data-car-name="' + esc(c.name) +
+      expenses: [], selling_date: "", sold_price: "", buyer_name: "", notes: "",
+      documents_with: "", documents_with_name: "" };
+    if (!rec.documents_with && matchedTransfer) {
+      rec = Object.assign({}, rec, { documents_with: matchedTransfer.documents_with || "",
+        documents_with_name: matchedTransfer.documents_with_name || "" });
+    }
+    html += '<form class="cost-form" data-cost-form="' + esc(c.id) + '" data-car-name="' + esc(c.name) +
       '" data-car-kind="' + esc(c.kind) + '" data-car-dbid="' + esc(c.dbId || "") +
-      '" style="margin-top:10px"><h2 class="group" style="margin-top:0">🧾 ' + esc(c.name) + ' — Costing</h2>' +
-      '<div class="crm-grid">' +
+      '"><h2 class="group">🧾 ' + esc(c.name) + ' — Costing</h2>' +
+      '<p class="hint" style="margin:0">Purchase, kharcha, documents aur selling — sab ek jagah. Sirf aapko dikhega.</p>' +
+      '<div class="cost-section"><div class="cost-section-title">🚗 Purchase</div><div class="crm-grid">' +
       dateField("Buying date", "buying_date", rec.buying_date || "") +
       '<label>Car name<input name="car_name" value="' + esc(rec.car_name || c.name) + '"></label>' +
-      '<label>Car number<input name="car_number" placeholder="MH02AB1234" value="' + esc(rec.car_number || "") + '"></label>' +
+      '<label>Car number<input name="car_number" placeholder="MH02AB1234" style="text-transform:uppercase" value="' + esc(rec.car_number || "") + '"></label>' +
       '<label>Purchase price — kitne ki li (₹)<input name="purchase_price" inputmode="numeric" placeholder="e.g. 243000" value="' + esc(rec.purchase_price || "") + '"></label>' +
-      "</div>" +
-      '<h2 class="group">Kharcha (Petrol / Diesel / CNG / Mechanic / Painter / Extra)</h2>' +
+      "</div></div>" +
+      '<div class="cost-section"><div class="cost-section-title">📄 Documents With</div><div class="crm-grid">' +
+      '<label>Documents abhi kiske paas hain?<select name="documents_with">' +
+        docWithOptions(rec.documents_with || "") + "</select></label>" +
+      '<label>Naam (optional)<input name="documents_with_name" placeholder="e.g. company / agent ka naam" value="' +
+        esc(rec.documents_with_name || "") + '"></label>' +
+      '</div><p class="hint" style="margin:10px 0 0">Ye Transfer / Documents me bhi dikhega — wahan se bina costing khole change kar sakte ho, yahan automatic update ho jayega.</p></div>' +
+      '<div class="cost-section"><div class="cost-section-title">🧾 Kharcha</div>' +
       '<div data-exp-list>' + ((rec.expenses && rec.expenses.length ? rec.expenses : [null])
         .map(expenseRow).join("")) + "</div>" +
       '<button class="btn btn-edit btn-small" type="button" data-exp-add>➕ Aur kharcha add karo</button>' +
-      '<div class="cost-line" data-cost-live></div>' +
-      '<h2 class="group">Selling (jab bik jaye)</h2><div class="crm-grid">' +
+      '<div class="cost-live" data-cost-live></div></div>' +
+      '<div class="cost-section"><div class="cost-section-title">💰 Selling (jab bik jaye)</div><div class="crm-grid">' +
       dateField("Selling date", "selling_date", rec.selling_date || "") +
       '<label>Sold price (₹)<input name="sold_price" inputmode="numeric" placeholder="e.g. 285000" value="' + esc(rec.sold_price || "") + '"></label>' +
       '<label>Buyer name (optional)<input name="buyer_name" value="' + esc(rec.buyer_name || "") + '"></label>' +
       '<label>Notes<input name="notes" value="' + esc(rec.notes || "") + '"></label>' +
       "</div>" +
-      '<label style="display:block;margin-top:10px;font-size:13.5px"><input type="checkbox" name="mark_sold" style="width:auto"> ' +
-      "Selling date/price bharne par car ko SOLD bhi mark karo (main page se hat jayegi)</label>" +
+      '<label class="cost-check"><input type="checkbox" name="mark_sold"> ' +
+      "<span>Selling date/price bharne par car ko SOLD bhi mark karo (main page se hat jayegi)</span></label></div>" +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit" style="width:auto;margin:0">Costing Save Karo</button>' +
       (costingFor(c.id) ? '<button class="btn btn-delete btn-small" type="button" data-cost-delete="' + esc(c.id) + '">Costing Delete</button>' : "") +
       '</div><p class="msg" data-cost-msg></p></form>';
@@ -1195,7 +1330,9 @@
           selling_date: form.elements.selling_date.value,
           sold_price: form.elements.sold_price.value,
           buyer_name: form.elements.buyer_name.value.trim(),
-          notes: form.elements.notes.value.trim()
+          notes: form.elements.notes.value.trim(),
+          documents_with: form.elements.documents_with.value,
+          documents_with_name: form.elements.documents_with_name.value.trim()
         };
         var markSold = form.elements.mark_sold.checked && (data.selling_date || data.sold_price);
         var btn = form.querySelector('button[type="submit"]');
@@ -1264,10 +1401,10 @@
     if (!state.costUnlocked) {
       if (state.costCodeSet === null) {
         checkCostingCodeSet();
-        return html + '<div class="card"><p class="msg">🔐 Costing lock check ho raha hai…</p></div>';
+        return html + '<div class="card cost-lock"><p class="msg">🔐 Costing lock check ho raha hai…</p></div>';
       }
       if (!state.costCodeSet) {
-        return html + '<div class="card"><h2 class="group" style="margin-top:0">🔐 Pehli baar security code set karo</h2>' +
+        return html + '<div class="card cost-lock"><h2 class="group">🔐 Pehli baar security code set karo</h2>' +
           '<p class="hint">Ye code admin password se <b>alag</b> rakho. Costing kholne ke liye har baar yehi code lagega. Code bhool gaye to costing nahi khulegi — yaad rakhna.</p>' +
           '<form id="cost-set-form" class="crm-grid">' +
           '<label>Naya security code<input type="password" name="code" autocomplete="new-password" required placeholder="Kam se kam 4 characters"></label>' +
@@ -1275,7 +1412,7 @@
           '<div><button class="btn btn-primary" type="submit" style="width:100%">Code Set Karke Costing Kholo</button></div>' +
           '</form><p class="msg error" id="cost-auth-msg">' + esc(state.costMsg) + '</p></div>';
       }
-      return html + '<div class="card"><h2 class="group" style="margin-top:0">🔐 Costing Locked</h2>' +
+      return html + '<div class="card cost-lock"><h2 class="group">🔐 Costing Locked</h2>' +
         '<p class="hint">Purchase price, kharcha aur profit dekhne ke liye apna security code daalo.</p>' +
         '<form id="cost-unlock-form" class="crm-grid">' +
         '<label>Security code<input type="password" name="code" autocomplete="current-password" required autofocus></label>' +
@@ -1292,11 +1429,15 @@
       totPurchase += t.purchase; totKharcha += t.kharcha;
       if (t.sold) { totProfit += t.profit; soldCount++; }
     });
-    html += '<div class="card"><div class="cost-line">🧾 <b>Total Purchase:</b> ' + fmtINR(totPurchase) +
-      ' • <b>Total Kharcha:</b> ' + fmtINR(totKharcha) +
-      '<br><span class="cost-total">Sab gaadiyan abhi tak ' + fmtINR(totPurchase + totKharcha) + ' ki padi hain</span>' +
-      (soldCount ? '<br><b>Biki hui ' + soldCount + ' gaadiyon ka ' +
-        (totProfit >= 0 ? "profit " : "loss ") + fmtINR(Math.abs(totProfit)) + '</b>' : "") +
+    html += '<div class="cost-hero"><div class="ch-title">🔐 Costing Summary — Sirf Aapke Liye</div>' +
+      '<div class="ch-total">' + fmtINR(totPurchase + totKharcha) + '</div>' +
+      '<div class="ch-sub">Sab gaadiyan abhi tak itne ki padi hain (purchase + kharcha)</div>' +
+      '<div class="cost-stats">' +
+      '<div class="cost-stat"><div class="cs-lbl">Total Purchase</div><div class="cs-val">' + fmtINR(totPurchase) + '</div></div>' +
+      '<div class="cost-stat"><div class="cs-lbl">Total Kharcha</div><div class="cs-val">' + fmtINR(totKharcha) + '</div></div>' +
+      (soldCount ? '<div class="cost-stat"><div class="cs-lbl">Biki ' + soldCount + ' gaadi — ' +
+        (totProfit >= 0 ? "Profit" : "Loss") + '</div><div class="cs-val ' +
+        (totProfit >= 0 ? "pos" : "neg") + '">' + fmtINR(Math.abs(totProfit)) + '</div></div>' : "") +
       '</div><div class="actions">' +
       '<button class="btn btn-edit btn-small" type="button" id="cost-change-toggle">' +
       (state.costChangeOpen ? "✕ Code change band karo" : "🔑 Security Code Change Karo") + '</button>' +
@@ -1314,7 +1455,7 @@
     html += '<input class="search" id="cost-search" type="search" placeholder="Search car..." value="' + esc(state.costSearch) + '">';
     html += '<h2 class="group">Sab Gaadiyan (' + all.length + ')</h2>';
     html += all.length ? all.map(function (c) {
-      return '<article class="card"><div class="card-top"><span class="card-name">' + esc(c.name) +
+      return '<article class="card cost-card"><div class="card-top"><span class="card-name">' + esc(c.name) +
         " " + statusTag(c.status) + '</span><span class="card-time">Asking ' + esc(fmtPrice(c.price)) + "</span></div>" +
         '<div class="details">' + esc(c.sub) + "</div>" + costingSection(c) + "</article>";
     }).join("") : '<p class="msg">Koi car nahi mili.</p>';
@@ -1541,7 +1682,8 @@
   function transferCard(t) {
     return '<article class="card' + (t.status === "pending" || t.status === "not_started" ? " soon" : "") + '">' +
       '<div class="card-top"><span class="card-name">' + esc(t.car_number || t.car_name || "Car") +
-      ' <span class="tag tag-' + esc(t.status) + '">' + transferStatusLabel(t.status) + "</span></span>" +
+      ' <span class="tag tag-' + esc(t.status) + '">' + transferStatusLabel(t.status) + "</span>" +
+      docWithBadge(t.documents_with, t.documents_with_name) + "</span>" +
       '<span class="card-time">' + esc(t.customer_name || "") + "</span></div>" +
       '<div class="details">' +
       (t.customer_id ? '<b>Source:</b> Delivery Note se auto 🔄<br>' : "") +
@@ -1558,6 +1700,12 @@
       detail("RTO submitted", t.submitted_date ? fmtDate(t.submitted_date) : "") +
       detail("Transfer done", t.done_date ? fmtDate(t.done_date) : "") +
       detail("Notes", t.notes) + "</div>" +
+      '<div class="doc-quick"><span class="dq-lbl">📄 Documents With:</span>' +
+      '<select data-doc-with="' + esc(t.id) + '" aria-label="Documents kiske paas hain">' +
+        docWithOptions(t.documents_with || "") + "</select>" +
+      '<input data-doc-with-name="' + esc(t.id) + '" placeholder="Naam (optional)" value="' +
+        esc(t.documents_with_name || "") + '">' +
+      '<span class="hint" style="margin:0" data-doc-with-msg="' + esc(t.id) + '"></span></div>' +
       '<div class="actions">' + waBtn(t.customer_phone, "WhatsApp Customer") + callBtn(t.customer_phone, "Call Customer") +
       waBtn(t.purchase_from_phone, "WhatsApp Dealer") + callBtn(t.purchase_from_phone, "Call Dealer") +
       waBtn(t.docs_given_to_phone, "WhatsApp " + (t.docs_given_to_type === "agent" ? "Agent" : "Docs Wale ko")) +
@@ -1850,7 +1998,7 @@
       if (state.transferFilter === "pending" && t.status === "done") return false;
       if (state.transferFilter === "done" && t.status !== "done") return false;
       if (!q) return true;
-      return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes, t.purchase_from_name, t.purchase_from_phone, t.docs_given_to_name, t.docs_given_to_phone, t.documents_note]
+      return [t.car_number, t.car_name, t.customer_name, t.customer_phone, t.docs_to_take, t.docs_to_give, t.notes, t.purchase_from_name, t.purchase_from_phone, t.docs_given_to_name, t.docs_given_to_phone, t.documents_note, t.documents_with, docWithLabel(t.documents_with), t.documents_with_name]
         .join(" ").toLowerCase().indexOf(q) !== -1;
     });
     var pend = transferRows().filter(function (t) { return t.status !== "done"; }).length;
@@ -1873,6 +2021,9 @@
       '<label>Documents Given To — Naam<input name="docs_given_to_name" placeholder="Buyer ya Agent ka naam"></label>' +
       '<label>Documents Given To — Number<input name="docs_given_to_phone" inputmode="tel" placeholder="10-digit number"></label>' +
       '<label>Documents kisko diye?<select name="docs_given_to_type"><option value="">Select karo</option><option value="buyer">Buyer</option><option value="agent">Agent</option></select></label>' +
+      '<label>📄 Documents With — abhi kiske paas hain?<select name="documents_with">' +
+        docWithOptions("") + "</select></label>" +
+      '<label>Documents With — Naam (optional)<input name="documents_with_name" placeholder="e.g. company / agent ka naam"></label>' +
       '<label style="grid-column:1/-1">📄 Documents Note (kya buyer se liya, kya agent ko submit kiya)<textarea name="documents_note" rows="3" placeholder="e.g. Buyer se Aadhaar + PAN liya. Agent ko RC book, Form 29/30, insurance copy submit kiya."></textarea></label>' +
       '<label style="grid-column:1/-1">Customer se lena hai (pending documents)<textarea name="docs_to_take" rows="2" placeholder="e.g. Aadhaar copy, PAN, address proof"></textarea></label>' +
       '<label style="grid-column:1/-1">Customer ko dena hai<textarea name="docs_to_give" rows="2" placeholder="e.g. RC book, insurance copy, NOC"></textarea></label>' +
@@ -1903,7 +2054,8 @@
       if (t) ["car_number","car_name","customer_name","customer_phone","status","sale_date",
         "submitted_date","done_date","docs_to_take","docs_to_give","notes",
         "purchase_from_name","purchase_from_phone","docs_given_to_name",
-        "docs_given_to_phone","docs_given_to_type","documents_note"]
+        "docs_given_to_phone","docs_given_to_type","documents_note",
+        "documents_with","documents_with_name"]
         .forEach(function (k) { if (form.elements[k]) form.elements[k].value = t[k] || ""; });
       form.scrollIntoView({ behavior: "smooth" });
     }
@@ -1917,7 +2069,8 @@
       ["car_number","car_name","customer_name","customer_phone","status","sale_date",
         "submitted_date","done_date","docs_to_take","docs_to_give","notes",
         "purchase_from_name","purchase_from_phone","docs_given_to_name",
-        "docs_given_to_phone","docs_given_to_type","documents_note"]
+        "docs_given_to_phone","docs_given_to_type","documents_note",
+        "documents_with","documents_with_name"]
         .forEach(function (k) { data[k] = form.elements[k].value.trim(); });
       var tDateErr = validateDateSelects(form);
       if (tDateErr) {
@@ -3026,7 +3179,10 @@
     if (!c) { loadAll().then(render).catch(reloadOrLogout); return; }
     var data = {};
     ["name","phone","car_number","aadhaar","dob","car_bought","purchase_date",
-     "insurance_expiry","sold_price","notes","transfer_done"]
+     "insurance_expiry","sold_price","notes","transfer_done",
+     "purchase_from_name","purchase_from_phone","docs_given_to_name",
+     "docs_given_to_phone","docs_given_to_type","documents_note",
+     "documents_with","documents_with_name"]
       .forEach(function (k) { data[k] = c[k] == null ? "" : c[k]; });
     data[field] = "";
     api("/api/customers?id=" + encodeURIComponent(customerId), {
@@ -3041,6 +3197,41 @@
     });
   }
 
+
+  /* Documents With quick-change on Transfer card (pending list / dashboard):
+     dropdown badalte hi save — costing kholne ki zaroorat nahi. Server
+     Costing + customer record me bhi sync kar deta hai. */
+  main.addEventListener("change", function (e) {
+    var sel = e.target.closest("[data-doc-with]");
+    var nameInp = e.target.closest("[data-doc-with-name]");
+    if (!sel && !nameInp) return;
+    var id = Number((sel || nameInp).getAttribute(sel ? "data-doc-with" : "data-doc-with-name"));
+    var rec = state.transfers.filter(function (x) { return x.id === id; })[0];
+    if (!rec) return;
+    var card = e.target.closest("article") || main;
+    var selEl = card.querySelector('[data-doc-with="' + id + '"]');
+    var nameEl = card.querySelector('[data-doc-with-name="' + id + '"]');
+    var msgEl = card.querySelector('[data-doc-with-msg="' + id + '"]');
+    var payload = {};
+    ["car_number","car_name","customer_name","customer_phone","status","docs_to_take",
+     "docs_to_give","sale_date","submitted_date","done_date","notes",
+     "purchase_from_name","purchase_from_phone","docs_given_to_name",
+     "docs_given_to_phone","docs_given_to_type","documents_note"]
+      .forEach(function (k) { payload[k] = rec[k] || ""; });
+    payload.documents_with = selEl ? selEl.value : (rec.documents_with || "");
+    payload.documents_with_name = nameEl ? nameEl.value.trim() : (rec.documents_with_name || "");
+    if (selEl) selEl.disabled = true;
+    if (nameEl) nameEl.disabled = true;
+    if (msgEl) msgEl.textContent = "Saving…";
+    api("/api/transfers?id=" + encodeURIComponent(id), { method: "PATCH",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+      .then(loadAll).then(render).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        if (msgEl) msgEl.textContent = err.message;
+        if (selEl) selEl.disabled = false;
+        if (nameEl) nameEl.disabled = false;
+      });
+  });
   main.addEventListener("click", function (e) {
     var profileRefresh = e.target.closest("[data-profile-refresh]");
     if (profileRefresh) {
@@ -3324,7 +3515,9 @@
       tDone.disabled = true; tDone.textContent = "Working…";
       var payload = {};
       ["car_number","car_name","customer_name","customer_phone","docs_to_take","docs_to_give",
-        "sale_date","submitted_date","notes"].forEach(function (k) { payload[k] = rec[k] || ""; });
+        "sale_date","submitted_date","notes","purchase_from_name","purchase_from_phone",
+        "docs_given_to_name","docs_given_to_phone","docs_given_to_type","documents_note",
+        "documents_with","documents_with_name"].forEach(function (k) { payload[k] = rec[k] || ""; });
       payload.status = "done";
       payload.done_date = new Date().toISOString().slice(0, 10);
       api("/api/transfers?id=" + encodeURIComponent(tid), { method: "PATCH",
