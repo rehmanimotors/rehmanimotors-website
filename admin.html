@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v32-20261229">
+<meta name="rm-admin-version" content="admin-v33-20261229">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -310,6 +310,59 @@
     .crm-grid{grid-template-columns:1fr}
     .pending-photos img{width:calc(50% - 5px);height:110px}
   }
+
+  /* ---------- v33 premium UI + procedure order + overflow fixes ---------- */
+  html,body{overflow-x:hidden;max-width:100%}
+  img{max-width:100%}
+  input,select,textarea{max-width:100%}
+  .nav-group{font-size:10.5px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;
+    opacity:.65;padding:14px 14px 3px}
+  .nav-btn{transition:background .15s ease,transform .15s ease}
+  .nav-btn:active{transform:scale(.98)}
+  .nav-btn:focus-visible,.btn:focus-visible,.chip:focus-visible,button.stat:focus-visible,
+  .mini-strip:focus-visible,.dn-line:focus-visible{outline:3px solid rgba(255,255,255,.9);outline-offset:2px}
+  .main .btn:focus-visible,.main .chip:focus-visible,.main button.stat:focus-visible,
+  .main .mini-strip:focus-visible,.main .dn-line:focus-visible{outline-color:var(--violet)}
+  .card,.stat,.mini-strip{border-radius:20px}
+  .card{padding:18px;transition:border-color .15s ease,box-shadow .15s ease}
+  .card:hover{border-color:rgba(91,91,214,.32)}
+  .card-name{overflow-wrap:anywhere}
+  .details{overflow-wrap:anywhere}
+  .main-head h1{font-size:29px}
+  h2.group{display:flex;align-items:center;gap:10px}
+  h2.group:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+  .btn{min-height:44px}
+  .btn-small{min-height:40px}
+  .actions .btn{flex:0 1 auto}
+  .tag{white-space:nowrap;vertical-align:middle}
+  .search:focus,.crm-grid input:focus,.crm-grid select:focus,.crm-grid textarea:focus{
+    outline:none;border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,58,237,.16)}
+  .chip{transition:background .15s ease,color .15s ease}
+  .chip:hover{border-color:var(--violet)}
+  .filter-row{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .filter-row::-webkit-scrollbar{display:none}
+  .filter-row .chip{flex:0 0 auto}
+  @media(max-width:820px){
+    .sidebar{padding:10px 10px 8px;box-shadow:0 10px 26px rgba(43,37,112,.28)}
+    .side-brand{padding:8px 10px;border-radius:14px}
+    .side-brand .dealer-hint{display:none}
+    .nav-row{flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;
+      padding:8px 2px 4px;gap:7px;scrollbar-width:none}
+    .nav-row::-webkit-scrollbar{display:none}
+    .nav-group{display:none}
+    .nav-btn{width:auto;flex:0 0 auto;white-space:nowrap;padding:10px 14px;font-size:14px;
+      border-radius:999px;background:rgba(255,255,255,.10)}
+    .nav-btn .ico{width:auto;font-size:15px}
+    .nav-btn .badge{margin-left:2px}
+    .main{padding:16px 12px 56px}
+    .main-head h1{font-size:24px}
+    .card{padding:15px}
+    .actions .btn{flex:1 1 auto}
+    .views-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .stats{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+    .lead-edit textarea{min-width:0;width:100%}
+    .exp-row{grid-template-columns:1fr auto}
+  }
 </style>
 </head>
 <body>
@@ -342,19 +395,26 @@
       <span><b>Rehmani Motors</b><small>Admin • BKC</small><span class="dealer-hint">Dealer ID / Settings</span></span>
       <span class="chev">›</span>
     </button>
-    <nav class="nav-row" id="nav">
+    <nav class="nav-row" id="nav" aria-label="Admin sections">
+      <div class="nav-group">Overview</div>
       <button class="nav-btn active" type="button" data-section="dashboard"><span class="ico">▦</span>Dashboard</button>
+      <div class="nav-group">1 · Sales</div>
       <button class="nav-btn" type="button" data-section="requirements"><span class="ico">✎</span>Enquiry / Requirement<span class="badge hidden" id="badge-buy"></span></button>
       <button class="nav-btn" type="button" data-section="sellers"><span class="ico">🚗</span>Sellers<span class="badge hidden" id="badge-sell"></span></button>
+      <div class="nav-group">2 · Stock &amp; Money</div>
       <button class="nav-btn" type="button" data-section="inventory"><span class="ico">🚘</span>Inventory<span class="badge hidden" id="badge-inv"></span></button>
       <button class="nav-btn" type="button" data-section="costing"><span class="ico">🔐</span>Costing</button>
       <button class="nav-btn" type="button" data-section="profit"><span class="ico">📊</span>Profit / Loss</button>
+      <div class="nav-group">3 · Delivery &amp; Paperwork</div>
+      <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
       <button class="nav-btn" type="button" data-section="papers"><span class="ico">📋</span>Car Papers</button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
       <button class="nav-btn" type="button" data-section="insurance"><span class="ico">🛡</span>Insurance<span class="badge hidden" id="badge-insurance"></span></button>
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
-      <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
+      <div class="nav-group">4 · Follow-up</div>
       <button class="nav-btn" type="button" data-section="todos"><span class="ico">✅</span>To-Do List<span class="badge hidden" id="badge-todo"></span></button>
+      <div class="nav-group">Account</div>
+      <button class="nav-btn" type="button" data-section="profile"><span class="ico">🪪</span>Dealer ID / Settings</button>
     </nav>
   </aside>
   <main class="main" id="main"></main>
@@ -2677,7 +2737,11 @@
   }
   function render() {
     document.querySelectorAll("#nav .nav-btn").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute("data-section") === state.section);
+      var on = b.getAttribute("data-section") === state.section;
+      b.classList.toggle("active", on);
+      if (on && window.innerWidth <= 820 && b.scrollIntoView) {
+        try { b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (e) {}
+      }
     });
     updateBadges();
     main.innerHTML =
