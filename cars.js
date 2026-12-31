@@ -346,7 +346,7 @@ window.DEALER_CARS = [
     transmission: "Automatic",
     km: 40300,
     ownerCount: 1,
-    priceRupees: 475000,
+    priceRupees: 499000,
     location: "Kalina, Mumbai",
     color: "Grey",
     serviceHistory: "full",
