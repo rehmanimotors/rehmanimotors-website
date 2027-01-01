@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v35-20261229">
+<meta name="rm-admin-version" content="admin-v36-20270101">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -218,6 +218,18 @@
   .todo-title{font-weight:900;font-size:16.5px;word-break:break-word}
   .todo-title.done{text-decoration:line-through;color:var(--muted)}
   .tag-urgent{background:#dc2626;color:#fff}
+  .tr-alert{margin-top:14px;border:2.5px solid var(--red);background:rgba(225,29,72,.07);
+    border-radius:14px;padding:14px 16px;text-align:center;color:#9f1239;font-weight:900;font-size:16px}
+  .tr-alert small{display:block;margin-top:3px;font-size:13px;font-weight:650;color:#be123c}
+  .tr-terms{margin:12px 0 0 20px;font-size:13.5px;line-height:1.65;color:#33375a}
+  .tr-terms li{margin-bottom:5px}
+  .tr-amounts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .tr-amt{background:linear-gradient(145deg,#2b2570,var(--indigo) 65%,var(--violet));
+    color:#fff;border-radius:14px;padding:13px 14px}
+  .tr-amt span{display:block;font-size:11px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+  .tr-amt b{font-size:20px;font-weight:900}
+  .tr-amt.token b{color:#ffd9de}
+  @media(max-width:640px){.tr-amounts{grid-template-columns:1fr}}
   .tag-high{background:rgba(217,119,6,.16);color:var(--amber)}
   .tag-normal{background:var(--tint);color:var(--indigo)}
   .tag-low{background:rgba(91,95,122,.14);color:var(--muted)}
@@ -406,6 +418,7 @@
       <button class="nav-btn" type="button" data-section="costing"><span class="ico">🔐</span>Costing</button>
       <button class="nav-btn" type="button" data-section="profit"><span class="ico">📊</span>Profit / Loss</button>
       <div class="nav-group">3 · Delivery &amp; Paperwork</div>
+      <button class="nav-btn" type="button" data-section="token"><span class="ico">🎟️</span>Token Receipt<span class="badge hidden" id="badge-token"></span></button>
       <button class="nav-btn" type="button" data-section="delivery"><span class="ico">🧾</span>Delivery Note</button>
       <button class="nav-btn" type="button" data-section="papers"><span class="ico">📋</span>Car Papers</button>
       <button class="nav-btn" type="button" data-section="transfers"><span class="ico">📄</span>Transfer / Documents<span class="badge hidden" id="badge-transfer"></span></button>
@@ -445,6 +458,7 @@
     insurance: [], insSearch: "", insFilter: "all", insEditingId: null,
     birthdays: [], bdaySearch: "", bdayFilter: "all", bdayEditingId: null,
     todos: [], todoSearch: "", todoFilter: "pending", todoEditingId: null,
+    tokenReceipts: [], trEditingId: null, trExpandedId: null, trSearch: "",
     openForms: {} // section forms hidden behind a top button by default
   };
 
@@ -648,7 +662,8 @@
       api("/api/delivery-notes").catch(function () { return { notes: [] }; }),
       api("/api/insurance").catch(function () { return { insurance: [] }; }),
       api("/api/birthdays").catch(function () { return { birthdays: [] }; }),
-      api("/api/todos").catch(function () { return { todos: [] }; })
+      api("/api/todos").catch(function () { return { todos: [] }; }),
+      api("/api/token-receipts").catch(function () { return { receipts: [] }; })
     ]).then(function (r) {
       state.leads = r[0].leads || [];
       state.pending = r[1].pending || [];
@@ -661,6 +676,7 @@
       state.insurance = r[7].insurance || [];
       state.birthdays = r[8].birthdays || [];
       state.todos = r[9].todos || [];
+      state.tokenReceipts = r[10].receipts || [];
     });
   }
   function verifyAndLoad(key) {
@@ -688,7 +704,7 @@
     render();
   }
   function logout(message) {
-    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null; state.costCode = ""; state.costUnlocked = false; state.costCodeSet = null; state.costChangeOpen = false; state.todos = []; state.todoEditingId = null;
+    state.key = ""; state.leads = []; state.pending = []; state.customers = []; state.views = {}; state.invCars = []; state.invStatuses = {}; state.transfers = []; state.deliveryNotes = []; state.insurance = []; state.insEditingId = null; state.birthdays = []; state.bdayEditingId = null; state.dnEditingId = null; state.dnExpandedId = null; state.importRows = null; state.importFileName = ""; state.importReport = ""; state.openForms = {}; state.costing = []; state.costOpenKey = null; state.costCode = ""; state.costUnlocked = false; state.costCodeSet = null; state.costChangeOpen = false; state.todos = []; state.todoEditingId = null; state.tokenReceipts = []; state.trEditingId = null; state.trExpandedId = null;
     sessionStorage.removeItem("rm_admin_key");
     main.innerHTML = "";
     appView.classList.add("hidden");
@@ -2748,6 +2764,9 @@
     var btodo = document.getElementById("badge-todo");
     var todoPend = (state.todos || []).filter(function (t) { return !t.done; }).length;
     if (btodo) { btodo.textContent = todoPend; btodo.classList.toggle("hidden", !todoPend); }
+    var btoken = document.getElementById("badge-token");
+    var trCount = (state.tokenReceipts || []).length;
+    if (btoken) { btoken.textContent = trCount; btoken.classList.toggle("hidden", !trCount); }
   }
   function render() {
     document.querySelectorAll("#nav .nav-btn").forEach(function (b) {
@@ -2768,6 +2787,7 @@
       state.section === "transfers" ? renderTransfers() :
       state.section === "insurance" ? renderInsurance() :
       state.section === "birthdays" ? renderBirthdays() :
+      state.section === "token" ? renderToken() :
       state.section === "delivery" ? renderDelivery() :
       state.section === "todos" ? renderTodos() :
       state.section === "profile" ? renderProfile() :
@@ -2868,6 +2888,486 @@
     });
   }
 
+
+  /* ---------------- Token Amount Receipt ----------------
+     Booking token receipt: customer ne vehicle inspect karke token diya,
+     token strictly NON-REFUNDABLE. Saved list + receipt photo share,
+     bilkul Delivery Note pattern par, admin indigo/violet scheme me. */
+  var TR_TERMS = [
+    "The customer has inspected the vehicle personally, checked its condition, and is fully satisfied with the vehicle before paying the token amount.",
+    "The token amount paid towards booking of the above vehicle is strictly NON-REFUNDABLE. If the customer cancels the deal for any reason, the token amount will not be refunded under any circumstances.",
+    "The balance amount must be paid on or before the agreed date mentioned above. If the balance is not paid within the validity period, the booking may be cancelled and the token amount will stand forfeited, and the vehicle may be sold to another customer.",
+    "Delivery of the vehicle will be given only after the full balance amount is cleared and all paperwork formalities are completed.",
+    "RC transfer will be processed as per RTO rules after full payment and submission of required documents by the customer. Transfer charges, insurance and any government fees will be borne as mutually agreed.",
+    "The vehicle is booked on an as-inspected basis. Any promise regarding repairs, accessories or documents, if made, will be noted in the Remarks column only.",
+    "By signing below, the customer confirms that he/she has read, understood and agreed to all the above terms."
+  ];
+  function trInWords(n) {
+    var ones = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten",
+      "Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+    var tens = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+    function two(x) { return x < 20 ? ones[x] : tens[Math.floor(x / 10)] + (x % 10 ? " " + ones[x % 10] : ""); }
+    function three(x) {
+      return (Math.floor(x / 100) ? ones[Math.floor(x / 100)] + " Hundred" + (x % 100 ? " " : "") : "") +
+        (x % 100 ? two(x % 100) : "");
+    }
+    n = Math.round(Number(n) || 0);
+    if (!n) return "";
+    var out = "", crore = Math.floor(n / 10000000); n %= 10000000;
+    var lakh = Math.floor(n / 100000); n %= 100000;
+    var thou = Math.floor(n / 1000); n %= 1000;
+    if (crore) out += two(crore) + " Crore ";
+    if (lakh) out += two(lakh) + " Lakh ";
+    if (thou) out += two(thou) + " Thousand ";
+    if (n) out += three(n);
+    return "Rupees " + out.trim() + " only";
+  }
+  function trWaLink(r) {
+    var phone = digits(r && r.mobile);
+    if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
+    if (!phone) return "";
+    var text = "Hello " + (r.customer_name || "") + ", Rehmani Motors se aapki " +
+      (r.vehicle || "car") + (r.reg_no ? " (" + r.reg_no + ")" : "") +
+      " ki token amount receipt bhej raha hoon. Token amount " + dnMoney(r.token_amount) +
+      " received, balance " + dnMoney(r.balance_amount) +
+      (r.balance_date ? " " + fmtDate(r.balance_date) + " tak" : "") +
+      ". Note: token amount non-refundable hai. Thank you for choosing Rehmani Motors! — Rehmani Motors, BKC, 9833464845";
+    return "https://wa.me/91" + phone + "?text=" + encodeURIComponent(text);
+  }
+  function trSavedList() {
+    var q = state.trSearch.trim().toLowerCase();
+    var list = (state.tokenReceipts || []).filter(function (r) {
+      if (!q) return true;
+      return [r.receipt_no, r.customer_name, r.mobile, r.vehicle, r.reg_no]
+        .join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+    var html = '<h2 class="group">🗂 Saved Token Receipts (' + list.length + ')</h2>' +
+      '<p class="hint">Chhoti si line par tap karo — receipt ki photo aur poori detail (read-only) khul jayegi. ' +
+      'WhatsApp photo ke liye 📤 Share Photo dabakar WhatsApp choose karo.</p>' +
+      '<input class="search" id="tr-search" type="search" placeholder="Search customer, car, receipt no..." value="' + esc(state.trSearch) + '">';
+    if (!list.length) return html + '<p class="msg">Abhi koi token receipt save nahi hai. Upar button dabakar form kholo, bhar kar Save + Generate dabao — receipt yahan save ho jayegi.</p>';
+    return html + list.map(function (r) {
+      var open = state.trExpandedId === r.id;
+      var line = '<button class="dn-line" type="button" data-tr-toggle="' + esc(r.id) + '">' +
+        '<span class="dn-line-main"><b>' + esc(r.customer_name || "Customer") + '</b> — ' + esc(r.vehicle || "Car") +
+        ' <span class="sub">' + esc([r.receipt_no, dnMoney(r.token_amount) ? "Token " + dnMoney(r.token_amount) : "",
+          r.receipt_date ? fmtDate(r.receipt_date) : ""].filter(Boolean).join(" • ")) + '</span></span>' +
+        '<span class="dn-chev">' + (open ? "▲" : "▼") + '</span></button>';
+      if (!open) return line;
+      function ro(label, value) {
+        return '<div class="ro-field"><span>' + esc(label) + '</span><b>' + esc(value || "—") + '</b></div>';
+      }
+      var wa = trWaLink(r);
+      return line + '<article class="card dn-expanded" id="tr-expanded-' + esc(r.id) + '">' +
+        '<img class="dn-preview" data-tr-img="' + esc(r.id) + '" alt="Saved token receipt image">' +
+        '<h2 class="group" style="margin:14px 0 4px">🎟️ Token Receipt (read-only)</h2>' +
+        '<div class="dn-readonly">' +
+        ro("Receipt No.", r.receipt_no) + ro("Date", fmtDate(r.receipt_date)) +
+        ro("Customer Name", r.customer_name) + ro("Mobile", r.mobile) +
+        ro("Vehicle", r.vehicle) + ro("Registration No.", r.reg_no) +
+        ro("Total Price", dnMoney(r.total_price)) + ro("Token Amount Received", dnMoney(r.token_amount)) +
+        ro("Balance Amount", dnMoney(r.balance_amount)) + ro("Payment Mode", r.payment_mode) +
+        ro("Token in Words", r.amount_words) +
+        ro("Balance / Delivery Date", fmtDate(r.balance_date)) +
+        (r.remarks ? '<div class="ro-field" style="grid-column:1/-1"><span>Remarks</span><b>' + esc(r.remarks) + '</b></div>' : "") +
+        '</div>' +
+        '<div class="tr-alert">⚠️ TOKEN AMOUNT IS STRICTLY NON-REFUNDABLE' +
+        '<small>Deal customer ki taraf se cancel hone par token amount wapas nahi milega.</small></div>' +
+        '<div class="actions">' +
+        '<button class="btn btn-call btn-small" type="button" data-tr-view="' + esc(r.id) + '">👁 View</button>' +
+        '<button class="btn btn-edit btn-small" type="button" data-tr-edit="' + esc(r.id) + '">✏️ Edit</button>' +
+        '<button class="btn btn-delete btn-small" type="button" data-tr-delete="' + esc(r.id) + '" data-name="' + esc(r.customer_name || "") + '">🗑 Delete</button>' +
+        '<a class="btn btn-wa btn-small" data-tr-download="' + esc(r.id) + '" download="token-receipt.png">⬇ Download PNG</a>' +
+        '<button class="btn btn-call btn-small" type="button" data-tr-print="' + esc(r.id) + '">🖨️ Print</button>' +
+        '<button class="btn btn-call btn-small" type="button" data-tr-share="' + esc(r.id) + '">📤 Share Photo</button>' +
+        (wa ? '<a class="btn btn-wa btn-small" target="_blank" rel="noopener" href="' + wa + '">WhatsApp Customer</a>' : "") +
+        '</div><p class="msg">Photo WhatsApp par bhejne ke liye 📤 Share Photo dabao aur WhatsApp choose karo. ' +
+        'WhatsApp Customer button se customer ke number par ready message khulega.</p></article>';
+    }).join("");
+  }
+  function renderToken() {
+    var now = new Date();
+    var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" +
+      String(now.getDate()).padStart(2, "0");
+    var editing = state.trEditingId
+      ? (state.tokenReceipts || []).filter(function (r) { return r.id === state.trEditingId; })[0] : null;
+    var html = head("🎟️ Token Receipt",
+      "Customer ne gaadi inspect karke token diya to yahan receipt banao. Token amount NON-REFUNDABLE hai — ye receipt par bade aksharon me likha aayega. Save karne par receipt neeche save hogi, photo share/print kar sakte ho.");
+    html += formToggleRow(formToggleBtn("token", "🎟️ Nayi Token Receipt — Form kholo", state.trEditingId));
+    if (editing) html += '<p class="msg"><b>✏️ Edit mode:</b> ' + esc(editing.customer_name) +
+      ' ki receipt (' + esc(editing.receipt_no || "") + ') edit kar rahe ho. Save karne par wahi receipt update hogi, nayi nahi banegi.</p>';
+    var modes = ["Cash", "UPI", "Bank Transfer", "Cheque"];
+    html += '<form id="tr-form" class="card' + (formOpen("token", state.trEditingId) ? "" : " hidden") + '" autocomplete="off">' +
+      '<h2 class="group" style="margin-top:0">🎟️ Token Amount Receipt</h2><div class="crm-grid">' +
+      dnField("Receipt No. (blank = auto series)", "receipt_no", 'placeholder="Auto: RM-2027-001"') +
+      dnField("Date", "receipt_date", 'type="date"', today) +
+      dnField("Customer Name *", "customer_name", 'placeholder="Customer ka naam"') +
+      dnField("Mobile Number", "mobile", 'inputmode="tel" maxlength="13" placeholder="10-digit number"') +
+      '<label style="grid-column:1/-1">Vehicle (Make / Model / Year) *<input name="vehicle" placeholder="e.g. Maruti Baleno Zeta Automatic — 2020"></label>' +
+      dnField("Registration No.", "reg_no", 'placeholder="MH01AB1234" style="text-transform:uppercase"') +
+      '<label>Payment Mode<select name="payment_mode">' +
+      modes.map(function (m) { return '<option value="' + m + '">' + m + "</option>"; }).join("") +
+      '</select></label>' +
+      '</div><div class="tr-amounts">' +
+      '<div class="tr-amt"><span>Total Price</span><b>₹ <span data-tr-amt="total_price">0</span></b></div>' +
+      '<div class="tr-amt token"><span>Token Received</span><b>₹ <span data-tr-amt="token_amount">0</span></b></div>' +
+      '<div class="tr-amt"><span>Balance</span><b>₹ <span data-tr-amt="balance_amount">0</span></b></div>' +
+      '</div><div class="crm-grid" style="margin-top:12px">' +
+      dnField("Total Price of Vehicle (₹)", "total_price", 'inputmode="numeric" placeholder="499000"') +
+      dnField("Token Amount Received (₹) *", "token_amount", 'inputmode="numeric" placeholder="10000"') +
+      dnField("Balance Amount (₹, auto)", "balance_amount", 'inputmode="numeric" placeholder="Auto calculate hoga"') +
+      '<label style="grid-column:1/-1">Token Amount in Words (auto)<input name="amount_words" placeholder="Rupees ... only"></label>' +
+      dnField("Balance Payment / Delivery Date (Validity)", "balance_date", 'type="date"') +
+      dnField("Remarks (if any)", "remarks", 'placeholder="—"') +
+      '</div>' +
+      '<div class="tr-alert">⚠️ TOKEN AMOUNT IS STRICTLY NON-REFUNDABLE' +
+      '<small>Deal customer ki taraf se cancel hone par token amount wapas nahi milega.</small></div>' +
+      '<h2 class="group">Terms &amp; Conditions (receipt par print honge)</h2>' +
+      '<ol class="tr-terms">' + TR_TERMS.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ol>" +
+      '<p class="msg" id="tr-msg"></p>' +
+      '<div class="actions">' +
+      '<button class="btn btn-wa" type="submit" id="tr-save">' +
+      (editing ? "💾 Save Changes + Generate Receipt" : "💾 Save + Generate Receipt") + "</button>" +
+      (editing ? '<button class="btn btn-edit" type="button" id="tr-cancel-edit">Cancel Edit</button>' : "") +
+      '</div></form>' +
+      '<div class="card hidden" id="tr-result"><h2 class="group" style="margin-top:0">🎟️ Token Receipt Preview</h2>' +
+      '<img class="dn-preview" id="tr-preview" alt="Token receipt preview">' +
+      '<p class="msg" id="tr-result-msg"></p>' +
+      '<div class="actions" style="justify-content:center">' +
+      '<a class="btn btn-wa" id="tr-download" download="rehmani-motors-token-receipt.png">⬇ Download PNG</a>' +
+      '<button class="btn btn-call" type="button" id="tr-print">🖨️ Print</button>' +
+      '<button class="btn btn-call hidden" type="button" id="tr-share">📤 Share Photo</button>' +
+      '<a class="btn btn-wa hidden" id="tr-wa" target="_blank" rel="noopener">WhatsApp Customer</a>' +
+      '</div><p class="msg">Photo WhatsApp par bhejne ke liye Share Photo dabakar WhatsApp choose karo.</p></div>' +
+      trSavedList();
+    return html;
+  }
+  /* Receipt photo: admin indigo/violet scheme, white card jaisi. */
+  function drawTokenReceipt(r) {
+    var W = 1240;
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = 3400;
+    var x = cv.getContext("2d");
+    var INDIGO = "#4f46c8", VIOLET = "#7c3aed", INK = "#171a2e", MUTED = "#5b5f7a",
+      LINE = "rgba(91,91,214,.35)", TINT = "#eef0fd", RED = "#e11d48";
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, 3400);
+    var L = 78, R = W - 78, CW = R - L, y = 66;
+    function wrap(text, maxW, font) {
+      x.font = font;
+      var lines = [];
+      String(text || "").split(/\n/).forEach(function (para) {
+        var words = para.split(/\s+/).filter(Boolean), cur = "";
+        if (!words.length) { lines.push(""); return; }
+        words.forEach(function (w) {
+          while (x.measureText(w).width > maxW && w.length > 1) {
+            var cut = w.length - 1;
+            while (cut > 1 && x.measureText(w.slice(0, cut)).width > maxW) cut--;
+            if (cur) { lines.push(cur); cur = ""; }
+            lines.push(w.slice(0, cut)); w = w.slice(cut);
+          }
+          var t = cur ? cur + " " + w : w;
+          if (x.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+        });
+        if (cur) lines.push(cur);
+      });
+      return lines.length ? lines : [""];
+    }
+    function center(text, yy, font, color) {
+      x.font = font; x.fillStyle = color || INK; x.textAlign = "center";
+      x.fillText(text, W / 2, yy); x.textAlign = "left";
+    }
+    function rr(cx, cy, w, h, rad) {
+      x.beginPath();
+      x.moveTo(cx + rad, cy);
+      x.arcTo(cx + w, cy, cx + w, cy + h, rad);
+      x.arcTo(cx + w, cy + h, cx, cy + h, rad);
+      x.arcTo(cx, cy + h, cx, cy, rad);
+      x.arcTo(cx, cy, cx + w, cy, rad);
+      x.closePath();
+    }
+    // Header band (admin sidebar gradient)
+    var grad = x.createLinearGradient(L, y, R, y + 150);
+    grad.addColorStop(0, "#2b2570"); grad.addColorStop(0.65, INDIGO); grad.addColorStop(1, VIOLET);
+    x.fillStyle = grad; rr(L, y, CW, 150, 24); x.fill();
+    x.fillStyle = "rgba(255,255,255,.16)"; rr(L + 26, y + 32, 86, 86, 20); x.fill();
+    x.fillStyle = "#ffffff"; x.font = "900 54px Arial, sans-serif"; x.textAlign = "center";
+    x.fillText("R", L + 69, y + 92); x.textAlign = "left";
+    x.font = "900 52px Arial, sans-serif"; x.fillText("REHMANI MOTORS", L + 138, y + 72);
+    x.font = "800 23px Arial, sans-serif"; x.fillStyle = "#dcd9ff";
+    x.fillText("BUY CARS WITH SERVICE HISTORY", L + 140, y + 112);
+    x.textAlign = "right"; x.fillStyle = "#ffffff"; x.font = "700 24px Arial, sans-serif";
+    x.fillText("BKC, Mumbai", R - 28, y + 56);
+    x.fillText("9833464845", R - 28, y + 92);
+    x.font = "600 22px Arial, sans-serif"; x.fillStyle = "#dcd9ff";
+    x.fillText("rehmanimotors.com", R - 28, y + 124);
+    x.textAlign = "left";
+    y += 176;
+    // Title
+    x.fillStyle = INK; x.font = "900 44px Arial, sans-serif";
+    x.fillText("TOKEN AMOUNT RECEIPT", L, y + 44);
+    var badge = "BOOKING CONFIRMED";
+    x.font = "900 21px Arial, sans-serif";
+    var bw = x.measureText(badge).width + 44;
+    x.fillStyle = RED; rr(R - bw, y + 4, bw, 46, 23); x.fill();
+    x.fillStyle = "#ffffff"; x.textAlign = "center";
+    x.fillText(badge, R - bw / 2, y + 35); x.textAlign = "left";
+    y += 78;
+    var LABEL_FONT = "800 19px Arial, sans-serif", VALUE_FONT = "600 24px Arial, sans-serif";
+    function cellLines(w, label, value) {
+      var lw = Math.min(300, w * 0.44);
+      return { lw: lw, label: wrap(label, lw - 24, LABEL_FONT),
+        value: wrap(value || "—", w - lw - 30, VALUE_FONT) };
+    }
+    function cellHeight(w, label, value, minH) {
+      var c = cellLines(w, label, value);
+      return Math.max(minH || 48, c.label.length * 23 + 18, c.value.length * 27 + 18);
+    }
+    function cell(cx, cy, w, h, label, value) {
+      var c = cellLines(w, label, value);
+      x.strokeStyle = LINE; x.lineWidth = 1.2; x.strokeRect(cx, cy, w, h);
+      x.fillStyle = TINT; x.fillRect(cx, cy, c.lw, h);
+      x.strokeRect(cx, cy, c.lw, h);
+      x.fillStyle = INDIGO; x.font = LABEL_FONT;
+      var ly = cy + (h - c.label.length * 23) / 2 + 17;
+      c.label.forEach(function (ln, i) { x.fillText(ln, cx + 14, ly + i * 23); });
+      x.fillStyle = INK; x.font = VALUE_FONT;
+      var vy = cy + (h - c.value.length * 27) / 2 + 20;
+      c.value.forEach(function (ln, i) { x.fillText(ln, cx + c.lw + 16, vy + i * 27); });
+    }
+    function row2(minH, l1, v1, l2, v2) {
+      var w1 = CW / 2, w2 = CW - w1;
+      var h = Math.max(cellHeight(w1, l1, v1, minH), cellHeight(w2, l2, v2, minH));
+      cell(L, y, w1, h, l1, v1); cell(L + w1, y, w2, h, l2, v2); y += h;
+    }
+    function row1(minH, l1, v1) {
+      var h = cellHeight(CW, l1, v1, minH);
+      cell(L, y, CW, h, l1, v1); y += h;
+    }
+    row2(50, "RECEIPT NO.", r.receipt_no, "DATE", dnFmtDate(r.receipt_date));
+    row2(50, "CUSTOMER NAME", r.customer_name, "MOBILE", r.mobile);
+    row1(50, "VEHICLE", r.vehicle);
+    row2(50, "REGISTRATION NO.", r.reg_no, "PAYMENT MODE", r.payment_mode);
+    y += 20;
+    // Amounts band
+    var ah = 118, aw = (CW - 24) / 3;
+    [["TOTAL PRICE", r.total_price, "#ffffff"], ["TOKEN RECEIVED", r.token_amount, "#ffd9de"],
+     ["BALANCE", r.balance_amount, "#ffffff"]].forEach(function (a, i) {
+      var ax = L + i * (aw + 12);
+      var g2 = x.createLinearGradient(ax, y, ax + aw, y + ah);
+      g2.addColorStop(0, "#2b2570"); g2.addColorStop(0.65, INDIGO); g2.addColorStop(1, VIOLET);
+      x.fillStyle = g2; rr(ax, y, aw, ah, 18); x.fill();
+      x.fillStyle = "rgba(255,255,255,.85)"; x.font = "800 19px Arial, sans-serif";
+      x.fillText(a[0], ax + 22, y + 42);
+      x.fillStyle = a[2]; x.font = "900 38px Arial, sans-serif";
+      x.fillText(dnMoney(a[1]) || "₹ 0/-", ax + 22, y + 90);
+    });
+    y += ah + 16;
+    row1(50, "TOKEN IN WORDS", r.amount_words || trInWords(r.token_amount));
+    row2(50, "BALANCE / DELIVERY DATE", dnFmtDate(r.balance_date), "REMARKS", r.remarks);
+    y += 22;
+    // Non-refundable alert
+    x.fillStyle = "rgba(225,29,72,.08)"; rr(L, y, CW, 104, 18); x.fill();
+    x.strokeStyle = RED; x.lineWidth = 3; rr(L, y, CW, 104, 18); x.stroke();
+    center("⚠️ TOKEN AMOUNT IS STRICTLY NON-REFUNDABLE", y + 46, "900 31px Arial, sans-serif", "#9f1239");
+    center("Deal customer ki taraf se cancel hone par token amount wapas nahi milega.",
+      y + 82, "600 23px Arial, sans-serif", "#be123c");
+    y += 104 + 26;
+    // Terms
+    x.fillStyle = INK; x.font = "900 25px Arial, sans-serif";
+    x.fillText("TERMS & CONDITIONS", L, y + 26);
+    y += 44;
+    TR_TERMS.forEach(function (t, i) {
+      var lines = wrap((i + 1) + ". " + t, CW - 8, "400 22px Arial, sans-serif");
+      x.fillStyle = "#33375a"; x.font = "400 22px Arial, sans-serif";
+      lines.forEach(function (ln) { x.fillText(ln, L + 4, y + 24); y += 30; });
+      y += 8;
+    });
+    y += 26;
+    // Signatures
+    var colW = CW / 2;
+    x.strokeStyle = LINE; x.lineWidth = 1.2;
+    x.strokeRect(L, y, colW, 110); x.strokeRect(L + colW, y, colW, 110);
+    x.fillStyle = INDIGO; x.font = "800 20px Arial, sans-serif";
+    x.fillText("CUSTOMER SIGNATURE", L + 16, y + 34);
+    x.fillText("FOR REHMANI MOTORS", L + colW + 16, y + 34);
+    x.fillStyle = MUTED; x.font = "600 19px Arial, sans-serif";
+    x.fillText("Name & Mobile", L + 16, y + 96);
+    x.fillText("Authorised Signature & Stamp", L + colW + 16, y + 96);
+    x.strokeStyle = MUTED; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(L + 16, y + 74); x.lineTo(L + colW - 16, y + 74); x.stroke();
+    x.beginPath(); x.moveTo(L + colW + 16, y + 74); x.lineTo(R - 16, y + 74); x.stroke();
+    y += 110 + 44;
+    center("Thank you for choosing Rehmani Motors!", y, "italic 700 27px Georgia, serif", INDIGO);
+    var H = y + 56;
+    var out = document.createElement("canvas"); out.width = W; out.height = H;
+    var o = out.getContext("2d");
+    o.fillStyle = "#ffffff"; o.fillRect(0, 0, W, H);
+    o.drawImage(cv, 0, 0);
+    o.strokeStyle = INDIGO; o.lineWidth = 5; o.strokeRect(28, 28, W - 56, H - 56);
+    o.lineWidth = 1.5; o.strokeStyle = VIOLET; o.strokeRect(42, 42, W - 84, H - 84);
+    return out;
+  }
+  function trShareCanvas(cv, fname, title) {
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      var file = new File([blob], fname, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: title }).catch(function () {});
+      } else {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = fname; a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        window.alert("Is browser me photo share nahi ho sakta — photo download ho gayi hai, WhatsApp me attach karke bhej do.");
+      }
+    }, "image/png");
+  }
+  function trPrintCanvas(cv) {
+    var url = cv.toDataURL("image/png");
+    var w = window.open("", "_blank");
+    if (!w) { window.alert("Print window block ho gaya — photo download karke print kar lo."); return; }
+    w.document.write("<html><head><title>Token Amount Receipt — Rehmani Motors</title>" +
+      "<style>@page{size:A4;margin:10mm}body{margin:0}img{width:100%}</style></head>" +
+      "<body><img src=\"" + url + "\" onload=\"setTimeout(function(){window.print()},250)\"></body></html>");
+    w.document.close();
+  }
+  function bindToken() {
+    // Saved receipt preview image + download link
+    if (state.section === "token" && state.trExpandedId) {
+      var sr = (state.tokenReceipts || []).filter(function (r) { return r.id === state.trExpandedId; })[0];
+      var simg = main.querySelector('[data-tr-img="' + state.trExpandedId + '"]');
+      if (sr && simg) {
+        var scv = drawTokenReceipt(sr);
+        simg.src = scv.toDataURL("image/png");
+        var dl = main.querySelector('[data-tr-download="' + state.trExpandedId + '"]');
+        if (dl) {
+          dl.href = simg.src;
+          dl.setAttribute("download", "token-receipt-" +
+            String(sr.receipt_no || sr.customer_name || "receipt").replace(/\s+/g, "-").toLowerCase() + ".png");
+        }
+      }
+    }
+    var form = document.getElementById("tr-form");
+    if (!form) return;
+    function val(name) { return form.elements[name] ? form.elements[name].value.trim() : ""; }
+    function syncAmounts() {
+      var total = dnNum(val("total_price")), token = dnNum(val("token_amount"));
+      var bal = form.elements.balance_amount;
+      if (bal.dataset.manual !== "1")
+        bal.value = total ? Math.max(total - token, 0) : "";
+      var words = form.elements.amount_words;
+      if (words.dataset.manual !== "1") words.value = token ? trInWords(token) : "";
+      ["total_price", "token_amount", "balance_amount"].forEach(function (k) {
+        var el = form.querySelector('[data-tr-amt="' + k + '"]');
+        if (el) el.textContent = (dnNum(val(k)) || 0).toLocaleString("en-IN");
+      });
+    }
+    ["total_price", "token_amount"].forEach(function (n) {
+      form.elements[n].addEventListener("input", syncAmounts);
+    });
+    form.elements.balance_amount.addEventListener("input", function () {
+      this.dataset.manual = this.value.trim() ? "1" : ""; syncAmounts();
+    });
+    form.elements.amount_words.addEventListener("input", function () {
+      this.dataset.manual = this.value.trim() ? "1" : "";
+    });
+    var editing = state.trEditingId
+      ? (state.tokenReceipts || []).filter(function (r) { return r.id === state.trEditingId; })[0] : null;
+    if (editing) {
+      ["receipt_no","receipt_date","customer_name","mobile","vehicle","reg_no","payment_mode",
+       "total_price","token_amount","balance_amount","amount_words","balance_date","remarks"]
+      .forEach(function (k) {
+        if (form.elements[k]) form.elements[k].value = editing[k] == null ? "" : editing[k];
+      });
+      form.elements.balance_amount.dataset.manual = "1";
+      form.elements.amount_words.dataset.manual = "1";
+      syncDateSelects(form);
+      form.scrollIntoView({ behavior: "smooth" });
+    }
+    syncAmounts();
+    var cancel = document.getElementById("tr-cancel-edit");
+    if (cancel) cancel.addEventListener("click", function () {
+      state.trEditingId = null; state.openForms.token = false; render();
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var msg = document.getElementById("tr-msg");
+      var dErr = validateDateSelects(form);
+      if (dErr) { msg.textContent = dErr; msg.className = "msg error"; return; }
+      var data = {
+        receipt_no: val("receipt_no").toUpperCase(),
+        receipt_date: val("receipt_date"),
+        customer_name: val("customer_name"),
+        mobile: val("mobile"),
+        vehicle: val("vehicle"),
+        reg_no: val("reg_no").toUpperCase().replace(/\s+/g, ""),
+        total_price: dnNum(val("total_price")),
+        token_amount: dnNum(val("token_amount")),
+        balance_amount: dnNum(val("balance_amount")),
+        amount_words: val("amount_words"),
+        payment_mode: val("payment_mode") || "Cash",
+        balance_date: val("balance_date"),
+        remarks: val("remarks")
+      };
+      if (!data.customer_name) { msg.textContent = "Customer name bharna zaroori hai."; msg.className = "msg error"; return; }
+      if (!data.vehicle) { msg.textContent = "Vehicle bharna zaroori hai."; msg.className = "msg error"; return; }
+      if (!data.token_amount) { msg.textContent = "Token amount bharna zaroori hai."; msg.className = "msg error"; return; }
+      if (data.total_price && data.token_amount > data.total_price) {
+        msg.textContent = "Token amount total price se zyada nahi ho sakta."; msg.className = "msg error"; return;
+      }
+      var phone = digits(data.mobile);
+      if (phone.length === 12 && phone.indexOf("91") === 0) phone = phone.slice(2);
+      if (phone && !/^[6-9]\d{9}$/.test(phone)) {
+        msg.textContent = "Mobile 10-digit sahi daalo, ya blank chhod do."; msg.className = "msg error"; return;
+      }
+      data.mobile = phone;
+      var btn = document.getElementById("tr-save");
+      btn.disabled = true; btn.textContent = "Saving…";
+      var editingId = state.trEditingId;
+      api(editingId ? "/api/token-receipts?id=" + encodeURIComponent(editingId) : "/api/token-receipts", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function (r) {
+        if (r && r.receipt_no) data.receipt_no = r.receipt_no;
+        var savedId = (r && r.id) || editingId;
+        state.trEditingId = null; state.openForms.token = false;
+        state.trExpandedId = savedId || null;
+        return loadAll().then(function () {
+          render();
+          var cv = drawTokenReceipt(data);
+          var result = document.getElementById("tr-result");
+          var img = document.getElementById("tr-preview");
+          if (result && img) {
+            result.classList.remove("hidden");
+            img.src = cv.toDataURL("image/png");
+            var fname = "token-receipt-" +
+              String(data.receipt_no || data.customer_name).replace(/\s+/g, "-").toLowerCase() + ".png";
+            var dl2 = document.getElementById("tr-download");
+            if (dl2) { dl2.href = img.src; dl2.setAttribute("download", fname); }
+            var share = document.getElementById("tr-share");
+            if (share) {
+              share.classList.toggle("hidden", !(navigator.share && navigator.canShare));
+              share.onclick = function () { trShareCanvas(cv, fname, "Rehmani Motors Token Receipt"); };
+            }
+            var printBtn = document.getElementById("tr-print");
+            if (printBtn) printBtn.onclick = function () { trPrintCanvas(cv); };
+            var wa = trWaLink(data);
+            var waBtn2 = document.getElementById("tr-wa");
+            if (waBtn2 && wa) { waBtn2.href = wa; waBtn2.classList.remove("hidden"); }
+            var rm = document.getElementById("tr-result-msg");
+            if (rm) rm.textContent = "✅ Receipt save ho gayi" +
+              (data.receipt_no ? " — Receipt No. " + data.receipt_no : "") +
+              ". Neeche Saved Token Receipts me bhi hai.";
+            result.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        });
+      }).catch(function (err) {
+        if (err.status === 401) { logout("Session expired. Please login again."); return; }
+        btn.disabled = false;
+        btn.textContent = editingId ? "💾 Save Changes + Generate Receipt" : "💾 Save + Generate Receipt";
+        msg.textContent = err.message; msg.className = "msg error";
+      });
+    });
+  }
 
   /* ---------------- Delivery Note ---------------- */
   function dnField(label, name, attrs, value) {
@@ -3581,11 +4081,13 @@
     bindInsurance();
     bindBirthdays();
     bindTodos();
+    bindToken();
     bindChangePassword();
     bindClearSections();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("dn-search", "dnSearch");
+    bindSearch("tr-search", "trSearch");
     syncDateSelects(main); // edit fills set hidden values; reflect in dropdowns
   }
   // Insurance/Birthday card delete for Delivery-Note-linked customers:
@@ -3671,7 +4173,7 @@
       var fkey = formToggle.getAttribute("data-form-toggle");
       var editingMap = { inventory: "invEditingId",
         transfers: "transferEditingId", insurance: "insEditingId",
-        birthdays: "bdayEditingId", delivery: "dnEditingId", todos: "todoEditingId" };
+        birthdays: "bdayEditingId", delivery: "dnEditingId", todos: "todoEditingId", token: "trEditingId" };
       var isOpen = formOpen(fkey, editingMap[fkey] ? state[editingMap[fkey]]
         : fkey === "import" ? state.importRows : null);
       if (isOpen) {
@@ -3685,7 +4187,7 @@
         render();
         var formIds = { inventory: "inv-form",
           transfers: "transfer-form", insurance: "insurance-form",
-          birthdays: "birthday-form", delivery: "dn-form", todos: "todo-form" };
+          birthdays: "birthday-form", delivery: "dn-form", todos: "todo-form", token: "tr-form" };
         var fel = formIds[fkey] ? document.getElementById(formIds[fkey]) : null;
         if (fel) {
           fel.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -3706,6 +4208,59 @@
       var lcard = document.getElementById("dn-expanded-" + state.dnExpandedId);
       if (lcard) lcard.scrollIntoView({ behavior: "smooth", block: "start" });
       else window.scrollTo(0, 0);
+      return;
+    }
+    var trToggle = e.target.closest("[data-tr-toggle]");
+    if (trToggle) {
+      var trid = Number(trToggle.getAttribute("data-tr-toggle"));
+      state.trExpandedId = state.trExpandedId === trid ? null : trid;
+      render();
+      if (state.trExpandedId) {
+        var trcard = document.getElementById("tr-expanded-" + trid);
+        if (trcard) trcard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return;
+    }
+    var trView = e.target.closest("[data-tr-view]");
+    if (trView) {
+      var trimg = main.querySelector('[data-tr-img="' + trView.getAttribute("data-tr-view") + '"]');
+      if (trimg) trimg.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    var trEdit = e.target.closest("[data-tr-edit]");
+    if (trEdit) {
+      state.trEditingId = Number(trEdit.getAttribute("data-tr-edit"));
+      state.openForms.token = true;
+      state.section = "token"; render(); window.scrollTo(0, 0); return;
+    }
+    var trDel = e.target.closest("[data-tr-delete]");
+    if (trDel) {
+      if (!window.confirm("Delete " + (trDel.getAttribute("data-name") || "this customer") +
+        " ki saved token receipt permanently?")) return;
+      trDel.disabled = true;
+      api("/api/token-receipts?id=" + encodeURIComponent(trDel.getAttribute("data-tr-delete")), { method: "DELETE" })
+        .then(function () {
+          if (state.trExpandedId === Number(trDel.getAttribute("data-tr-delete"))) state.trExpandedId = null;
+          if (state.trEditingId === Number(trDel.getAttribute("data-tr-delete"))) state.trEditingId = null;
+          return loadAll();
+        }).then(render).catch(reloadOrLogout);
+      return;
+    }
+    var trShare = e.target.closest("[data-tr-share]");
+    if (trShare) {
+      var trsid = Number(trShare.getAttribute("data-tr-share"));
+      var trsr = (state.tokenReceipts || []).filter(function (r) { return r.id === trsid; })[0];
+      if (trsr) trShareCanvas(drawTokenReceipt(trsr),
+        "token-receipt-" + String(trsr.receipt_no || trsr.customer_name || "receipt")
+          .replace(/\s+/g, "-").toLowerCase() + ".png",
+        "Rehmani Motors Token Receipt");
+      return;
+    }
+    var trPrint = e.target.closest("[data-tr-print]");
+    if (trPrint) {
+      var trpid = Number(trPrint.getAttribute("data-tr-print"));
+      var trpr = (state.tokenReceipts || []).filter(function (r) { return r.id === trpid; })[0];
+      if (trpr) trPrintCanvas(drawTokenReceipt(trpr));
       return;
     }
     var dnToggle = e.target.closest("[data-dn-toggle]");
