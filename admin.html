@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Rehmani Motors — Admin Login</title>
-<meta name="rm-admin-version" content="admin-v36-20270101">
+<meta name="rm-admin-version" content="admin-v37-20270101">
 <style>
   :root{
     --bg:#e9ebf8;--surface:#fff;--ink:#171a2e;--muted:#5b5f7a;
@@ -134,6 +134,16 @@
   .tag-approved{background:rgba(22,163,74,.13);color:#15803d}
   .pending-photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
   .pending-photos img{width:150px;height:112px;object-fit:cover;border-radius:12px;border:1px solid var(--line-soft)}
+  .greet-progress{height:14px;border-radius:999px;background:var(--tint);border:1px solid var(--line-soft);overflow:hidden;margin:10px 0 6px}
+  .greet-progress>div{height:100%;background:linear-gradient(90deg,var(--violet),var(--primary),#2cc96c);border-radius:999px;transition:width .3s ease}
+  .greet-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .greet-row .who{flex:1;min-width:170px}
+  .greet-row .who b{font-size:16.5px}
+  .greet-row .who small{display:block;color:var(--muted);font-size:13px}
+  .card.greet-next{border:2px solid var(--wa);box-shadow:0 12px 30px rgba(24,154,76,.22)}
+  .card.greet-sent{opacity:.62}
+  .greet-card-img{width:150px;max-width:42vw;border-radius:14px;border:1px solid var(--line-soft);display:block}
+  .btn-wa-big{padding:15px 26px;font-size:16.5px}
   .views-table{width:100%;border-collapse:collapse;background:var(--surface);
     border:1px solid var(--line-soft);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
   .views-table th,.views-table td{padding:12px 16px;text-align:left;font-size:15px;border-bottom:1px solid var(--line-soft)}
@@ -426,6 +436,7 @@
       <button class="nav-btn" type="button" data-section="birthdays"><span class="ico">🎂</span>Birthdays<span class="badge hidden" id="badge-birthday"></span></button>
       <div class="nav-group">4 · Follow-up</div>
       <button class="nav-btn" type="button" data-section="todos"><span class="ico">✅</span>To-Do List<span class="badge hidden" id="badge-todo"></span></button>
+      <button class="nav-btn" type="button" data-section="greeting"><span class="ico">🎉</span>New Year Greeting<span class="badge hidden" id="badge-greeting"></span></button>
       <div class="nav-group">Account</div>
       <button class="nav-btn" type="button" data-section="profile"><span class="ico">🪪</span>Dealer ID / Settings</button>
     </nav>
@@ -459,6 +470,8 @@
     birthdays: [], bdaySearch: "", bdayFilter: "all", bdayEditingId: null,
     todos: [], todoSearch: "", todoFilter: "pending", todoEditingId: null,
     tokenReceipts: [], trEditingId: null, trExpandedId: null, trSearch: "",
+    greetingSent: (function () { try { return JSON.parse(localStorage.getItem("rm_greeting_sent_2027") || "{}"); } catch (e) { return {}; } })(),
+    greetingSearch: "",
     openForms: {} // section forms hidden behind a top button by default
   };
 
@@ -2764,6 +2777,11 @@
     var btodo = document.getElementById("badge-todo");
     var todoPend = (state.todos || []).filter(function (t) { return !t.done; }).length;
     if (btodo) { btodo.textContent = todoPend; btodo.classList.toggle("hidden", !todoPend); }
+    var bgreet = document.getElementById("badge-greeting");
+    if (bgreet) {
+      var greetLeft = greetingCustomers().filter(function (c) { return !state.greetingSent[c.phone]; }).length;
+      bgreet.textContent = greetLeft; bgreet.classList.toggle("hidden", !greetLeft);
+    }
     var btoken = document.getElementById("badge-token");
     var trCount = (state.tokenReceipts || []).length;
     if (btoken) { btoken.textContent = trCount; btoken.classList.toggle("hidden", !trCount); }
@@ -2790,6 +2808,7 @@
       state.section === "token" ? renderToken() :
       state.section === "delivery" ? renderDelivery() :
       state.section === "todos" ? renderTodos() :
+      state.section === "greeting" ? renderGreeting() :
       state.section === "profile" ? renderProfile() :
       renderDashboard();
     bindSection();
@@ -2985,6 +3004,206 @@
         'WhatsApp Customer button se customer ke number par ready message khulega.</p></article>';
     }).join("");
   }
+  /* ---------------- New Year greeting (delivery-note customers) ----------------
+     WhatsApp ek click me sabko personal message nahi bhejta — wa.me har
+     customer ka chat alag kholta hai. Isliye flow hai: bada button dabao,
+     WhatsApp me naam wala ready message khulega, bas Send dabana hai.
+     Bhej diya to tick lag jata hai (is phone par save), repeat nahi hoga. */
+  function greetPhone(v) {
+    var p = digits(v);
+    if (p.length === 12 && p.indexOf("91") === 0) p = p.slice(2);
+    if (p.length === 11 && p.indexOf("0") === 0) p = p.slice(1);
+    return /^[6-9]\d{9}$/.test(p) ? p : "";
+  }
+  function greetingCustomers() {
+    var seen = {}, out = [];
+    function add(name, phone, car) {
+      name = String(name || "").trim();
+      var p = greetPhone(phone);
+      if (!name || !p || p === "9833464845") return;
+      if (/^(demo|test)\b/i.test(name)) return;
+      if (seen[p]) { if (car && !seen[p].car) seen[p].car = car; return; }
+      var row = { name: name, phone: p, car: String(car || "").trim() };
+      seen[p] = row; out.push(row);
+    }
+    (state.deliveryNotes || []).forEach(function (n) {
+      var d = n.data || {};
+      add(n.buyer_name || d.buyer_name, d.buyer_mobile,
+        [d.year, d.model, d.variant].filter(Boolean).join(" "));
+    });
+    (state.customers || []).forEach(function (c) { add(c.name, c.phone, c.car_bought); });
+    out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return out;
+  }
+  function greetingNoPhone() {
+    var names = [], seen = {};
+    (state.deliveryNotes || []).forEach(function (n) {
+      var d = n.data || {}, name = String(n.buyer_name || d.buyer_name || "").trim();
+      if (name && !greetPhone(d.buyer_mobile) && !seen[name.toLowerCase()]) {
+        seen[name.toLowerCase()] = 1; names.push(name);
+      }
+    });
+    (state.customers || []).forEach(function (c) {
+      var name = String(c.name || "").trim();
+      if (name && !greetPhone(c.phone) && !seen[name.toLowerCase()]) {
+        seen[name.toLowerCase()] = 1; names.push(name);
+      }
+    });
+    return names;
+  }
+  function greetingText(name) {
+    return "Hello " + name + ",\n\n" +
+      "Wishing you and your family a very Happy New Year 2027! 🎉\n\n" +
+      "Thank you for trusting Rehmani Motors with your car. You are not just our customer — you are family. " +
+      "May this year bring you health, happiness and many safe, joyful drives.\n\n" +
+      "For anything your car ever needs — service guidance, insurance, paperwork or your next car — we are just one call away.\n\n" +
+      "Warm regards,\nTeam Rehmani Motors\nBKC, Mumbai | 9833464845\nrehmanimotors.com";
+  }
+  function greetingWaHref(c) {
+    return "https://wa.me/91" + c.phone + "?text=" + encodeURIComponent(greetingText(c.name));
+  }
+  function markGreetingSent(phone) {
+    state.greetingSent[phone] = new Date().toISOString();
+    try { localStorage.setItem("rm_greeting_sent_2027", JSON.stringify(state.greetingSent)); } catch (e) {}
+  }
+  function renderGreeting() {
+    var all = greetingCustomers();
+    var sent = all.filter(function (c) { return state.greetingSent[c.phone]; });
+    var left = all.filter(function (c) { return !state.greetingSent[c.phone]; });
+    var q = state.greetingSearch.trim().toLowerCase();
+    var next = left[0] || null;
+    var html = head("🎉 New Year Greeting",
+      "Delivery-note customers ko Happy New Year card + message bhejo. Har customer ke saamne bada WhatsApp button hai — dabate hi uske WhatsApp me naam wala ready message khul jayega, bas Send dabana hai.");
+    html += '<div class="card"><div class="greet-row">' +
+      (window.RM_GREETING_CARD
+        ? '<img class="greet-card-img" alt="Happy New Year 2027 card" src="' + window.RM_GREETING_CARD + '">'
+        : '<p class="msg">Card load ho raha hai…</p>') +
+      '<div class="who"><b>Happy New Year 2027 Card</b>' +
+      '<small>WhatsApp button se sirf message jata hai, photo attach nahi hoti (WhatsApp ka rule hai). ' +
+      'Card bhejna ho to pehle card download/share karo, ya message ke baad WhatsApp me photo attach kar do.</small>' +
+      '<div class="actions">' +
+      '<button class="btn btn-call btn-small" type="button" data-greet-download>⬇ Card Download</button>' +
+      '<button class="btn btn-call btn-small" type="button" data-greet-card-share>📤 Card + Message Share</button>' +
+      "</div></div></div></div>";
+    html += '<div class="card"><b>Progress: ' + sent.length + " / " + all.length + " customers ko bhej diya</b>" +
+      (left.length ? ' <span class="tag tag-pending">' + left.length + " baki</span>"
+                   : ' <span class="tag tag-approved">Sab ho gaya 🎉</span>') +
+      '<div class="greet-progress"><div style="width:' +
+      (all.length ? Math.round(sent.length * 100 / all.length) : 0) + '%"></div></div>' +
+      '<p class="hint" style="margin:0">Ek sach baat: WhatsApp ek click me sabko personal message nahi bhejta. ' +
+      "Isliye yahan har customer par ek tap hai — button dabao, WhatsApp khulega, Send dabao, wapas aakar agla. " +
+      "Jisko bhej diya uspar ✓ tick lag jayega, dobara nahi jayega.</p>" +
+      (next
+        ? '<div class="actions"><a class="btn btn-wa btn-wa-big" target="_blank" rel="noopener" data-greet-wa="' +
+          esc(next.phone) + '" href="' + greetingWaHref(next) + '">▶ Agla Customer: ' + esc(next.name) + " — WhatsApp Kholo</a></div>"
+        : "") +
+      "</div>";
+    html += '<input class="search" id="greet-search" type="search" placeholder="Customer search karo…" value="' +
+      esc(state.greetingSearch) + '">';
+    function row(c, isNext) {
+      var done = !!state.greetingSent[c.phone];
+      return '<article class="card' + (done ? " greet-sent" : isNext ? " greet-next" : "") + '">' +
+        '<div class="greet-row"><div class="who"><b>' + (done ? "✓ " : "") + esc(c.name) + "</b>" +
+        "<small>" + esc([c.car, "+91 " + c.phone].filter(Boolean).join(" • ")) + "</small></div>" +
+        '<a class="btn btn-wa btn-wa-big" target="_blank" rel="noopener" data-greet-wa="' + esc(c.phone) +
+        '" href="' + greetingWaHref(c) + '">' + (done ? "Dobara Bhejo" : "💬 WhatsApp Bhejo") + "</a>" +
+        '<button class="btn btn-call btn-small" type="button" data-greet-share="' + esc(c.phone) +
+        '">📤 Card Share</button>' +
+        (done ? '<button class="btn btn-edit btn-small" type="button" data-greet-undo="' + esc(c.phone) +
+          '">Tick Hatao</button>' : "") +
+        "</div></article>";
+    }
+    var shown = left.concat(sent).filter(function (c) {
+      return !q || (c.name + " " + c.phone + " " + c.car).toLowerCase().indexOf(q) !== -1;
+    });
+    html += '<h2 class="group">Customers (' + shown.length + ")</h2>";
+    html += shown.length
+      ? shown.map(function (c) { return row(c, next && c.phone === next.phone); }).join("")
+      : '<p class="msg">' + (all.length
+          ? "Search me koi customer nahi mila."
+          : "Abhi koi delivery-note customer number ke saath nahi mila. Delivery Note me buyer ka mobile save karte hi yahan aa jayega.") + "</p>";
+    var noPhone = greetingNoPhone();
+    if (noPhone.length) {
+      html += '<div class="card"><b>⚠️ In customers ka number save nahi hai (' + noPhone.length + ")</b>" +
+        '<div class="details">' + esc(noPhone.join(", ")) +
+        "<br>Delivery Note / customer record me mobile number add kar do, phir yahan button aa jayega.</div></div>";
+    }
+    if (sent.length) {
+      html += '<div class="actions"><button class="btn btn-edit btn-small" type="button" data-greet-reset>' +
+        "Saare tick reset karo (dobara shuru karna ho to)</button></div>";
+    }
+    return html;
+  }
+  function greetingCardFile() {
+    if (!window.RM_GREETING_CARD) return Promise.reject(new Error("card not loaded"));
+    return fetch(window.RM_GREETING_CARD).then(function (r) { return r.blob(); })
+      .then(function (blob) {
+        return new File([blob], "rehmani-motors-happy-new-year-2027.jpg", { type: "image/jpeg" });
+      });
+  }
+  function shareGreetingCard(text) {
+    greetingCardFile().then(function (file) {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file], text: text, title: "Happy New Year 2027 — Rehmani Motors" });
+      }
+      throw new Error("share unsupported");
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") return; // Zeb ne share sheet band ki
+      downloadGreetingCard();
+      window.alert("Is phone/browser me card+message ek saath share nahi ho raha — card download ho gaya hai. WhatsApp me customer ka chat kholkar photo attach karke bhej do, message ke liye bada WhatsApp button use karo.");
+    });
+  }
+  function downloadGreetingCard() {
+    if (!window.RM_GREETING_CARD) return;
+    var a = document.createElement("a");
+    a.href = window.RM_GREETING_CARD;
+    a.download = "rehmani-motors-happy-new-year-2027.jpg";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function bindGreeting() {
+    if (state.section !== "greeting") return;
+    if (!window.RM_GREETING_CARD && !window.__rmGreetingLoading) {
+      window.__rmGreetingLoading = true;
+      var sc = document.createElement("script");
+      sc.src = "greeting-card.js?v=20270101a";
+      sc.onload = function () { if (state.section === "greeting") render(); };
+      document.head.appendChild(sc);
+    }
+    main.querySelectorAll("[data-greet-wa]").forEach(function (a) {
+      a.addEventListener("click", function () {
+        markGreetingSent(a.getAttribute("data-greet-wa"));
+        setTimeout(function () { if (state.section === "greeting") render(); }, 500);
+      });
+    });
+    main.querySelectorAll("[data-greet-share]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var phone = b.getAttribute("data-greet-share");
+        var c = greetingCustomers().filter(function (x) { return x.phone === phone; })[0];
+        shareGreetingCard(c ? greetingText(c.name) : greetingText(""));
+        markGreetingSent(phone);
+        setTimeout(function () { if (state.section === "greeting") render(); }, 800);
+      });
+    });
+    var cardShare = main.querySelector("[data-greet-card-share]");
+    if (cardShare) cardShare.addEventListener("click", function () { shareGreetingCard(greetingText("")); });
+    var dl = main.querySelector("[data-greet-download]");
+    if (dl) dl.addEventListener("click", downloadGreetingCard);
+    main.querySelectorAll("[data-greet-undo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        delete state.greetingSent[b.getAttribute("data-greet-undo")];
+        try { localStorage.setItem("rm_greeting_sent_2027", JSON.stringify(state.greetingSent)); } catch (e) {}
+        render();
+      });
+    });
+    var reset = main.querySelector("[data-greet-reset]");
+    if (reset) reset.addEventListener("click", function () {
+      if (!window.confirm("Saare tick hat jayenge — list dobara shuru se dikhegi. Pakka?")) return;
+      state.greetingSent = {};
+      try { localStorage.removeItem("rm_greeting_sent_2027"); } catch (e) {}
+      render();
+    });
+  }
+
   function renderToken() {
     var now = new Date();
     var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" +
@@ -4082,12 +4301,14 @@
     bindBirthdays();
     bindTodos();
     bindToken();
+    bindGreeting();
     bindChangePassword();
     bindClearSections();
     bindSearch("req-search", "reqSearch");
     bindSearch("seller-search", "sellerSearch");
     bindSearch("dn-search", "dnSearch");
     bindSearch("tr-search", "trSearch");
+    bindSearch("greet-search", "greetingSearch");
     syncDateSelects(main); // edit fills set hidden values; reflect in dropdowns
   }
   // Insurance/Birthday card delete for Delivery-Note-linked customers:
