@@ -356,7 +356,7 @@ window.DEALER_CARS = [
     videoUrl: "",
     highlights: ["Complete service record (WSR)", "Insurance valid", "Single owner", "Push-button start"],
     description: "2020 Maruti Baleno Zeta Automatic petrol, single owner, 40,300 km with service record, insurance valid, MH 47 registration. Car available at Kalina, Mumbai. Enquiry goes directly to the dealer.",
-    status: "available"
+    status: "sold"
   }
 ];
 
